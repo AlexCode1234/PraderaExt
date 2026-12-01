@@ -68,6 +68,10 @@ Dilo claro: **Pradera es software joven y de un solo autor.** Lo más experiment
 
 **Pasos**
 
+**Forma rápida, sin compilar:** descarga [`releases/pradera-0.37.7.vsix`](releases/pradera-0.37.7.vsix) y ve directo al paso 3.
+
+**Compilando tú mismo:**
+
 1. Descarga este repositorio (botón verde «Code» → «Download ZIP», o `git clone`).
 2. Abre una terminal en la carpeta y escribe:
    ```bash
