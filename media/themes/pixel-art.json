@@ -1,0 +1,199 @@
+{
+  "schema": "pradera.theme/1",
+  "id": "pixel-art",
+  "nombre": "Pixel-art 8-bit",
+  "descripcion": "Mundo 3D a baja resolución con ampliación sin suavizado y paleta cerrada de 32 colores; interfaz 8-bit con bordes duros, sombra escalonada y título en tipografía de píxeles propia. Fuentes del sistema; las etiquetas siguen nítidas.",
+  "extends": "anime",
+  "modos": [
+    "claro",
+    "oscuro"
+  ],
+  "world": {
+    "start": "day",
+    "ramp": [
+      150,
+      215,
+      255
+    ],
+    "render": {
+      "pixel": 4,
+      "palette": [
+        "#0a0714",
+        "#14101f",
+        "#2b2438",
+        "#4a4560",
+        "#7a7590",
+        "#b4b0c4",
+        "#e8e4f0",
+        "#ffffff",
+        "#17402e",
+        "#2d6a3e",
+        "#4f9a4a",
+        "#8cc255",
+        "#c4e07a",
+        "#1d3a6e",
+        "#2f6fb5",
+        "#5aa9e6",
+        "#9fd8f5",
+        "#6d1f3a",
+        "#b53a5a",
+        "#ee6b86",
+        "#ffb3c1",
+        "#3b2a7a",
+        "#6a4fc4",
+        "#a58cf0",
+        "#8a3d1f",
+        "#d9742a",
+        "#f5b942",
+        "#fff0a0",
+        "#5a3420",
+        "#9a6a3f",
+        "#d9a86a",
+        "#f0dba8"
+      ],
+      "dither": 0.2
+    },
+    "outline": {
+      "mode": "hull",
+      "color": "#14101f",
+      "scale": 1.7
+    },
+    "actors": {
+      "fill": 0.25,
+      "floor": {
+        "color": "#7a7590",
+        "k": 0.3
+      },
+      "outline": {
+        "color": "#0a0714",
+        "scale": 2.8
+      },
+      "overPost": false
+    },
+    "day": {
+      "sky": {
+        "top": "#5aa9e6",
+        "horizon": "#e8e4f0",
+        "fog": "#b4b0c4",
+        "stars": 0,
+        "clouds": true,
+        "cloud": "#ffffff"
+      },
+      "light": {
+        "hemiSky": "#fff6ea",
+        "hemiGround": "#9a8fe0",
+        "hemi": 1.15,
+        "sun": "#fff0d2",
+        "sunI": 2.1,
+        "glow": 0.55
+      }
+    },
+    "night": {
+      "sky": {
+        "top": "#14101f",
+        "horizon": "#3b2a7a",
+        "fog": "#2b2438",
+        "stars": 1,
+        "clouds": true,
+        "cloud": "#4a4560"
+      },
+      "light": {
+        "hemiSky": "#8f9cff",
+        "hemiGround": "#2a2350",
+        "hemi": 0.7,
+        "sun": "#9fb4ff",
+        "sunI": 0.9,
+        "glow": 1.6
+      }
+    },
+    "ring": "#f5b942"
+  },
+  "ui": {
+    "radius": 0,
+    "pill": 0,
+    "blur": 0,
+    "skin": "pixel",
+    "pixelFont": true,
+    "scanlines": false,
+    "shadow": "4px 4px 0 0 rgba(var(--shadow-rgb),1)",
+    "fonts": {
+      "display": "\"Cascadia Mono\",Consolas,\"Lucida Console\",\"Courier New\",monospace",
+      "body": "\"Cascadia Mono\",Consolas,\"Lucida Console\",\"Courier New\",monospace",
+      "mono": "\"Cascadia Mono\",Consolas,\"Lucida Console\",\"Courier New\",monospace"
+    },
+    "claro": {
+      "ink": "#1c1630",
+      "mute": "#4a4560",
+      "canvas": "#f0e8cc",
+      "solid": "#fffbe8",
+      "surface": "#ffffff",
+      "card": "rgba(255,251,232,1)",
+      "page": "#5aa9e6",
+      "loadA": "#5aa9e6",
+      "loadB": "#e8e4f0",
+      "acc": "#f5b942",
+      "vio": "#6a4fc4",
+      "ok": "#2d6a3e",
+      "bad": "#b53a5a",
+      "warn": "#8a3d1f"
+    },
+    "oscuro": {
+      "ink": "#f0e8cc",
+      "mute": "#b4b0c4",
+      "canvas": "#14101f",
+      "solid": "#1f1a33",
+      "surface": "#2b2438",
+      "card": "rgba(31,26,51,1)",
+      "page": "#14101f",
+      "loadA": "#3b2a7a",
+      "loadB": "#14101f",
+      "acc": "#f5b942",
+      "vio": "#a58cf0",
+      "ok": "#8cc255",
+      "bad": "#ee6b86",
+      "warn": "#f5b942"
+    }
+  },
+  "video": {
+    "colores": {
+      "fondo": "#14101f",
+      "texto": "#f0e8cc",
+      "acento": "#f5b942",
+      "tenue": "#3b2a7a"
+    },
+    "paleta": {
+      "sky": [
+        "#14101f",
+        "#3b2a7a",
+        "#6a4fc4",
+        "#b53a5a",
+        "#ee6b86",
+        "#f5b942",
+        "#fff0a0"
+      ],
+      "sun": "#fff0a0",
+      "sun2": "#f5b942",
+      "star": "#ffffff",
+      "far": "#3b2a7a",
+      "mid": "#2b2438",
+      "near": "#14101f",
+      "water": [
+        "#1d3a6e",
+        "#2f6fb5",
+        "#fff0a0"
+      ],
+      "grass": [
+        "#17402e",
+        "#2d6a3e",
+        "#4f9a4a"
+      ],
+      "dark": "#0a0714",
+      "wood": "#5a3420",
+      "roof": "#3b2a7a",
+      "light": "#fff0a0",
+      "accent": "#f5b942",
+      "ink": "#f0e8cc",
+      "rec": "#ee6b86"
+    }
+  }
+}

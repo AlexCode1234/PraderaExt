@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pradera · texto cinético</title>
+<!--
+  PLANTILLA "texto-cinetico": un guion frase por frase. Cada frase entra palabra por palabra y resalta una palabra clave.
+
+  Parámetros (window.PRADERA_PARAMS):
+    lineas     ["frase 1", "frase 2", …]  — también acepta un texto JSON con el arreglo o frases separadas por saltos de línea.
+               Marca la palabra a resaltar con *asteriscos*; si no marcas ninguna se resalta la más larga.
+    colores    { "fondo": "#14102a", "texto": "#fff7e6", "acento": "#ffcf4a", "tenue": "#3a2f6b" }
+    firma      texto chico al pie (marca, cuenta, fuente)
+    mayusculas true (por defecto) | false
+    segundos   duración total si la tarjeta no la fija (3,2 s por frase)
+    tiempos    [{ "at": 0.5, "dur": 2.4, "voz": 2.05 }, …]  — una marca por frase cuando el video va NARRADO: la frase entra en el
+               segundo "at", su tramo dura "dur" y su voz dura "voz" (las palabras aparecen repartidas a lo largo de la voz, en
+               proporción a su largo, y la que se está diciendo va resaltada). La tarjeta lo arma sola a partir de «Texto a voz».
+
+  Sonido (window.pradera.audio): un "whoosh" en cada cambio de frase y un "pop" por palabra.
+-->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="../pradera-video.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  "use strict";
+  var PV = window.PraderaVideo, T = PV.text, E = PV.env(), prm = E.params, col = prm.colores || {};
+  var C = { bg: col.fondo || "#14102a", ink: col.texto || "#fff7e6", accent: col.acento || "#ffcf4a", dim: col.tenue || "#3a2f6b" };
+  var LINES = T.list(prm.lineas);
+  if (!LINES.length) LINES = ["Esto es *video* hecho con código", "Sin modelo de video, sin *cámara*", "Cada cuadro se *dibuja* y se codifica", "Tú pones el *guion*", "Pradera lo *renderiza*"];
+  LINES = LINES.slice(0, 12);
+  var upper = prm.mayusculas !== false;
+  // Con narración cada frase tiene su propio instante y duración; sin narración todas duran lo mismo.
+  var TIMES = Array.isArray(prm.tiempos) && prm.tiempos.length ? prm.tiempos.slice(0, LINES.length).map(function (m) { return { at: Math.max(0, Number(m.at) || 0), dur: Math.max(0.3, Number(m.dur) || 0), voz: Math.max(0, Number(m.voz) || 0) }; }) : null;
+  if (TIMES && TIMES.length < LINES.length) LINES = LINES.slice(0, TIMES.length);
+  var S = E.seconds || Number(prm.segundos) || (TIMES ? TIMES[TIMES.length - 1].at + TIMES[TIMES.length - 1].dur + 0.6 : PV.clamp(LINES.length * 3.2, 4, 60)), per = S / LINES.length;
+  var SLOTS = LINES.map(function (_, i) {
+    if (!TIMES) return { at: i * per, dur: per, voz: 0 };
+    var next = i + 1 < TIMES.length ? TIMES[i + 1].at : S;
+    return { at: TIMES[i].at, dur: Math.max(0.3, next - TIMES[i].at), voz: TIMES[i].voz };
+  });
+  function slotAt(t) { var k = 0; for (var i = 1; i < SLOTS.length; i++) if (t >= SLOTS[i].at) k = i; return k; }
+  /** Segundo (dentro de su frase) en que entra la palabra `it`: con voz, cuando se empieza a decir; sin voz, en cascada. */
+  function wordStart(L, sl, it) { return sl.voz > 0 ? Math.max(0, sl.voz * it.w0 - 0.06) : 0.08 + it.i * Math.min(0.2, (sl.dur * 0.5) / L.n); }
+  var g, W, H, u, layouts = [];
+
+  /** Calcula tamaño de letra y posición de cada palabra de una frase (una vez, en setup). */
+  function layout(line) {
+    var raw = line.split(/\s+/).filter(Boolean), words = raw.map(function (w) { var hi = /^\*.*\*[.,;:!?…]*$/.test(w) || /^\*/.test(w) && /\*/.test(w.slice(1)); return { text: (upper ? w.toUpperCase() : w).replace(/\*/g, ""), hi: hi }; });
+    if (!words.some(function (w) { return w.hi; })) { var best = null; words.forEach(function (w) { if (w.text.replace(/[^\p{L}\p{N}]/gu, "").length > 4 && (!best || w.text.length > best.text.length)) best = w; }); if (best) best.hi = true; }
+    var maxW = W - 160 * u, size, lines, lh, x, i;
+    for (size = 190; size >= 70; size -= 10) {
+      g.font = T.font("display", size * u); lh = size * u * 1.12;
+      var sp = g.measureText(" ").width * 1.15; lines = [[]]; x = 0; var over = false;
+      for (i = 0; i < words.length; i++) {
+        var ww = g.measureText(words[i].text).width;
+        if (ww > maxW) over = true;
+        if (x > 0 && x + ww > maxW) { lines.push([]); x = 0; }
+        lines[lines.length - 1].push({ w: words[i], x: x, width: ww, i: i });
+        x += ww + sp;
+      }
+      if (!over && lines.length * lh <= H * 0.56 && lines.length <= 6) break;
+    }
+    var top = H * 0.47 - lines.length * lh / 2, items = [];
+    // peso de cada palabra al hablar: sus letras, más una pausa si termina en signo de puntuación
+    var weights = words.map(function (w) { return Math.max(1, w.text.replace(/[^\p{L}\p{N}]/gu, "").length) + (/[,.;:!?…]$/.test(w.text) ? 2 : 0); }), totalW = weights.reduce(function (a, b) { return a + b; }, 0), acc = 0;
+    var from = weights.map(function (w) { var f = acc / totalW; acc += w; return f; });
+    lines.forEach(function (ln, r) { ln.forEach(function (it) { items.push({ text: it.w.text, hi: it.w.hi, x: 80 * u + it.x, y: top + (r + 0.8) * lh, width: it.width, i: it.i, w0: from[it.i], w1: from[it.i] + weights[it.i] / totalW }); }); });
+    return { size: size * u, lh: lh, items: items, n: words.length };
+  }
+
+  function background(t) {
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // trama de puntos que deriva en diagonal (determinista: solo depende de t)
+    var step = 54 * u, off = (t * 18 * u) % step;
+    g.fillStyle = C.dim;
+    for (var y = -step; y < H + step; y += step) for (var x = -step; x < W + step; x += step) {
+      var s = 5 * u * (0.6 + 0.4 * Math.sin((x + y) * 0.004 + t * 0.9));
+      g.fillRect(Math.round(x + off), Math.round(y + off * 0.6), Math.ceil(s), Math.ceil(s));
+    }
+    // franja inferior de "pasto" de píxeles, el sello de Pradera
+    var px = 12 * u;
+    for (var i = 0; i * px < W; i++) { var h = (2 + Math.floor(PV.hash2(i, 1, 5) * 5) + Math.round(Math.sin(t * 2 + i * 0.5))) * px; g.fillStyle = PV.hash2(i, 2, 5) > 0.5 ? C.dim : C.accent; g.globalAlpha = 0.9; g.fillRect(i * px, H - h, px, h); }
+    g.globalAlpha = 1;
+  }
+
+  window.pradera = {
+    duration: S,
+    setup: function () {
+      var c = document.getElementById("stage");
+      W = c.width; H = c.height; u = W / 1080; g = c.getContext("2d");
+      layouts = LINES.map(layout);
+    },
+    /** Marcas de sonido: un barrido al cambiar de frase y un "pop" por palabra (más suave cuando hay voz). */
+    audio: function () {
+      var sfx = [];
+      SLOTS.forEach(function (sl, i) {
+        sfx.push({ at: Math.max(0, sl.at - 0.12), type: "whoosh", gain: i === 0 ? 0.3 : 0.4 });
+        layouts[i].items.forEach(function (it) { sfx.push({ at: sl.at + wordStart(layouts[i], sl, it), type: "pop", gain: sl.voz > 0 ? 0.14 : 0.3 }); });
+      });
+      return { sfx: sfx.filter(function (f) { return f.at < S; }) };
+    },
+    frame: function (t) {
+      var idx = slotAt(t), sl = SLOTS[idx], per = sl.dur, local = t - sl.at, L = layouts[idx];
+      background(t);
+      PV.hud.progress(g, { x: 0, y: 0, w: W, h: H }, { count: LINES.length, value: t / S, color: C.accent, track: PV.css(C.ink, 0.18), y: 70 });
+      g.font = T.font("mono", 38 * u, "700"); g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = C.accent;
+      g.fillText((idx + 1 < 10 ? "0" : "") + (idx + 1) + " / " + (LINES.length < 10 ? "0" : "") + LINES.length, 80 * u, 160 * u);
+      if (prm.firma) { g.font = T.font("sans", 36 * u, "600"); g.fillStyle = PV.css(C.ink, 0.75); g.textAlign = "right"; g.fillText(String(prm.firma), W - 80 * u, 160 * u); }
+
+      var out = PV.ease.in(PV.span(local, per - 0.32, per - 0.04)), last = idx === LINES.length - 1;
+      if (last) out = 0;
+      var talk = sl.voz > 0, grow = talk ? 0.22 : 0.3;
+      g.textAlign = "left"; g.textBaseline = "alphabetic"; g.font = T.font("display", L.size);
+      for (var k = 0; k < L.items.length; k++) {
+        var it = L.items[k], ws = wordStart(L, sl, it), p = PV.span(local, ws, ws + grow);
+        var saying = talk && local >= sl.voz * it.w0 - 0.06 && local < sl.voz * it.w1;        // la palabra que se está diciendo ahora
+        if (p <= 0) continue;
+        var e = PV.ease.outBack(p), a = Math.min(1, p * 3) * (1 - out), y = it.y + (1 - PV.ease.outCubic(p)) * 60 * u - out * 90 * u;
+        g.save();
+        g.globalAlpha = a;
+        g.translate(it.x + it.width / 2, y - L.size * 0.35); g.scale(0.7 + 0.3 * e, 0.7 + 0.3 * e); g.translate(-it.width / 2, L.size * 0.35);
+        if (it.hi) {
+          var hp = PV.ease.outCubic(PV.span(local, ws + (talk ? 0.1 : 0.12), ws + (talk ? 0.42 : 0.5))), pad = L.size * 0.09;
+          g.fillStyle = C.accent; g.fillRect(-pad, -L.size * 0.86, (it.width + pad * 2) * hp, L.size * 1.02);
+          g.fillStyle = hp > 0.5 ? C.bg : C.ink; g.fillText(it.text, 0, 0);
+        } else {
+          g.fillStyle = PV.css(C.bg, 0.9); g.fillText(it.text, L.size * 0.035, L.size * 0.035);
+          g.fillStyle = saying ? C.accent : C.ink; g.fillText(it.text, 0, 0);
+          if (saying) g.fillRect(0, L.size * 0.1, it.width, Math.max(2, L.size * 0.05));
+        }
+        g.restore();
+      }
+    },
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font: 13px/1.45 system-ui, sans-serif; }
+body { width: 340px; margin: 0; padding: 14px; }
+h1 { margin: 0 0 8px; font-size: 16px; }
+p { margin: 8px 0; }
+.muted { color: #777; overflow-wrap: anywhere; }
+ul { list-style: none; margin: 10px 0 0; padding: 0; }
+li { border-top: 1px solid #8885; padding: 10px 0; }
+li strong { display: block; overflow-wrap: anywhere; }
+li button { margin-top: 7px; padding: 6px 10px; }
+#estado { min-height: 1.4em; }

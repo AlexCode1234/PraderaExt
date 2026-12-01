@@ -1,0 +1,89 @@
+{
+  "id": "oferta-cuenta",
+  "nombre": "Oferta con cuenta regresiva",
+  "descripcion": "Precio anterior tachado, precio nuevo con golpe, descuento, cuenta regresiva y plazo y condiciones siempre visibles.",
+  "usos": [
+    "anuncio",
+    "producto"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "formatoNativo": "oferta",
+  "miniaturaT": 3.2,
+  "costo": "medio",
+  "paleta": {
+    "fondo": "#1a0b2e",
+    "texto": "#ffffff",
+    "acento": "#ffe14d",
+    "acento2": "#ff4d6d",
+    "tenue": "#2d1650",
+    "borde": "#000000",
+    "tarjeta": "#2a1448"
+  },
+  "fuentes": {
+    "display": "Archivo Black",
+    "sans": "Space Grotesk",
+    "mono": "JetBrains Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 700
+  },
+  "fondo": {
+    "tipo": "franjas",
+    "color": "tenue",
+    "alpha": 0.7,
+    "paso": 110
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.04
+    },
+    {
+      "tipo": "vineta",
+      "cantidad": 0.35
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 28,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "pop",
+    "stagger": 0.07,
+    "energia": "alta"
+  },
+  "transicion": {
+    "tipo": "whip-pan",
+    "dur": 0.3
+  },
+  "audio": {
+    "genero": "percusion-anuncio",
+    "energia": "alta",
+    "kit": "seco"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "producto": "Café de grano 1 kg",
+    "precioAntes": 14990,
+    "precioAhora": 9990,
+    "descuento": 33,
+    "hasta": "domingo 23:59",
+    "condiciones": "Stock limitado. Precio final con IVA incluido.",
+    "moneda": "CLP",
+    "cuenta": "47:59:59"
+  },
+  "version": 1
+}

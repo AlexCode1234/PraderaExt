@@ -1,0 +1,3240 @@
+{
+  "version": 1,
+  "formatos": [
+    {
+      "id": "campo-puntos",
+      "nombre": "Campo de puntos",
+      "descripcion": "Los mismos puntos pasan por dos a cuatro formas en un plano. Usa nube, grupos o ruta como metáforas de un proceso. Si hay un golpe por estado, cada cambio sigue ese golpe.",
+      "usos": [
+        "explicativo",
+        "dato",
+        "noticia"
+      ],
+      "durMin": 4,
+      "durTipica": 8.4,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40
+        },
+        {
+          "clave": "puntos",
+          "tipo": "numero",
+          "min": 24,
+          "max": 120
+        },
+        {
+          "clave": "estados",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 4,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "forma",
+                "tipo": "opciones",
+                "requerido": true,
+                "opciones": [
+                  "nube",
+                  "grupos",
+                  "ruta"
+                ]
+              },
+              {
+                "clave": "rotulo",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 36
+              }
+            ]
+          }
+        }
+      ],
+      "ejemplo": {
+        "titulo": "De fragmentos a respuesta",
+        "puntos": 66,
+        "estados": [
+          {
+            "forma": "nube",
+            "rotulo": "Fragmentos del manual"
+          },
+          {
+            "forma": "grupos",
+            "rotulo": "Ideas similares se agrupan"
+          },
+          {
+            "forma": "ruta",
+            "rotulo": "Recupera contexto útil"
+          }
+        ]
+      }
+    },
+    {
+      "id": "gancho",
+      "nombre": "Gancho",
+      "descripcion": "Frase grande con una palabra resaltada: lo que se juega en los primeros 3 s.",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "durMin": 2.5,
+      "durTipica": 3,
+      "campos": [
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "maxPalabras": 10,
+          "ayuda": "Marca la palabra a resaltar con *asteriscos*"
+        },
+        {
+          "clave": "promesa",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60
+        }
+      ],
+      "ejemplo": {
+        "frase": "¿Pagas de más por *tu café*?",
+        "promesa": "Tenemos un precio mejor"
+      }
+    },
+    {
+      "id": "bloque",
+      "nombre": "Bloque grande",
+      "descripcion": "Una frase entera por pantalla, palabra clave resaltada.",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 2.5,
+      "durTipica": 3.5,
+      "campos": [
+        {
+          "clave": "texto",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 90,
+          "maxPalabras": 14
+        },
+        {
+          "clave": "firma",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40
+        }
+      ],
+      "ejemplo": {
+        "texto": "Tu negocio *trabaja* aunque tú descanses",
+        "firma": "tutienda.cl"
+      }
+    },
+    {
+      "id": "subtitulo",
+      "nombre": "Subtítulo viral",
+      "descripcion": "Una a tres palabras a la vez, la que se dice resaltada.",
+      "usos": [
+        "narrativo",
+        "noticia",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "durMin": 2,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "texto",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 220,
+          "maxPalabras": 36
+        },
+        {
+          "clave": "palabrasPorGrupo",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "clave": "resalte",
+          "tipo": "opciones",
+          "opciones": [
+            "caja",
+            "color",
+            "subrayado"
+          ]
+        },
+        {
+          "clave": "posicion",
+          "tipo": "opciones",
+          "opciones": [
+            "centro",
+            "inferior"
+          ]
+        }
+      ],
+      "ejemplo": {
+        "texto": "Lo *importante* no es la velocidad sino la dirección",
+        "palabrasPorGrupo": 2,
+        "resalte": "caja"
+      }
+    },
+    {
+      "id": "dato",
+      "nombre": "Dato grande",
+      "descripcion": "Número que cuenta hasta su valor, barras y titular.",
+      "usos": [
+        "dato",
+        "noticia",
+        "marca"
+      ],
+      "redes": [
+        "linkedin",
+        "reels",
+        "shorts"
+      ],
+      "durMin": 3,
+      "durTipica": 4.5,
+      "campos": [
+        {
+          "clave": "titular",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70
+        },
+        {
+          "clave": "valor",
+          "tipo": "numero",
+          "requerido": true
+        },
+        {
+          "clave": "unidad",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 16
+        },
+        {
+          "clave": "prefijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 4
+        },
+        {
+          "clave": "decimales",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "clave": "serie",
+          "tipo": "lista",
+          "maxItems": 8,
+          "items": {
+            "tipo": "numero-o-objeto"
+          }
+        },
+        {
+          "clave": "etiqueta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60
+        },
+        {
+          "clave": "pie",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60
+        }
+      ],
+      "ejemplo": {
+        "titular": "Pedidos atendidos este mes",
+        "valor": 1280,
+        "unidad": "pedidos",
+        "serie": [
+          6,
+          8,
+          7,
+          11,
+          13
+        ],
+        "etiqueta": "un 18 % más que el mes anterior",
+        "pie": "Datos de ejemplo"
+      }
+    },
+    {
+      "id": "antes-despues",
+      "nombre": "Antes / después",
+      "descripcion": "Dos estados con un divisor que se desliza.",
+      "usos": [
+        "anuncio",
+        "dato",
+        "producto"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "linkedin"
+      ],
+      "durMin": 4,
+      "durTipica": 6,
+      "campos": [
+        {
+          "clave": "antes",
+          "tipo": "objeto",
+          "requerido": true,
+          "campos": [
+            {
+              "clave": "titulo",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 16
+            },
+            {
+              "clave": "valor",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 18
+            },
+            {
+              "clave": "texto",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 60
+            },
+            {
+              "clave": "imagen",
+              "tipo": "imagen",
+              "ayuda": "Ruta a un archivo de imagen tuyo (png, jpg o webp). Pradera no incluye imágenes de terceros."
+            }
+          ]
+        },
+        {
+          "clave": "despues",
+          "tipo": "objeto",
+          "requerido": true,
+          "campos": [
+            {
+              "clave": "titulo",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 16
+            },
+            {
+              "clave": "valor",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 18
+            },
+            {
+              "clave": "texto",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 60
+            },
+            {
+              "clave": "imagen",
+              "tipo": "imagen",
+              "ayuda": "Ruta a un archivo de imagen tuyo (png, jpg o webp). Pradera no incluye imágenes de terceros."
+            }
+          ]
+        },
+        {
+          "clave": "resultado",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50
+        },
+        {
+          "clave": "divisor",
+          "tipo": "opciones",
+          "opciones": [
+            "deslizar",
+            "corte"
+          ]
+        }
+      ],
+      "ejemplo": {
+        "antes": {
+          "titulo": "Antes",
+          "valor": "6 horas",
+          "texto": "armando el informe a mano"
+        },
+        "despues": {
+          "titulo": "Después",
+          "valor": "10 min",
+          "texto": "con un bot que lo hace solo"
+        },
+        "resultado": "Ahorras una mañana entera",
+        "divisor": "deslizar"
+      }
+    },
+    {
+      "id": "titular",
+      "nombre": "Titular con cinta",
+      "descripcion": "Etiqueta, titular, bajada y cinta inferior que se desplaza.",
+      "usos": [
+        "noticia",
+        "dato"
+      ],
+      "redes": [
+        "reels",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 3,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "etiqueta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 16
+        },
+        {
+          "clave": "titular",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 90,
+          "maxPalabras": 14
+        },
+        {
+          "clave": "bajada",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 140
+        },
+        {
+          "clave": "cinta",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 6,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 36
+          }
+        },
+        {
+          "clave": "fuente",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 30
+        },
+        {
+          "clave": "fecha",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 20
+        }
+      ],
+      "ejemplo": {
+        "etiqueta": "Última hora",
+        "titular": "Los bots de la pradera ya ejecutan flujos solos",
+        "bajada": "Un editor, un chat y una pradera 3D para automatizar tareas.",
+        "cinta": [
+          "Excel",
+          "PDF",
+          "Correo",
+          "Voz",
+          "Video"
+        ],
+        "fuente": "Pradera",
+        "fecha": "16 nov"
+      }
+    },
+    {
+      "id": "carrusel",
+      "nombre": "Carrusel de puntos",
+      "descripcion": "Tarjetas numeradas que cambian una a una.",
+      "usos": [
+        "marca",
+        "explicativo",
+        "dato"
+      ],
+      "redes": [
+        "linkedin",
+        "reels"
+      ],
+      "durMin": 4,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50
+        },
+        {
+          "clave": "puntos",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "titulo",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 50,
+                "maxPalabras": 8
+              },
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 110
+              }
+            ]
+          }
+        },
+        {
+          "clave": "numerar",
+          "tipo": "booleano"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "3 hábitos que ordenan tu semana",
+        "puntos": [
+          {
+            "titulo": "Planifica el lunes",
+            "texto": "Diez minutos para decidir lo importante."
+          },
+          {
+            "titulo": "Automatiza lo repetido",
+            "texto": "Si lo haces dos veces, hazlo flujo."
+          },
+          {
+            "titulo": "Cierra el viernes",
+            "texto": "Revisa qué funcionó y qué no."
+          }
+        ],
+        "numerar": true
+      }
+    },
+    {
+      "id": "oferta",
+      "nombre": "Oferta con cuenta regresiva",
+      "descripcion": "Precio tachado, precio nuevo, descuento, cuenta regresiva, plazo y condiciones visibles. El plazo y las condiciones son datos que pones tú: Pradera no inventa textos legales.",
+      "usos": [
+        "anuncio",
+        "producto"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "durMin": 4,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "producto",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50
+        },
+        {
+          "clave": "precioAntes",
+          "tipo": "numero",
+          "requerido": true,
+          "min": 0
+        },
+        {
+          "clave": "precioAhora",
+          "tipo": "numero",
+          "requerido": true,
+          "min": 0
+        },
+        {
+          "clave": "descuento",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 99
+        },
+        {
+          "clave": "hasta",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40,
+          "ayuda": "Fecha y hora de término de la oferta, por ejemplo «domingo 23:59». Obligatorio."
+        },
+        {
+          "clave": "condiciones",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 160,
+          "ayuda": "Condiciones de la oferta tal como las quieres mostrar (stock, medios de pago, precio final…). Obligatorio."
+        },
+        {
+          "clave": "moneda",
+          "tipo": "opciones",
+          "opciones": [
+            "CLP",
+            "USD",
+            "EUR",
+            "MXN",
+            "ARS",
+            "COP",
+            "PEN"
+          ],
+          "ayuda": "Por defecto CLP"
+        },
+        {
+          "clave": "cuenta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 12,
+          "ayuda": "Cuenta regresiva dibujada HH:MM:SS. Es ilustrativa: el plazo real es «hasta»."
+        }
+      ],
+      "ejemplo": {
+        "producto": "Café de grano 1 kg",
+        "precioAntes": 14990,
+        "precioAhora": 9990,
+        "descuento": 33,
+        "hasta": "domingo 23:59",
+        "condiciones": "Stock limitado. Precio final con IVA incluido.",
+        "moneda": "CLP",
+        "cuenta": "47:59:59"
+      }
+    },
+    {
+      "id": "ficha-producto",
+      "nombre": "Ficha de producto",
+      "descripcion": "Producto, tres atributos y precio.",
+      "usos": [
+        "producto",
+        "anuncio",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "linkedin"
+      ],
+      "durMin": 3,
+      "durTipica": 4,
+      "campos": [
+        {
+          "clave": "nombre",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 50,
+          "maxPalabras": 8
+        },
+        {
+          "clave": "precio",
+          "tipo": "numero",
+          "requerido": true,
+          "min": 0
+        },
+        {
+          "clave": "precioAntes",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0
+        },
+        {
+          "clave": "atributos",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 3,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 28
+          }
+        },
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "ayuda": "Ruta a un archivo de imagen tuyo (png, jpg o webp). Pradera no incluye imágenes de terceros."
+        },
+        {
+          "clave": "insignia",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 12
+        },
+        {
+          "clave": "moneda",
+          "tipo": "opciones",
+          "opciones": [
+            "CLP",
+            "USD",
+            "EUR",
+            "MXN",
+            "ARS",
+            "COP",
+            "PEN"
+          ],
+          "ayuda": "Por defecto CLP"
+        }
+      ],
+      "ejemplo": {
+        "nombre": "Taza de cerámica artesanal",
+        "precio": 12990,
+        "precioAntes": 15990,
+        "atributos": [
+          "Hecha a mano",
+          "Apta para microondas",
+          "350 ml"
+        ],
+        "insignia": "Nuevo",
+        "moneda": "CLP"
+      }
+    },
+    {
+      "id": "lista",
+      "nombre": "Lista de beneficios",
+      "descripcion": "Hasta cinco beneficios que entran uno a uno.",
+      "usos": [
+        "anuncio",
+        "marca",
+        "explicativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "linkedin"
+      ],
+      "durMin": 3,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50
+        },
+        {
+          "clave": "items",
+          "tipo": "lista",
+          "requerido": true,
+          "maxItems": 5,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 48
+          }
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Por qué automatizar",
+        "items": [
+          "Menos tareas repetidas",
+          "Menos errores de digitación",
+          "Más tiempo para pensar"
+        ]
+      }
+    },
+    {
+      "id": "cta",
+      "nombre": "Llamada a la acción",
+      "descripcion": "Mensaje final con un botón dibujado y dónde encontrarte.",
+      "usos": [
+        "anuncio",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 2,
+      "durTipica": 3,
+      "campos": [
+        {
+          "clave": "texto",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "maxPalabras": 9
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40
+        }
+      ],
+      "ejemplo": {
+        "texto": "Pídelo *hoy*",
+        "accion": "Ver la oferta",
+        "donde": "tutienda.cl"
+      }
+    },
+    {
+      "id": "grafico-barras",
+      "nombre": "Gráfico de barras",
+      "descripcion": "Barras que crecen una a una; la mayor (o la que elijas) va resaltada.",
+      "usos": [
+        "dato",
+        "explicativo",
+        "noticia"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 4,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "maxPalabras": 10
+        },
+        {
+          "clave": "etiquetas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 14
+          },
+          "ayuda": "Una etiqueta por barra, en el mismo orden que «valores»"
+        },
+        {
+          "clave": "valores",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 8,
+          "items": {
+            "tipo": "numero"
+          },
+          "ayuda": "Un número por barra (0 o más), mismo largo que «etiquetas»"
+        },
+        {
+          "clave": "unidad",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 10
+        },
+        {
+          "clave": "prefijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 4
+        },
+        {
+          "clave": "decimales",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "clave": "resalta",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 8,
+          "ayuda": "Número de la barra a resaltar (por defecto, la mayor)"
+        },
+        {
+          "clave": "orientacion",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "auto",
+            "vertical",
+            "horizontal"
+          ],
+          "ayuda": "auto: horizontal si hay más de 5 barras en pantallas angostas"
+        },
+        {
+          "clave": "fuente",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ayuda": "De dónde salen los datos (aparece al pie)"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Ventas por trimestre",
+        "etiquetas": [
+          "T1",
+          "T2",
+          "T3",
+          "T4"
+        ],
+        "valores": [
+          120,
+          150,
+          180,
+          240
+        ],
+        "prefijo": "$",
+        "unidad": "M",
+        "resalta": 4,
+        "fuente": "Datos de muestra, no reales"
+      }
+    },
+    {
+      "id": "grafico-linea",
+      "nombre": "Gráfico de línea",
+      "descripcion": "Una línea que se dibuja de izquierda a derecha, con el último valor y el máximo destacados.",
+      "usos": [
+        "dato",
+        "explicativo",
+        "noticia"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 4.5,
+      "durTipica": 6,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "maxPalabras": 10
+        },
+        {
+          "clave": "etiquetas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 3,
+          "maxItems": 12,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 12
+          },
+          "ayuda": "Una etiqueta por punto (meses, años…), mismo orden que «valores»"
+        },
+        {
+          "clave": "valores",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 3,
+          "maxItems": 12,
+          "items": {
+            "tipo": "numero"
+          },
+          "ayuda": "Un número por punto, mismo largo que «etiquetas»"
+        },
+        {
+          "clave": "unidad",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 10
+        },
+        {
+          "clave": "prefijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 4
+        },
+        {
+          "clave": "decimales",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "clave": "resalta",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 12,
+          "ayuda": "Número del punto a destacar (por defecto, el último)"
+        },
+        {
+          "clave": "area",
+          "tipo": "booleano",
+          "requerido": false,
+          "ayuda": "Rellena el área bajo la línea (por defecto sí)"
+        },
+        {
+          "clave": "fuente",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ayuda": "De dónde salen los datos (aparece al pie)"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Visitas semanales",
+        "etiquetas": [
+          "Ene",
+          "Feb",
+          "Mar",
+          "Abr",
+          "May",
+          "Jun"
+        ],
+        "valores": [
+          12,
+          15,
+          14,
+          19,
+          24,
+          31
+        ],
+        "unidad": "mil",
+        "fuente": "Datos de muestra, no reales"
+      }
+    },
+    {
+      "id": "carrera-barras",
+      "nombre": "Carrera de barras",
+      "descripcion": "Ranking animado: las barras se reordenan y se adelantan mientras pasan los periodos.",
+      "usos": [
+        "dato",
+        "noticia"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 6,
+      "durTipica": 9,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "maxPalabras": 10
+        },
+        {
+          "clave": "periodos",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 12,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 8
+          },
+          "ayuda": "Los momentos de la carrera (años, meses…), en orden"
+        },
+        {
+          "clave": "series",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 3,
+          "maxItems": 8,
+          "ayuda": "Cada serie trae su nombre y un valor por periodo",
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "nombre",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 16
+              },
+              {
+                "clave": "valores",
+                "tipo": "lista",
+                "requerido": true,
+                "minItems": 2,
+                "maxItems": 12,
+                "items": {
+                  "tipo": "numero"
+                },
+                "ayuda": "Un número por periodo (mismo largo que «periodos»)"
+              }
+            ]
+          }
+        },
+        {
+          "clave": "unidad",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 10
+        },
+        {
+          "clave": "prefijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 4
+        },
+        {
+          "clave": "decimales",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 4
+        },
+        {
+          "clave": "fuente",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ayuda": "De dónde salen los datos (aparece al pie)"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Quién lidera cada año",
+        "periodos": [
+          "2021",
+          "2022",
+          "2023",
+          "2024"
+        ],
+        "series": [
+          {
+            "nombre": "Alfa",
+            "valores": [
+              40,
+              55,
+              70,
+              95
+            ]
+          },
+          {
+            "nombre": "Beta",
+            "valores": [
+              60,
+              62,
+              64,
+              66
+            ]
+          },
+          {
+            "nombre": "Gamma",
+            "valores": [
+              20,
+              50,
+              85,
+              90
+            ]
+          },
+          {
+            "nombre": "Delta",
+            "valores": [
+              75,
+              60,
+              45,
+              30
+            ]
+          }
+        ],
+        "unidad": "pts",
+        "fuente": "Datos de muestra, no reales"
+      }
+    },
+    {
+      "id": "bento",
+      "nombre": "Cuadrícula bento",
+      "descripcion": "Entre 3 y 6 celdas de distinto tamaño (dato, título y texto corto) que entran una tras otra.",
+      "usos": [
+        "producto",
+        "anuncio",
+        "explicativo",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 4,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "maxPalabras": 8
+        },
+        {
+          "clave": "celdas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 3,
+          "maxItems": 6,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "titulo",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 24,
+                "maxPalabras": 4
+              },
+              {
+                "clave": "valor",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 10
+              },
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 60,
+                "maxPalabras": 10
+              }
+            ]
+          }
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Todo en un solo lugar",
+        "celdas": [
+          {
+            "titulo": "Ahorro de tiempo",
+            "valor": "-30 %",
+            "texto": "menos horas en tareas repetidas"
+          },
+          {
+            "titulo": "Pedidos",
+            "valor": "24/7"
+          },
+          {
+            "titulo": "Sin instalar nada",
+            "texto": "funciona desde el navegador"
+          },
+          {
+            "titulo": "Soporte",
+            "valor": "1 h",
+            "texto": "tiempo de respuesta"
+          },
+          {
+            "titulo": "Prueba gratis",
+            "texto": "sin tarjeta de crédito"
+          }
+        ]
+      }
+    },
+    {
+      "id": "problema-solucion",
+      "nombre": "Problema y solución",
+      "descripcion": "Primero el dolor, luego una cortina que revela la solución (y una prueba opcional).",
+      "usos": [
+        "anuncio",
+        "producto",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 4,
+      "durTipica": 6,
+      "campos": [
+        {
+          "clave": "problema",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "maxPalabras": 12
+        },
+        {
+          "clave": "solucion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "maxPalabras": 12
+        },
+        {
+          "clave": "prueba",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "maxPalabras": 8,
+          "ayuda": "Una prueba corta bajo la solución (cifra, garantía…)"
+        },
+        {
+          "clave": "etiquetaProblema",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 14
+        },
+        {
+          "clave": "etiquetaSolucion",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 14
+        }
+      ],
+      "ejemplo": {
+        "problema": "Pierdes horas copiando datos a mano",
+        "solucion": "Un bot lo hace solo en segundos",
+        "prueba": "Sin errores de digitación"
+      }
+    },
+    {
+      "id": "testimonio",
+      "nombre": "Testimonio",
+      "descripcion": "Cita de un cliente con su nombre y cargo; foto opcional (tuya) y un resultado destacado.",
+      "usos": [
+        "anuncio",
+        "marca",
+        "producto"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 4,
+      "durTipica": 6,
+      "campos": [
+        {
+          "clave": "cita",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 140,
+          "maxPalabras": 26,
+          "ayuda": "Texto real que te autorizaron a publicar; las muestras de Pradera son ficticias"
+        },
+        {
+          "clave": "autor",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40,
+          "maxPalabras": 6
+        },
+        {
+          "clave": "cargo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "maxPalabras": 8
+        },
+        {
+          "clave": "resultado",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "maxPalabras": 6,
+          "ayuda": "Una cifra o logro (ej. «6 h → 20 min»)"
+        },
+        {
+          "clave": "estrellas",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 5
+        },
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "Foto o logo de la persona (archivo tuyo)"
+        }
+      ],
+      "ejemplo": {
+        "cita": "Con la plantilla armé mi informe en minutos y ya no copio datos a mano.",
+        "autor": "Persona de ejemplo",
+        "cargo": "Cargo de ejemplo · Empresa ficticia",
+        "resultado": "6 h → 20 min",
+        "estrellas": 5
+      }
+    },
+    {
+      "id": "lanzamiento",
+      "nombre": "Lanzamiento",
+      "descripcion": "Cuenta atrás dibujada (3, 2, 1) y revelación del producto con eslogan, atributos y fecha.",
+      "usos": [
+        "anuncio",
+        "producto",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 4,
+      "durTipica": 7,
+      "campos": [
+        {
+          "clave": "producto",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40,
+          "maxPalabras": 6,
+          "ayuda": "Nombre del producto; marca con *asteriscos* lo que va en color"
+        },
+        {
+          "clave": "eslogan",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "maxPalabras": 10
+        },
+        {
+          "clave": "atributos",
+          "tipo": "lista",
+          "requerido": false,
+          "minItems": 0,
+          "maxItems": 3,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 24
+          },
+          "ayuda": "Hasta 3 atributos cortos"
+        },
+        {
+          "clave": "fecha",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 28
+        },
+        {
+          "clave": "cuenta",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 5,
+          "ayuda": "Números de la cuenta atrás (0 = sin cuenta, por defecto 3). Es una animación dibujada, no un reloj en vivo"
+        }
+      ],
+      "ejemplo": {
+        "producto": "Línea *Aurora*",
+        "eslogan": "Llega algo nuevo",
+        "atributos": [
+          "Diseño renovado",
+          "Más rápido",
+          "Precio de lanzamiento"
+        ],
+        "fecha": "Desde el 15 de marzo",
+        "cuenta": 3
+      }
+    },
+    {
+      "id": "imagen-fondo",
+      "nombre": "Imagen de fondo",
+      "descripcion": "Tu imagen a pantalla completa con un velo que sube lo justo para que el texto grande se lea (4,5:1 medido) y una cámara lenta (acercar, alejar o desplazar).",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo",
+        "producto"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 2.5,
+      "durTipica": 4,
+      "campos": [
+        {
+          "clave": "texto",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 90,
+          "maxPalabras": 14,
+          "ayuda": "Marca la palabra a resaltar con *asteriscos*"
+        },
+        {
+          "clave": "sub",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 80,
+          "maxPalabras": 14,
+          "ayuda": "Línea chica bajo el texto"
+        },
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "Imagen tuya (png, jpg o webp, hasta 12 MB). Sin imagen se dibuja un degradado del estilo"
+        },
+        {
+          "clave": "sujeto",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "El mismo cuadro recortado con fondo transparente (png con alfa). Lo deja el motor al renderizar (rembg + BiRefNet); con él la imagen se anima en capas: el sujeto entra, respira y se inclina sobre un fondo que se desenfoca y se desplaza a otra velocidad. Sin él, primer plano y fondo se separan con una máscara suave"
+        },
+        {
+          "clave": "camara",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "acercar",
+            "alejar",
+            "izquierda",
+            "derecha",
+            "arriba",
+            "abajo",
+            "orbita",
+            "sacudida"
+          ],
+          "ayuda": "Movimiento de la imagen (por defecto acercar). orbita = deriva suave; sacudida = temblor leve"
+        },
+        {
+          "clave": "velo",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "abajo",
+            "completo"
+          ],
+          "ayuda": "abajo = degradado desde el pie (texto abajo); completo = toda la imagen más oscura (texto al centro)"
+        }
+      ],
+      "ejemplo": {
+        "texto": "Tu idea, *a pantalla completa*",
+        "sub": "Una imagen tuya de fondo, texto que se lee"
+      }
+    },
+    {
+      "id": "captura",
+      "nombre": "Captura en marco",
+      "descripcion": "Una captura de pantalla dentro de un marco neutro (ventana o tableta, sin logos), con título, una zona resaltada y acercamiento lento.",
+      "usos": [
+        "anuncio",
+        "producto",
+        "explicativo",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 3,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "maxPalabras": 12,
+          "ayuda": "Lo que muestra la captura"
+        },
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "Captura tuya (png, jpg o webp, hasta 12 MB). Sin imagen se dibuja una pantalla de ejemplo"
+        },
+        {
+          "clave": "region",
+          "tipo": "objeto",
+          "requerido": false,
+          "ayuda": "Parte de la captura que se muestra, en fracciones de 0 a 1 (x, y, w, h). Sin esto, toda la captura",
+          "campos": [
+            {
+              "clave": "x",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0,
+              "max": 1
+            },
+            {
+              "clave": "y",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0,
+              "max": 1
+            },
+            {
+              "clave": "w",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0.05,
+              "max": 1
+            },
+            {
+              "clave": "h",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0.05,
+              "max": 1
+            }
+          ]
+        },
+        {
+          "clave": "foco",
+          "tipo": "objeto",
+          "requerido": false,
+          "ayuda": "Zona que se resalta y a la que se acerca la cámara, en fracciones de la captura completa (x, y, w, h)",
+          "campos": [
+            {
+              "clave": "x",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0,
+              "max": 1
+            },
+            {
+              "clave": "y",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0,
+              "max": 1
+            },
+            {
+              "clave": "w",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0.05,
+              "max": 1
+            },
+            {
+              "clave": "h",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0.05,
+              "max": 1
+            }
+          ]
+        },
+        {
+          "clave": "zoom",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "clave": "marco",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "ventana",
+            "tableta"
+          ],
+          "ayuda": "Marco neutro, genérico (por defecto ventana)"
+        },
+        {
+          "clave": "pie",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "maxPalabras": 12,
+          "ayuda": "Línea chica bajo el marco"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Todo en *una sola pantalla*",
+        "foco": {
+          "x": 0.55,
+          "y": 0.2,
+          "w": 0.35,
+          "h": 0.4
+        },
+        "marco": "ventana"
+      }
+    },
+    {
+      "id": "avatar",
+      "nombre": "Avatar guía",
+      "descripcion": "Un personaje (retrato o ilustración tuya, por ejemplo hecha con Imagen local) que «habla»: respira, se balancea y un aro reacciona a la amplitud del audio de la escena. NO es sincronía de labios. Con texto opcional y subtítulos palabra a palabra si el guion los pide.",
+      "usos": [
+        "explicativo",
+        "anuncio",
+        "narrativo",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "durMin": 2,
+      "durTipica": 4,
+      "campos": [
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "Retrato o personaje (png, jpg o webp). Sin imagen se dibuja solo el aro"
+        },
+        {
+          "clave": "posicion",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "izq",
+            "der",
+            "centro",
+            "esquina"
+          ],
+          "ayuda": "Dónde va el personaje (por defecto centro)"
+        },
+        {
+          "clave": "marco",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "circulo",
+            "tarjeta",
+            "sin-marco"
+          ],
+          "ayuda": "Forma del marco (por defecto círculo)"
+        },
+        {
+          "clave": "texto",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 80,
+          "maxPalabras": 12,
+          "ayuda": "Frase que acompaña (*asteriscos* resaltan)"
+        },
+        {
+          "clave": "sub",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 80,
+          "maxPalabras": 14,
+          "ayuda": "Línea chica bajo el texto"
+        }
+      ],
+      "ejemplo": {
+        "texto": "Hola, te *cuento* algo",
+        "sub": "Tu guía anima el video",
+        "posicion": "centro",
+        "marco": "circulo"
+      }
+    },
+    {
+      "id": "historia",
+      "nombre": "Historia con personajes",
+      "descripcion": "Personajes que conversan y se mueven en un escenario, con cámara, luz, expresiones y gestos. El elenco y los lugares van en guion.historia; aquí van el escenario, la cámara, la luz y la lista de acciones ({quien, dice, expresion?, gesto?} · {quien, entra|sale|mueve} · {narrador, dice} · {pausa} · {titulo, texto}). Cada línea dura lo que dura su audio.",
+      "usos": [
+        "narrativo",
+        "explicativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "durMin": 3,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "escenario",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 24,
+          "ayuda": "id de un escenario de guion.historia.escenarios"
+        },
+        {
+          "clave": "camara",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "plano-general",
+            "plano-medio",
+            "primer-plano",
+            "acercar",
+            "alejar",
+            "paneo",
+            "seguimiento",
+            "sacudida"
+          ],
+          "ayuda": "Cámara de toda la escena (cada acción puede traer la suya)"
+        },
+        {
+          "clave": "luz",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "dia",
+            "atardecer",
+            "noche",
+            "tenso",
+            "calido"
+          ],
+          "ayuda": "Luz de la escena (por defecto la del escenario)"
+        }
+      ],
+      "ejemplo": {
+        "escenario": "cafe",
+        "camara": "plano-medio",
+        "acciones": [
+          {
+            "quien": "lola",
+            "dice": "Hola, ¿qué tal?",
+            "expresion": "feliz",
+            "gesto": "saludar"
+          }
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "lamina",
+      "nombre": "Lámina con cámara virtual",
+      "descripcion": "Una composición grande (tarjetas con título, texto e icono dibujado por código) y una cámara virtual 2D que la recorre por zonas con zoom y paneo suaves, en UN solo plano continuo. La zona activa brilla en el borde y el resto se atenúa. Con «golpes» en la escena, la zona j llega justo en el golpe j.",
+      "usos": [
+        "explicativo",
+        "dato",
+        "marca",
+        "noticia"
+      ],
+      "durMin": 6,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ayuda": "Título de la lámina (arriba)"
+        },
+        {
+          "clave": "zonas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 8,
+          "ayuda": "Las tarjetas de la lámina, en el orden en que se recorren si no hay «recorrido»",
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "id",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 16,
+                "ayuda": "Nombre corto para el recorrido"
+              },
+              {
+                "clave": "titulo",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 40
+              },
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 110
+              },
+              {
+                "clave": "icono",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "rayo",
+                  "check",
+                  "engranaje",
+                  "grafico",
+                  "candado",
+                  "reloj",
+                  "nube",
+                  "chat",
+                  "lupa",
+                  "cohete",
+                  "bombilla",
+                  "estrella",
+                  "corazon",
+                  "usuario",
+                  "moneda",
+                  "flecha"
+                ],
+                "ayuda": "Icono dibujado por código"
+              },
+              {
+                "clave": "acento",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "acento",
+                  "acento2"
+                ],
+                "ayuda": "Color de acento de la zona"
+              }
+            ]
+          }
+        },
+        {
+          "clave": "recorrido",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 8,
+          "ayuda": "Orden del recorrido de la cámara: «id» de zona o su número (1 = primera). Sin esto, el orden de «zonas»",
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 16
+          }
+        },
+        {
+          "clave": "cierre",
+          "tipo": "booleano",
+          "requerido": false,
+          "ayuda": "true (por defecto) = la cámara se aleja al final y muestra toda la lámina"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Cómo funciona",
+        "zonas": [
+          {
+            "id": "a",
+            "titulo": "Entra la idea",
+            "texto": "Una frase y un objetivo",
+            "icono": "bombilla"
+          },
+          {
+            "id": "b",
+            "titulo": "El bot dirige",
+            "texto": "Guion, color y cámara",
+            "icono": "cohete",
+            "acento": "acento2"
+          },
+          {
+            "id": "c",
+            "titulo": "Sale el video",
+            "texto": "Listo para publicar",
+            "icono": "check"
+          }
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "dividida",
+      "nombre": "Pantalla dividida",
+      "descripcion": "Pantalla dividida en 2 o 3 franjas (apiladas o lado a lado); cada franja trae su propio contenido: un formato con sus datos, una imagen, un personaje o un texto. Sirve para comparar, para «persona + prueba» y para contrastes.",
+      "usos": [
+        "explicativo",
+        "anuncio",
+        "dato",
+        "narrativo"
+      ],
+      "durMin": 3,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "orientacion",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "horizontal",
+            "vertical"
+          ],
+          "ayuda": "horizontal = franjas apiladas (una sobre otra, lo usual en vertical); vertical = lado a lado. Por defecto según el aspecto"
+        },
+        {
+          "clave": "proporciones",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 3,
+          "ayuda": "Tamaño relativo de cada franja (por defecto, iguales: 50/50 o tercios)",
+          "items": {
+            "tipo": "numero"
+          }
+        },
+        {
+          "clave": "franjas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 3,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "titulo",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 60,
+                "ayuda": "Título de la franja (nivel 1); con «texto» como cuerpo (nivel 2) quedan en dos niveles"
+              },
+              {
+                "clave": "formato",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 24,
+                "ayuda": "Cualquier formato menos dividida, lámina o historia"
+              },
+              {
+                "clave": "datos",
+                "tipo": "json",
+                "requerido": false,
+                "ayuda": "Los datos de ese formato"
+              },
+              {
+                "clave": "imagen",
+                "tipo": "imagen",
+                "requerido": false,
+                "ayuda": "Imagen tuya para la franja"
+              },
+              {
+                "clave": "personaje",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 24,
+                "ayuda": "id de un personaje de guion.historia"
+              },
+              {
+                "clave": "expresion",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "neutral",
+                  "feliz",
+                  "sorprendido",
+                  "triste",
+                  "enojado",
+                  "pensando",
+                  "guiño"
+                ]
+              },
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 90,
+                "ayuda": "Texto de la franja (solo, o sobre la imagen o el personaje)"
+              }
+            ]
+          }
+        }
+      ],
+      "ejemplo": {
+        "orientacion": "horizontal",
+        "franjas": [
+          {
+            "titulo": "Prompt malo",
+            "texto": "«Hazme un video»"
+          },
+          {
+            "formato": "lista",
+            "datos": {
+              "titulo": "Prompt bueno",
+              "items": [
+                "Tema y tono",
+                "30 s y 9:16",
+                "Paleta y cámara"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "comparador",
+      "nombre": "Comparador antes / después",
+      "descripcion": "Dos estados a pantalla completa (imagen o panel con texto) y un divisor blanco fino con manija que BARRE en 3 a 4 s: lo que queda detrás del divisor es el «después».",
+      "usos": [
+        "anuncio",
+        "producto",
+        "dato",
+        "explicativo"
+      ],
+      "durMin": 5,
+      "durTipica": 7,
+      "campos": [
+        {
+          "clave": "antes",
+          "tipo": "objeto",
+          "requerido": true,
+          "campos": [
+            {
+              "clave": "titulo",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 30
+            },
+            {
+              "clave": "texto",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 90
+            },
+            {
+              "clave": "etiqueta",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 12
+            },
+            {
+              "clave": "imagen",
+              "tipo": "imagen",
+              "requerido": false,
+              "ayuda": "Imagen tuya"
+            }
+          ]
+        },
+        {
+          "clave": "despues",
+          "tipo": "objeto",
+          "requerido": true,
+          "campos": [
+            {
+              "clave": "titulo",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 30
+            },
+            {
+              "clave": "texto",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 90
+            },
+            {
+              "clave": "etiqueta",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 12
+            },
+            {
+              "clave": "imagen",
+              "tipo": "imagen",
+              "requerido": false,
+              "ayuda": "Imagen tuya"
+            }
+          ]
+        },
+        {
+          "clave": "barrido",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 5,
+          "ayuda": "Segundos que tarda el divisor (3 a 4 por defecto)"
+        },
+        {
+          "clave": "sentido",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "izq-der",
+            "der-izq",
+            "arriba-abajo"
+          ]
+        }
+      ],
+      "ejemplo": {
+        "antes": {
+          "titulo": "Antes",
+          "texto": "Texto liso sobre fondo oscuro"
+        },
+        "despues": {
+          "titulo": "Después",
+          "texto": "Imagen, luz y cámara con dirección"
+        },
+        "barrido": 3.5
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "terminal",
+      "nombre": "Terminal que se teclea",
+      "descripcion": "Una terminal donde los comandos se teclean letra a letra (con cursor) y las salidas aparecen con etiquetas de color. Prueba visual barata para tutoriales, herramientas y «prompt bueno vs malo».",
+      "usos": [
+        "codigo",
+        "explicativo",
+        "producto"
+      ],
+      "durMin": 3,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 30,
+          "ayuda": "Título de la ventana (por ejemplo ~/proyecto)"
+        },
+        {
+          "clave": "lineas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 56
+              },
+              {
+                "clave": "color",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "texto",
+                  "ok",
+                  "error",
+                  "acento",
+                  "acento2",
+                  "tenue"
+                ]
+              },
+              {
+                "clave": "prompt",
+                "tipo": "booleano",
+                "requerido": false,
+                "ayuda": "false = es una salida (aparece de una); por defecto es un comando que se teclea"
+              },
+              {
+                "clave": "etiqueta",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 10,
+                "ayuda": "Etiqueta de color, por ejemplo OK o ERROR"
+              },
+              {
+                "clave": "colorEtiqueta",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "ok",
+                  "error",
+                  "acento",
+                  "acento2"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "clave": "velocidad",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 8,
+          "max": 80,
+          "ayuda": "Caracteres por segundo (se acelera sola si no cabe)"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "~/video",
+        "lineas": [
+          {
+            "texto": "pradera dirigir --tema \"IA en pymes\""
+          },
+          {
+            "texto": "guion de 9 escenas",
+            "prompt": false,
+            "etiqueta": "ok"
+          },
+          {
+            "texto": "pradera render --hoja",
+            "prompt": true
+          },
+          {
+            "texto": "video listo: 31 s",
+            "prompt": false,
+            "color": "ok"
+          }
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "contador",
+      "nombre": "Contador animado",
+      "descripcion": "Un número grande que cuenta hasta su valor con una barra que se llena y un pulso al llegar.",
+      "usos": [
+        "dato",
+        "anuncio",
+        "noticia"
+      ],
+      "durMin": 2.5,
+      "durTipica": 3.5,
+      "campos": [
+        {
+          "clave": "valor",
+          "tipo": "numero",
+          "requerido": true,
+          "min": -1000000000,
+          "max": 1000000000
+        },
+        {
+          "clave": "desde",
+          "tipo": "numero",
+          "requerido": false,
+          "min": -1000000000,
+          "max": 1000000000
+        },
+        {
+          "clave": "prefijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 6
+        },
+        {
+          "clave": "sufijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 8
+        },
+        {
+          "clave": "decimales",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 2
+        },
+        {
+          "clave": "etiqueta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ayuda": "Qué cuenta el número"
+        }
+      ],
+      "ejemplo": {
+        "valor": 12500,
+        "prefijo": "$",
+        "etiqueta": "ahorrados por cliente al año"
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "progreso",
+      "nombre": "Barras de progreso",
+      "descripcion": "Hasta 5 barras de progreso que se llenan una tras otra con su porcentaje.",
+      "usos": [
+        "dato",
+        "explicativo",
+        "anuncio"
+      ],
+      "durMin": 3,
+      "durTipica": 4.5,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40
+        },
+        {
+          "clave": "items",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "etiqueta",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 30
+              },
+              {
+                "clave": "valor",
+                "tipo": "numero",
+                "requerido": true,
+                "min": 0,
+                "max": 100
+              }
+            ]
+          }
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Avance",
+        "items": [
+          {
+            "etiqueta": "Guion",
+            "valor": 100
+          },
+          {
+            "etiqueta": "Imágenes",
+            "valor": 70
+          },
+          {
+            "etiqueta": "Render",
+            "valor": 35
+          }
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "tabla-barras",
+      "nombre": "Tabla con barras comparativas",
+      "descripcion": "Filas con su nombre y una barra horizontal proporcional al valor; la mayor (o la que digas en «destacar») va en color de acento, las demás en gris.",
+      "usos": [
+        "dato",
+        "noticia",
+        "explicativo"
+      ],
+      "durMin": 4,
+      "durTipica": 5.5,
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40
+        },
+        {
+          "clave": "filas",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 2,
+          "maxItems": 7,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "etiqueta",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 24
+              },
+              {
+                "clave": "valor",
+                "tipo": "numero",
+                "requerido": true,
+                "min": -1000000000,
+                "max": 1000000000
+              }
+            ]
+          }
+        },
+        {
+          "clave": "unidad",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 6
+        },
+        {
+          "clave": "prefijo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 6
+        },
+        {
+          "clave": "destacar",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 7,
+          "ayuda": "Número de la fila que va en acento"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "Tiempo de armado",
+        "filas": [
+          {
+            "etiqueta": "A mano",
+            "valor": 240
+          },
+          {
+            "etiqueta": "Plantilla",
+            "valor": 60
+          },
+          {
+            "etiqueta": "Director",
+            "valor": 12
+          }
+        ],
+        "unidad": " min",
+        "destacar": 3
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "tira-film",
+      "nombre": "Tira de film",
+      "descripcion": "Una tira de film con perforaciones donde los cuadros pasan uno a uno (1,4 s cada uno por defecto): galería rápida de ideas o estilos.",
+      "usos": [
+        "marca",
+        "anuncio",
+        "explicativo"
+      ],
+      "durMin": 4,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "cuadros",
+          "tipo": "lista",
+          "requerido": true,
+          "minItems": 3,
+          "maxItems": 8,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 30
+              },
+              {
+                "clave": "etiqueta",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 16
+              }
+            ]
+          }
+        },
+        {
+          "clave": "cada",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0.8,
+          "max": 3,
+          "ayuda": "Segundos por cuadro (1,4 por defecto)"
+        }
+      ],
+      "ejemplo": {
+        "cuadros": [
+          {
+            "texto": "Collage",
+            "etiqueta": "01"
+          },
+          {
+            "texto": "Vector plano",
+            "etiqueta": "02"
+          },
+          {
+            "texto": "Pixel art",
+            "etiqueta": "03"
+          },
+          {
+            "texto": "Brutalista",
+            "etiqueta": "04"
+          }
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "tarjeta-codigo",
+      "nombre": "Tarjeta de código",
+      "descripcion": "Una tarjeta de código con números de línea, colores (palabras clave, textos, números, comentarios) y líneas resaltadas que se van escribiendo. Hasta 12 líneas de 48 caracteres.",
+      "usos": [
+        "codigo",
+        "explicativo",
+        "producto"
+      ],
+      "durMin": 3,
+      "durTipica": "auto",
+      "campos": [
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 30,
+          "ayuda": "Nombre del archivo"
+        },
+        {
+          "clave": "codigo",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 620,
+          "crudo": true,
+          "ayuda": "El código, con saltos de línea (máx. 12 líneas de 48 caracteres)"
+        },
+        {
+          "clave": "resaltar",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 4,
+          "items": {
+            "tipo": "numero"
+          },
+          "ayuda": "Números de las líneas que se resaltan"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "director.ts",
+        "codigo": "const plan = await dirigir(tema)\nif (!plan.ok) reintentar(2)\nrender(plan.guion) // 30 s",
+        "resaltar": [
+          2
+        ]
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "ventana-app",
+      "nombre": "Ventana de aplicación",
+      "descripcion": "Una captura dentro de una ventana con marco y sombra, sobre la misma captura desenfocada y oscurecida como fondo. Con un texto en caja debajo.",
+      "usos": [
+        "producto",
+        "explicativo",
+        "codigo"
+      ],
+      "durMin": 3,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "Captura tuya (png, jpg o webp). Sin imagen se dibuja una pantalla de ejemplo"
+        },
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ayuda": "Título de la ventana"
+        },
+        {
+          "clave": "texto",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 90,
+          "ayuda": "Texto bajo la ventana"
+        }
+      ],
+      "ejemplo": {
+        "titulo": "app.ejemplo.cl",
+        "texto": "Todo en una sola pantalla"
+      }
+    },
+    {
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "id": "paisaje",
+      "nombre": "Paisaje en pixel art",
+      "descripcion": "Un paisaje dibujado en rejilla de píxeles: «bosque» con follaje en racimos que se mueven con onda viajera, o «rio» con agua en 6 capas (profundidad, luz del cielo, reflejos, orilla, ribera y gotas). La hora marca el color. Con atmosfera.bucle sale en bucle exacto.",
+      "usos": [
+        "narrativo",
+        "marca"
+      ],
+      "durMin": 3,
+      "durTipica": 6,
+      "campos": [
+        {
+          "clave": "tipo",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "bosque",
+            "rio"
+          ]
+        },
+        {
+          "clave": "hora",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "amanecer",
+            "dia",
+            "mediodia",
+            "atardecer",
+            "penumbra",
+            "noche"
+          ]
+        },
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40
+        },
+        {
+          "clave": "capas",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 6,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 16
+          },
+          "ayuda": "Solo para el río: qué capas de agua dibujar (profundidad, luzCielo, reflejos, orilla, ribera, gotas). Por defecto todas"
+        },
+        {
+          "clave": "periodo",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 1,
+          "max": 8,
+          "ayuda": "Segundos de una vuelta del viento y del agua"
+        }
+      ],
+      "ejemplo": {
+        "tipo": "rio",
+        "hora": "atardecer",
+        "titulo": "Río al *atardecer*"
+      }
+    },
+    {
+      "id": "capa3d",
+      "nombre": "Escena 3D (cámara real)",
+      "descripcion": "Una escena con profundidad y cámara de cine (three.js): planos 2.5D a distinta profundidad con paralaje real, un modelo 3D opcional y 19 movimientos de cámara (dolly, truck, órbita, grúa, dolly zoom, rack focus, cámara en mano…). Estilos: «anime» (cel shading, contorno, líneas de velocidad, impact frame de 2-4 cuadros), «papel» (recortes con borde irregular, sombra, textura de papel, balanceo) y «neutro». Cuesta unas 3-5 veces más de render que una escena 2D.",
+      "usos": [
+        "narrativo",
+        "marca",
+        "anuncio"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "durMin": 2,
+      "durTipica": 4,
+      "campos": [
+        {
+          "clave": "estilo",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "anime",
+            "papel",
+            "neutro"
+          ],
+          "ayuda": "por defecto neutro"
+        },
+        {
+          "clave": "fondo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 24,
+          "ayuda": "color de fondo (token del estilo o CSS)"
+        },
+        {
+          "clave": "planos",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 14,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "tipo",
+                "tipo": "opciones",
+                "requerido": true,
+                "opciones": [
+                  "imagen",
+                  "texto",
+                  "forma"
+                ],
+                "ayuda": "forma = pieza de color (papel, cielo, colina…), texto = rótulo, imagen = una imagen tuya"
+              },
+              {
+                "clave": "capa",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "fondo",
+                  "medio",
+                  "frente"
+                ],
+                "ayuda": "profundidad: fondo (lejos, se mueve poco), medio (el sujeto) o frente (cerca, se mueve mucho). Sin capa: la 1.ª imagen va al fondo, los textos al frente"
+              },
+              {
+                "clave": "z",
+                "tipo": "numero",
+                "requerido": false,
+                "min": -0.9,
+                "max": 0.9,
+                "ayuda": "profundidad fina (fracción de la distancia de cámara; negativo = lejos). Manda sobre «capa»"
+              },
+              {
+                "clave": "x",
+                "tipo": "numero",
+                "requerido": false,
+                "min": -40,
+                "max": 40,
+                "ayuda": "centro horizontal (la escena mide 10 de alto; en 9:16 el ancho visible es 5,6 y en 16:9 17,8)"
+              },
+              {
+                "clave": "y",
+                "tipo": "numero",
+                "requerido": false,
+                "min": -40,
+                "max": 40,
+                "ayuda": "centro vertical (+ arriba)"
+              },
+              {
+                "clave": "alto",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 0.2,
+                "max": 60
+              },
+              {
+                "clave": "ancho",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 0.2,
+                "max": 80
+              },
+              {
+                "clave": "proporcion",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 0.1,
+                "max": 10,
+                "ayuda": "ancho/alto si falta «ancho»"
+              },
+              {
+                "clave": "cubrir",
+                "tipo": "booleano",
+                "requerido": false,
+                "ayuda": "el plano llena todo el cuadro con margen para el paralaje (fondos)"
+              },
+              {
+                "clave": "forma",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "rect",
+                  "blob",
+                  "colina",
+                  "circulo",
+                  "nube"
+                ],
+                "ayuda": "para tipo forma"
+              },
+              {
+                "clave": "color",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 24,
+                "ayuda": "color del estilo (fondo, texto, acento, acento2) o CSS"
+              },
+              {
+                "clave": "color2",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 24,
+                "ayuda": "segundo color: degradado vertical"
+              },
+              {
+                "clave": "motivo",
+                "tipo": "opciones",
+                "requerido": false,
+                "opciones": [
+                  "lunares",
+                  "rayas"
+                ]
+              },
+              {
+                "clave": "colorMotivo",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 24
+              },
+              {
+                "clave": "bordeColor",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 24
+              },
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 60,
+                "ayuda": "para tipo texto (\n = salto de línea)"
+              },
+              {
+                "clave": "imagen",
+                "tipo": "imagen",
+                "requerido": false,
+                "ayuda": "para tipo imagen: ruta de una imagen tuya"
+              },
+              {
+                "clave": "peso",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 100,
+                "max": 900
+              },
+              {
+                "clave": "balanceo",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 0,
+                "max": 3,
+                "ayuda": "multiplicador del balanceo del papel (0 = quieto)"
+              },
+              {
+                "clave": "flota",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 0,
+                "max": 2
+              }
+            ]
+          },
+          "ayuda": "los planos de la escena, del fondo al frente"
+        },
+        {
+          "clave": "modelo",
+          "tipo": "objeto",
+          "requerido": false,
+          "ayuda": "un modelo 3D de Pradera (robot, gata, samoyedo)",
+          "campos": [
+            {
+              "clave": "id",
+              "tipo": "opciones",
+              "requerido": true,
+              "opciones": [
+                "robot",
+                "gata",
+                "samoyedo"
+              ]
+            },
+            {
+              "clave": "clip",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 16,
+              "ayuda": "idle, walk, wave, celebrate, work, sleep…"
+            },
+            {
+              "clave": "alto",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0.5,
+              "max": 20
+            },
+            {
+              "clave": "pos",
+              "tipo": "lista",
+              "requerido": false,
+              "maxItems": 3,
+              "items": {
+                "tipo": "numero"
+              },
+              "ayuda": "[x, y, z] (z = fracción de la distancia de cámara)"
+            },
+            {
+              "clave": "giro",
+              "tipo": "numero",
+              "requerido": false,
+              "min": -360,
+              "max": 360,
+              "ayuda": "grados; 150-200 mira a cámara"
+            },
+            {
+              "clave": "velocidad",
+              "tipo": "numero",
+              "requerido": false,
+              "min": 0,
+              "max": 4
+            }
+          ]
+        },
+        {
+          "clave": "camara3d",
+          "tipo": "json",
+          "requerido": false,
+          "ayuda": "{movimiento: dolly-in|dolly-out|truck-izq|truck-der|pedestal-arriba|pedestal-abajo|paneo|tilt|orbita|arco|grua|dolly-zoom|seguimiento|rack-focus|mano-alzada|empuje-a-punto|revelado-lateral|push-in-overshoot|fija, intensidad 0-3, easing, mano 0-3, grados, punto, direccion, foco, apertura}. Sin él se usa la «camara» de la escena"
+        },
+        {
+          "clave": "impactos",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 6,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "at",
+                "tipo": "numero",
+                "requerido": true,
+                "min": 0,
+                "max": 120,
+                "ayuda": "segundo del golpe desde el inicio de la escena"
+              },
+              {
+                "clave": "cuadros",
+                "tipo": "numero",
+                "requerido": false,
+                "min": 2,
+                "max": 4,
+                "ayuda": "duración del impact frame (por defecto 3)"
+              }
+            ]
+          },
+          "ayuda": "impact frames (blanco/negro invertido) en los golpes; solo anime y neutro"
+        },
+        {
+          "clave": "velocidad",
+          "tipo": "json",
+          "requerido": false,
+          "ayuda": "líneas de velocidad {modo: radial|lineal, at, dur, intensidad 0-1, centro [x,y], angulo, densidad, tinta: blanco|negro}; solo anime y neutro"
+        },
+        {
+          "clave": "estiloParams",
+          "tipo": "json",
+          "requerido": false,
+          "ayuda": "ajustes finos del estilo (anime: contorno, tonos, dosesFps; papel: borde, irregularidad, sombra, balanceo, stopMotionFps)"
+        },
+        {
+          "clave": "semilla",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 99999
+        }
+      ],
+      "ejemplo": {
+        "estilo": "papel",
+        "camara3d": {
+          "movimiento": "dolly-in",
+          "intensidad": 0.3
+        },
+        "planos": [
+          {
+            "tipo": "forma",
+            "forma": "rect",
+            "color": "fondo",
+            "color2": "acento",
+            "cubrir": true,
+            "capa": "fondo",
+            "balanceo": 0
+          },
+          {
+            "tipo": "forma",
+            "forma": "colina",
+            "color": "acento2",
+            "ancho": 38,
+            "alto": 6,
+            "y": -3,
+            "z": -0.2
+          },
+          {
+            "tipo": "texto",
+            "texto": "Tu historia",
+            "alto": 0.6,
+            "y": 1,
+            "capa": "frente"
+          }
+        ]
+      }
+    },
+    {
+      "id": "simulacion",
+      "nombre": "Simulación del mecanismo",
+      "descripcion": "Recreación por código del MECANISMO de la noticia (el gancho del video): un pong que falla, recibe una señal de error y aprende; partículas que se agrupan; una cola que se atasca. El código lo escribe un modelo fuerte y corre aislado (iframe sandbox + Worker, sin red ni eval); si no pasa la prueba, la escena cae a una imagen o a un bloque con el rótulo. El animador del Director convierte además cada escena con acción en una simulación, con su texto como capa encima.",
+      "usos": [
+        "narrativo",
+        "dato",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin",
+        "generico"
+      ],
+      "durMin": 3,
+      "durTipica": 5,
+      "campos": [
+        {
+          "clave": "idea",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 220,
+          "ayuda": "qué se ve, en una frase con el momento atrapante"
+        },
+        {
+          "clave": "codigo",
+          "tipo": "texto",
+          "crudo": true,
+          "requerido": false,
+          "maxCaracteres": 8000,
+          "ayuda": "cuerpo de dibujar(ctx, t, w, h, paleta, azar); lo escribe el paso de simulación del Director, no el Director de arte"
+        },
+        {
+          "clave": "rotulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ayuda": "lo que está pasando, *palabra* resaltada"
+        },
+        {
+          "clave": "estilo",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "2d",
+            "3d"
+          ],
+          "ayuda": "por defecto 2d"
+        },
+        {
+          "clave": "semilla",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 1000000
+        },
+        {
+          "clave": "capa",
+          "tipo": "opciones",
+          "requerido": false,
+          "opciones": [
+            "rotulo",
+            "titular",
+            "dato"
+          ],
+          "ayuda": "cómo va el texto ENCIMA de la animación, en la franja libre de arriba: rótulo en caja (por defecto), titular cinético con la *palabra* tipo sticker, o dato (la cifra «valor» grande que cuenta, con el rótulo de etiqueta)"
+        },
+        {
+          "clave": "valor",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 18,
+          "ayuda": "solo capa «dato»: la cifra tal cual (800.000, 1 %, 3x)"
+        }
+      ],
+      "ejemplo": {
+        "idea": "Neuronas en un chip aprenden a jugar pong: la paleta falla, llega una señal de error y en las jugadas siguientes acierta.",
+        "rotulo": "Cada *error* le enseña al chip",
+        "estilo": "2d",
+        "codigo": "var P = 1.0, T0 = 0.3, top = h * 0.48, bot = h * 0.72, pw = 230, ph = 28, r = 26, L = 90, R = w - 90;\nvar xs = [], as = [];\nfor (var i = 0; i < 12; i++) { xs.push(L + 120 + azar() * (R - L - 240)); as.push(L + 120 + azar() * (R - L - 240)); }\nvar off = function (k) { return 330 * Math.pow(0.5, k) * (k % 2 ? -1 : 1); };\nvar falla = function (k) { return Math.abs(off(k)) > pw / 2 + r; };\nvar ease = function (u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };\nvar k = t < T0 ? 0 : Math.floor((t - T0) / P), u = t < T0 ? 0 : (t - T0) / P - k;\nvar cx0 = w * 0.16, cx1 = w * 0.84, cy0 = h * 0.285, cy1 = h * 0.375, cols = 6, rows = 3;\nvar ultimoError = -9;\nfor (var q = 0; q <= k; q++) { var tm = T0 + q * P + P * 0.5; if (falla(q) && t >= tm) ultimoError = tm; }\nvar dE = t - ultimoError, rojo = dE >= 0.35 && dE < 1.1 ? 1 - (dE - 0.35) / 0.75 : 0;\nvar aciertos = 0;\nfor (var a = 0; a < k + (u >= 0.5 ? 1 : 0); a++) if (!falla(a)) aciertos++;\n// cancha\nctx.strokeStyle = paleta.tenue; ctx.lineWidth = 6; ctx.globalAlpha = 0.55; ctx.strokeRect(L - 30, top - 50, R - L + 60, bot - top + 210); ctx.globalAlpha = 1;\n// chip: neuronas conectadas; se encienden en rojo con la señal de error y en el acento al aprender\nfor (var c = 0; c < cols; c++) for (var f = 0; f < rows; f++) {\n  var nx = cx0 + (cx1 - cx0) * c / (cols - 1), ny = cy0 + (cy1 - cy0) * f / (rows - 1), fase = azar() * 6.28;\n  if (c < cols - 1) { ctx.strokeStyle = paleta.tenue; ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(cx0 + (cx1 - cx0) * (c + 1) / (cols - 1), cy0 + (cy1 - cy0) * ((f + 1) % rows) / (rows - 1)); ctx.stroke(); }\n  var brillo = 0.35 + 0.25 * Math.sin(t * 5 + fase) + 0.4 * Math.min(1, aciertos / 3);\n  ctx.globalAlpha = 1; ctx.fillStyle = rojo > 0 ? paleta.acento2 : paleta.acento; ctx.globalAlpha = Math.max(0.2, Math.min(1, rojo > 0 ? rojo : brillo));\n  ctx.beginPath(); ctx.arc(nx, ny, 34, 0, 6.2832); ctx.fill();\n}\nctx.globalAlpha = 1;\n// paleta: va hacia donde cree que cae la pelota; su error se achica a la mitad en cada jugada\nvar desde = k === 0 ? w / 2 : xs[k - 1] + off(k - 1), hasta = xs[k] + off(k), px = desde + (hasta - desde) * ease(u / 0.42);\nctx.fillStyle = paleta.texto; ctx.fillRect(px - pw / 2, bot + r, pw, ph);\n// pelota\nvar bx, by, alfa = 1;\nif (u < 0.5) { bx = as[k] + (xs[k] - as[k]) * (u / 0.5); by = top + (bot - top) * (u / 0.5); }\nelse if (!falla(k)) { bx = xs[k] + (as[k + 1] - xs[k]) * ((u - 0.5) / 0.5); by = bot - (bot - top) * ((u - 0.5) / 0.5); }\nelse { var v = (u - 0.5) / 0.5; bx = xs[k] + (xs[k] - as[k]) * 0.5 * v; by = bot + 420 * v; alfa = 1 - v; }\nctx.globalAlpha = alfa; ctx.fillStyle = paleta.acento; ctx.beginPath(); ctx.arc(bx, by, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;\n// la señal de error sube de la cancha al chip; un acierto deja un destello\nif (falla(k) && u >= 0.5) {\n  var d = (u - 0.5) * P, y1 = bot - (bot - cy1) * Math.min(1, d / 0.35);\n  ctx.strokeStyle = paleta.acento2; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(xs[k], bot + r); ctx.lineTo(xs[k], y1); ctx.stroke();\n  ctx.fillStyle = paleta.acento2; ctx.font = \"bold 76px sans-serif\"; ctx.textAlign = \"center\"; ctx.fillText(\"ERROR\", xs[k], bot + 170);\n}\nif (!falla(k) && u >= 0.5 && u < 0.85) { var g2 = (u - 0.5) / 0.35; ctx.strokeStyle = paleta.acento; ctx.lineWidth = 10; ctx.globalAlpha = 1 - g2; ctx.beginPath(); ctx.arc(xs[k], bot + r, 40 + 160 * g2, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 1; }\nctx.fillStyle = paleta.texto; ctx.font = \"bold 60px sans-serif\"; ctx.textAlign = \"center\"; ctx.fillText(\"aciertos \" + aciertos, w / 2, bot + 330);"
+      }
+    },
+    {
+      "id": "clip",
+      "nombre": "Clip a pantalla completa",
+      "descripcion": "Un clip ya renderizado a pantalla completa (la escena Remotion de la producción: tipografía cinética, UI o datos), sin texto encima porque el clip trae el suyo. El render dibuja sus cuadros en orden; pasado el último, queda en el último. Sin clip se ve la imagen fija.",
+      "usos": [
+        "narrativo",
+        "explicativo",
+        "anuncio",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "durMin": 1.5,
+      "durTipica": 4,
+      "campos": [
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "requerido": false,
+          "ayuda": "Primer cuadro del clip (png o jpg). El render le pone encima los cuadros del clip; sin imagen se dibuja un degradado del estilo"
+        }
+      ],
+      "ejemplo": {}
+    }
+  ]
+}

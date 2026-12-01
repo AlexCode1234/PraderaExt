@@ -1,0 +1,93 @@
+{
+  "id": "titular-cinta",
+  "nombre": "Titular con cinta",
+  "descripcion": "Etiqueta de última hora, titular grande y una cinta de datos que se desplaza. Paleta propia, sin parecerse a ningún canal.",
+  "usos": [
+    "noticia",
+    "dato"
+  ],
+  "redes": [
+    "reels",
+    "shorts",
+    "linkedin"
+  ],
+  "formatoNativo": "titular",
+  "miniaturaT": 2.2,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#0f1115",
+    "texto": "#ffffff",
+    "acento": "#ffd400",
+    "acento2": "#ff3b30",
+    "tenue": "#1d2128",
+    "borde": "#000000",
+    "tarjeta": "#181c23"
+  },
+  "fuentes": {
+    "display": "Anton",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "franjas",
+    "color": "tenue",
+    "alpha": 0.5,
+    "paso": 140
+  },
+  "textura": [
+    {
+      "tipo": "vineta",
+      "cantidad": 0.4
+    },
+    {
+      "tipo": "grano",
+      "cantidad": 0.03
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 12,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "mascara",
+    "stagger": 0.07,
+    "energia": "media"
+  },
+  "transicion": {
+    "tipo": "cortina",
+    "dur": 0.3
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "media",
+    "kit": "noticia"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "etiqueta": "Última hora",
+    "titular": "Los bots de la pradera ya ejecutan flujos solos",
+    "bajada": "Un editor, un chat y una pradera 3D para automatizar tareas sin escribir código.",
+    "cinta": [
+      "Excel",
+      "PDF",
+      "Correo",
+      "Voz",
+      "Video"
+    ],
+    "fuente": "Pradera",
+    "fecha": "16 nov"
+  },
+  "version": 1
+}

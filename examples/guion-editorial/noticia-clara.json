@@ -1,0 +1,263 @@
+{
+  "titulo": "Aurora 4 Neon: velocidad y calidad",
+  "nota": "Muestra editorial. El crédito y enlace quedan en textoPost y no pasan a voz ni a placas del video.",
+  "textoPost": "Laboratorio Ficticio presenta Aurora 4 Neon para programación y análisis. En la evaluación preliminar de Evalua Labs (empresa ficticia) citada por Laboratorio Ficticio, Neon igualó o superó la calidad global de Carbon a tres veces su velocidad y al 60 % del costo. Es un resultado de esas evaluaciones, no una garantía para cualquier tarea. Laboratorio Ficticio anuncia un millón de tokens de contexto. Para elegir, compara ambos con la misma tarea y criterio.\nFuente primaria: https://ejemplo.invalid/fuente-inventada\nArtículo: https://ejemplo.invalid/articulo-inventado",
+  "guion": {
+    "aspecto": "16:9",
+    "estilo": "editorial",
+    "titulo": "Más rápido. ¿Igual de útil?",
+    "direccion": {
+      "paleta": {
+        "fondo": "#101A26",
+        "texto": "#F4F1E9",
+        "acento": "#FFB44C",
+        "acento2": "#62D5CE"
+      },
+      "ritmo": "medio",
+      "transicion": "deslizar",
+      "casa": "vector",
+      "semilla": 201128,
+      "tipografia": {
+        "titular": "Archivo Black",
+        "cuerpo": "Space Grotesk"
+      },
+      "fondo": {
+        "tipo": "malla"
+      },
+      "luz": {
+        "velo": "abajo",
+        "vineta": 0.2,
+        "grano": 0.02
+      }
+    },
+    "subtitulos": {
+      "modo": "frase",
+      "estilo": "caja",
+      "palabras": 3,
+      "adelanto": 0.15
+    },
+    "audio": {
+      "sfx": "auto",
+      "musica": {
+        "genero": "corporativo",
+        "energia": "baja",
+        "semilla": 201128
+      }
+    },
+    "escenas": [
+      {
+        "formato": "gancho",
+        "datos": {
+          "frase": "¿Más rápido significa *mejor*?"
+        },
+        "voz": "¿Aurora cuatro Neon puede ser tres veces más rápido y resolver mejor?",
+        "dur": 4.5,
+        "transicion": {
+          "tipo": "zoom",
+          "dur": 0.3
+        }
+      },
+      {
+        "formato": "imagen-fondo",
+        "datos": {
+          "texto": "Aurora 4 *Neon*",
+          "sub": "Modelo para tareas complejas",
+          "imagen": "__escenario__.png",
+          "camara": "acercar"
+        },
+        "voz": "Neon apunta a programación y otras tareas complejas.",
+        "dur": 4.5,
+        "golpes": [
+          {
+            "de": 0,
+            "a": 2.25,
+            "que": "revelar el nodo de IA"
+          },
+          {
+            "de": 2.25,
+            "a": 4.5,
+            "que": "acercar a la red"
+          }
+        ],
+        "transicion": {
+          "tipo": "deslizar",
+          "dur": 0.35
+        }
+      },
+      {
+        "formato": "tabla-barras",
+        "datos": {
+          "titulo": "Índice relativo anunciado",
+          "filas": [
+            {
+              "etiqueta": "Carbon (base)",
+              "valor": 1
+            },
+            {
+              "etiqueta": "Neon (hasta)",
+              "valor": 3
+            }
+          ],
+          "unidad": "×",
+          "destacar": 2
+        },
+        "voz": "La comparación anunciada usa Carbon como base uno y Neon llega a tres. Es un resultado preliminar: depende de las tareas evaluadas y no garantiza ganar siempre.",
+        "dur": 8.5,
+        "golpes": [
+          {
+            "de": 0,
+            "a": 2.8,
+            "que": "fijar Carbon como base"
+          },
+          {
+            "de": 2.8,
+            "a": 5.6,
+            "que": "animar Neon hasta el índice anunciado"
+          },
+          {
+            "de": 5.6,
+            "a": 8.5,
+            "que": "aclarar el alcance de la promesa"
+          }
+        ],
+        "transicion": {
+          "tipo": "deslizar",
+          "dur": 0.4
+        }
+      },
+      {
+        "formato": "dividida",
+        "datos": {
+          "orientacion": "vertical",
+          "franjas": [
+            {
+              "titulo": "Tarea de programación",
+              "texto": "Entrada: instrucción y contexto"
+            },
+            {
+              "titulo": "Esquema",
+              "formato": "tarjeta-codigo",
+              "datos": {
+                "titulo": "Propuesta y revisión",
+                "codigo": "entrada = tarea + contexto\npropuesta = modelo(entrada)\nresultado = revisar(propuesta)",
+                "resaltar": [
+                  1,
+                  2
+                ]
+              }
+            }
+          ]
+        },
+        "voz": "En programación, das tarea y contexto; el modelo propone cambios que revisas. El código muestra el flujo, no una ejecución de Neon.",
+        "dur": 7.5,
+        "golpes": [
+          {
+            "de": 0,
+            "a": 2.5,
+            "que": "presentar la tarea"
+          },
+          {
+            "de": 2.5,
+            "a": 5,
+            "que": "mostrar la propuesta"
+          },
+          {
+            "de": 5,
+            "a": 7.5,
+            "que": "revelar la revisión"
+          }
+        ],
+        "transicion": {
+          "tipo": "cortina",
+          "dur": 0.4
+        }
+      },
+      {
+        "formato": "lamina",
+        "datos": {
+          "titulo": "Una ventana de contexto amplia",
+          "zonas": [
+            {
+              "id": "capacidad",
+              "titulo": "Hasta 1 millón",
+              "texto": "Tokens que caben en una solicitud",
+              "icono": "nube"
+            },
+            {
+              "id": "significado",
+              "titulo": "¿Qué es un token?",
+              "texto": "Una unidad pequeña de texto",
+              "icono": "engranaje",
+              "acento": "acento2"
+            },
+            {
+              "id": "limite",
+              "titulo": "No mide calidad",
+              "texto": "Más contexto no garantiza una respuesta correcta",
+              "icono": "lupa"
+            }
+          ]
+        },
+        "voz": "Laboratorio Ficticio anuncia una ventana de hasta un millón de tokens. Son pequeñas unidades de texto: caben muchas en una solicitud, pero eso no garantiza calidad.",
+        "dur": 9,
+        "golpes": [
+          {
+            "de": 0,
+            "a": 3,
+            "que": "mostrar la capacidad anunciada"
+          },
+          {
+            "de": 3,
+            "a": 6,
+            "que": "explicar los tokens"
+          },
+          {
+            "de": 6,
+            "a": 9,
+            "que": "aclarar el límite"
+          }
+        ],
+        "transicion": {
+          "tipo": "fundido",
+          "dur": 0.3
+        }
+      },
+      {
+        "formato": "cta",
+        "datos": {
+          "texto": "Misma tarea. Compara la *calidad*",
+          "accion": "Prueba ambos modelos"
+        },
+        "voz": "La rapidez no mide calidad. Prueba ambos con la misma tarea y criterio.",
+        "dur": 5.4,
+        "golpes": [
+          {
+            "de": 0,
+            "a": 3,
+            "que": "responder el gancho"
+          },
+          {
+            "de": 3,
+            "a": 6,
+            "que": "proponer la prueba común"
+          },
+          {
+            "de": 6,
+            "a": 9,
+            "que": "cerrar con la comparación"
+          }
+        ],
+        "transicion": {
+          "tipo": "deslizar",
+          "dur": 0.35
+        }
+      }
+    ]
+  },
+  "imagenes": [
+    {
+      "escena": 2,
+      "prompt": "Technical editorial image of a luminous artificial intelligence compute node built from a geometric silicon prism and fine neural pathways, dramatic but restrained studio environment, dark navy with amber and teal accents, 50mm lens, soft directional light, depth of field, polished matte materials, no lettering, no logos, no brand marks."
+    }
+  ]
+}

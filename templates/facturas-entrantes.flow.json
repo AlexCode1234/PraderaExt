@@ -1,0 +1,89 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "facturas-entrantes",
+  "name": "Carpeta: PDF que llega → Excel",
+  "version": 1,
+  "description": "Cuando llega un PDF a la carpeta de entrada (o se lo sueltas al bot): extrae los datos con IA, los anota en un Excel y archiva el PDF.",
+  "categoria": "Documentos",
+  "subcategoria": "Facturas",
+  "vars": {
+    "ENTRADA": {
+      "description": "Carpeta que se vigila",
+      "default": "~/Pradera/entrada",
+      "tipo": "carpeta",
+      "etiqueta": "Carpeta que se vigila"
+    },
+    "PROCESADOS": {
+      "description": "Carpeta donde quedan los ya procesados",
+      "default": "~/Pradera/procesados/",
+      "tipo": "carpeta",
+      "etiqueta": "Carpeta de procesados"
+    },
+    "EXCEL": {
+      "description": "Planilla donde se anota",
+      "default": "~/Pradera/facturas.xlsx",
+      "tipo": "archivo",
+      "etiqueta": "Planilla Excel"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Llega un PDF",
+      "trigger": "folder",
+      "path": "{{vars.ENTRADA}}",
+      "pattern": "*.pdf"
+    },
+    {
+      "id": "s1",
+      "kind": "pdf",
+      "title": "Leer el PDF",
+      "anim": "walk",
+      "op": "extract",
+      "path": "{{trigger.file}}",
+      "saveAs": "texto"
+    },
+    {
+      "id": "s2",
+      "kind": "ai",
+      "title": "Extraer los datos",
+      "anim": "work",
+      "memory": {
+        "name": "facturas",
+        "mode": "use",
+        "window": 4
+      },
+      "saveAs": "datos",
+      "prompt": "Del siguiente texto de un documento devuelve SOLO un JSON array con UN objeto {\"archivo\": \"{{trigger.name}}\", \"proveedor\": ..., \"fecha\": \"YYYY-MM-DD\", \"numero\": ..., \"total\": <número>}. Usa null si un dato no aparece.\n\n{{steps.texto}}"
+    },
+    {
+      "id": "s3",
+      "kind": "excel",
+      "title": "Anotar en el Excel",
+      "anim": "work",
+      "op": "append",
+      "path": "{{vars.EXCEL}}",
+      "sheet": "Facturas",
+      "rows": "{{steps.datos}}",
+      "writes": true
+    },
+    {
+      "id": "s4",
+      "kind": "fs",
+      "title": "Archivar el PDF",
+      "anim": "walk",
+      "op": "move",
+      "path": "{{trigger.file}}",
+      "to": "{{vars.PROCESADOS}}",
+      "writes": true
+    },
+    {
+      "id": "s5",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "{{trigger.name}} anotada y archivada"
+    }
+  ]
+}

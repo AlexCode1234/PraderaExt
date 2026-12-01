@@ -1,0 +1,90 @@
+{
+  "id": "ficha-producto",
+  "nombre": "Ficha de producto",
+  "descripcion": "Producto con imagen tuya (o inicial tipográfica), nombre, tres atributos y precio.",
+  "usos": [
+    "producto",
+    "anuncio",
+    "marca"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "linkedin"
+  ],
+  "formatoNativo": "ficha-producto",
+  "miniaturaT": 2.6,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#fff8ee",
+    "texto": "#2a1f14",
+    "acento": "#c2410c",
+    "acento2": "#2f9e44",
+    "tenue": "#f0e0c8",
+    "borde": "#2a1f14",
+    "tarjeta": "#ffffff"
+  },
+  "fuentes": {
+    "display": "Instrument Serif",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "degradado",
+    "colores": [
+      "#fff8ee",
+      "#ffe9cc"
+    ],
+    "angulo": 80
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.03
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 40,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "deslizar",
+    "stagger": 0.09,
+    "energia": "baja"
+  },
+  "transicion": {
+    "tipo": "fundido",
+    "dur": 0.4
+  },
+  "audio": {
+    "genero": "lofi",
+    "energia": "baja",
+    "kit": "suave"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": false,
+  "datosMuestra": {
+    "nombre": "Taza de cerámica artesanal",
+    "precio": 12990,
+    "precioAntes": 15990,
+    "atributos": [
+      "Hecha a mano",
+      "Apta para microondas",
+      "350 ml"
+    ],
+    "insignia": "Nuevo",
+    "moneda": "CLP"
+  },
+  "version": 1
+}

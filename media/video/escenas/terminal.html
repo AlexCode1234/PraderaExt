@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pradera · terminal</title>
+<!--
+  PLANTILLA "terminal": una ventana de terminal donde se escriben comandos y aparece lo que responden. Natural para mostrar bots que ejecutan
+  automatizaciones: el comando se escribe letra por letra, con cursor, y la salida aparece línea a línea.
+
+  Parámetros (window.PRADERA_PARAMS):
+    lineas     ["$ pradera correr factura-bot", "Leyendo 12 PDF…", "+ 12 facturas anotadas", "# listo en 4 s", …]
+               "$ ..." o "> ..." = comando que se TECLEA · "# ..." = comentario atenuado · "+ ..." = éxito (color de acento) · "! ..." = alerta · el resto = salida.
+               Una palabra entre *asteriscos* sale resaltada. También acepta un texto JSON con el arreglo o líneas sueltas.
+    titulo     texto de la barra de la ventana (por defecto "pradera — terminal")
+    prompt     símbolo que se antepone a los comandos (por defecto "$")
+    colores    { "fondo": "#14102a", "texto": "#fff7e6", "acento": "#ffcf4a", "tenue": "#3a2f6b" }  (si el flujo no los pone, vienen del tema activo)
+    firma      texto chico arriba a la derecha
+    segundos   duración total si la tarjeta no la fija (se calcula del guion)
+    tiempos    [{ "at": 0.5, "dur": 2.4, "voz": 2.05 }, …]  — una marca por línea cuando el video va NARRADO: la línea entra en el segundo "at"
+               y el comando se teclea a lo largo de su voz.
+
+  Sonido (window.pradera.audio): un "tic" cada pocas letras tecleadas y un "pop" cuando aparece una línea de salida.
+  Texto mínimo ~40 px en 1080 de ancho (los teléfonos lo ven chico). Determinista: no usa azar, solo el instante t.
+-->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="../pradera-video.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  "use strict";
+  var PV = window.PraderaVideo, T = PV.text, E = PV.env(), prm = E.params, col = prm.colores || {};
+  var C = { bg: col.fondo || "#14102a", ink: col.texto || "#fff7e6", accent: col.acento || "#ffcf4a", dim: col.tenue || "#3a2f6b" };
+  var RAW = T.list(prm.lineas);
+  if (!RAW.length) RAW = ["$ pradera correr facturas", "Leyendo la carpeta de entrada…", "Encontré *12* PDF", "+ 12 facturas anotadas en el Excel", "# listo en 4 s", "$ pradera avisar equipo", "+ aviso enviado"];
+  RAW = RAW.slice(0, 40);
+  var PROMPT = String(prm.prompt === undefined ? "$" : prm.prompt), TITLE = String(prm.titulo === undefined ? "pradera — terminal" : prm.titulo);
+  var TIMES = Array.isArray(prm.tiempos) && prm.tiempos.length ? prm.tiempos.slice(0, RAW.length).map(function (m) { return { at: Math.max(0, Number(m.at) || 0), dur: Math.max(0.3, Number(m.dur) || 0), voz: Math.max(0, Number(m.voz) || 0) }; }) : null;
+  if (TIMES && TIMES.length < RAW.length) RAW = RAW.slice(0, TIMES.length);
+  var CPS = 24;                                   // letras por segundo al teclear
+
+  /** Qué es cada línea y qué texto se dibuja. */
+  var LINES = RAW.map(function (s) {
+    var m = /^\s*([$>])\s+(.*)$/.exec(s);
+    if (m) return { kind: "cmd", text: m[2] };
+    if (/^\s*#\s?/.test(s)) return { kind: "note", text: s.replace(/^\s*#\s?/, "") };
+    if (/^\s*\+\s/.test(s)) return { kind: "ok", text: s.replace(/^\s*\+\s/, "") };
+    if (/^\s*!\s/.test(s)) return { kind: "warn", text: s.replace(/^\s*!\s/, "") };
+    return { kind: "out", text: s };
+  });
+
+  /** Instante en que entra cada línea y cuánto tarda en teclearse (los comandos). */
+  function schedule() {
+    var t = 0.6, i, L, out = [];
+    for (i = 0; i < LINES.length; i++) {
+      L = LINES[i];
+      if (TIMES) { var m = TIMES[i], typing = L.kind === "cmd" ? Math.max(0.3, Math.min(m.voz > 0 ? m.voz * 0.9 : m.dur * 0.8, L.text.length / 8)) : 0; out.push({ at: m.at, type: typing }); continue; }
+      if (L.kind === "cmd") { var d = Math.max(0.4, L.text.replace(/\*/g, "").length / CPS); out.push({ at: t, type: d }); t += d + 0.35; }
+      else { out.push({ at: t, type: 0 }); t += L.kind === "note" ? 0.4 : 0.5; }
+    }
+    return { slots: out, end: TIMES ? TIMES[TIMES.length - 1].at + TIMES[TIMES.length - 1].dur + 0.6 : t + 1.2 };
+  }
+  var SCH = schedule();
+  var S = E.seconds || Number(prm.segundos) || PV.clamp(SCH.end, 4, 100);
+  if (!TIMES && S < SCH.end) { var k = Math.max(0.35, (S - 0.4) / SCH.end); SCH.slots.forEach(function (s) { s.at *= k; s.type *= k; }); }
+
+  var g, W, H, u, rows = [], capacity = 0, size = 0, lh = 0, box = null;
+
+  /** Trocea los comandos en filas que caben en la ventana (una vez, en setup). */
+  function layout() {
+    size = 44 * u; lh = size * 1.5;
+    box = { x: 60 * u, y: 230 * u, w: W - 120 * u, h: H - 520 * u, bar: 92 * u, pad: 44 * u };
+    capacity = Math.max(4, Math.floor((box.h - box.bar - box.pad * 2) / lh));
+    g.font = T.font("mono", size, "600");
+    var innerW = box.w - box.pad * 2, pw = g.measureText(PROMPT + " ").width;
+    rows = [];
+    LINES.forEach(function (L, i) {
+      var text = L.text.replace(/\*/g, ""), lead = L.kind === "cmd" ? pw : 0, maxChars = Math.max(8, Math.floor((innerW - lead) / g.measureText("M").width)), parts = [], cur = "", words = text.split(/(\s+)/);
+      words.forEach(function (w) { if ((cur + w).length > maxChars && cur) { parts.push(cur); cur = w.replace(/^\s+/, ""); } else cur += w; if (cur.length > maxChars) { while (cur.length > maxChars) { parts.push(cur.slice(0, maxChars)); cur = cur.slice(maxChars); } } });
+      if (cur || !parts.length) parts.push(cur);
+      // la palabra resaltada: marca por posición dentro del texto sin asteriscos
+      var hi = [], plain = "", re = /\*([^*]+)\*/g, pos = 0, mm, src = L.text;
+      while ((mm = re.exec(src))) { plain += src.slice(pos, mm.index); hi.push([plain.length, plain.length + mm[1].length]); plain += mm[1]; pos = mm.index + mm[0].length; }
+      var off = 0;
+      parts.forEach(function (p, r) { rows.push({ line: i, kind: L.kind, text: p, from: off, first: r === 0, hi: hi, lead: r === 0 ? lead : 0 }); off += p.length; });
+    });
+  }
+
+  function fill(c) { g.fillStyle = c; }
+  function background(t) {
+    fill(C.bg); g.fillRect(0, 0, W, H);
+    var step = 54 * u, off = (t * 10 * u) % step;
+    fill(PV.css(C.dim, 0.7));
+    for (var y = -step; y < H + step; y += step) for (var x = -step; x < W + step; x += step) g.fillRect(Math.round(x + off), Math.round(y + off * 0.5), Math.ceil(4 * u), Math.ceil(4 * u));
+  }
+  function frameBox() {
+    var b = box, r = 26 * u, p = PV.css(C.ink, 0.08);
+    g.save();
+    g.shadowColor = PV.css(C.accent, 0.35); g.shadowBlur = 40 * u;
+    g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, r); fill(PV.mix(C.bg, "#000000", 0.35)); g.fill();
+    g.restore();
+    g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, r); g.lineWidth = Math.max(2, 3 * u); g.strokeStyle = PV.css(C.accent, 0.55); g.stroke();
+    // barra de título
+    g.save(); g.beginPath(); g.roundRect(b.x, b.y, b.w, b.bar, [r, r, 0, 0]); fill(p); g.fill(); g.restore();
+    ["#ff5f57", "#febc2e", "#28c840"].forEach(function (c, i) { g.beginPath(); g.arc(b.x + 44 * u + i * 44 * u, b.y + b.bar / 2, 13 * u, 0, 6.2832); fill(c); g.fill(); });
+    g.font = T.font("mono", 34 * u, "600"); g.textAlign = "center"; g.textBaseline = "middle"; fill(PV.css(C.ink, 0.7));
+    g.fillText(TITLE, b.x + b.w / 2 + 40 * u, b.y + b.bar / 2 + 2 * u);
+    g.textAlign = "left"; g.textBaseline = "alphabetic";
+  }
+  /** Cuántas letras de la línea `i` ya se escribieron en el instante t (las salidas aparecen enteras). */
+  function shown(i, t) {
+    var sl = SCH.slots[i], L = LINES[i], n = L.text.replace(/\*/g, "").length;
+    if (t < sl.at) return 0;
+    if (L.kind !== "cmd" || sl.type <= 0) return n;
+    return Math.min(n, Math.floor((t - sl.at) / sl.type * n + 0.0001));
+  }
+  function drawRow(r, y, chars, hiOn) {
+    var x = box.x + box.pad + r.lead, str = r.text.slice(0, Math.max(0, chars - r.from)), L = LINES[r.line];
+    if (r.first && L.kind === "cmd") { g.save(); g.shadowColor = PV.css(C.accent, 0.8); g.shadowBlur = 14 * u; fill(C.accent); g.fillText(PROMPT, box.x + box.pad, y); g.restore(); }
+    if (!str) return x;
+    var base = L.kind === "note" ? PV.css(C.ink, 0.5) : L.kind === "ok" ? C.accent : L.kind === "warn" ? "#ff6b6b" : C.ink, i, ch, cx = x;
+    // se dibuja por tramos (resaltados / normales) para que la palabra clave salga en acento
+    var run = "", runHi = null;
+    function flush() { if (!run) return; if (runHi) { var w = g.measureText(run).width; fill(PV.css(C.accent, 0.22)); g.fillRect(cx - 3 * u, y - size * 0.84, w + 6 * u, size * 1.08); fill(C.accent); } else fill(base); g.fillText(run, cx, y); cx += g.measureText(run).width; run = ""; }
+    for (i = 0; i < str.length; i++) {
+      var abs = r.from + i, isHi = hiOn && r.hi.some(function (h) { return abs >= h[0] && abs < h[1]; });
+      if (runHi !== null && isHi !== runHi) { flush(); }
+      runHi = isHi; run += str[i];
+    }
+    flush();
+    return cx;
+  }
+  function overlay(t) {
+    // líneas de barrido y viñeta (deterministas)
+    fill("rgba(0,0,0,.14)"); var step = Math.max(3, Math.round(4 * u));
+    for (var y = 0; y < H; y += step * 2) g.fillRect(0, y, W, step * 0.5 + 0.5);
+    var v = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.78); v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.45)");
+    fill(v); g.fillRect(0, 0, W, H);
+    var roll = ((t * 0.12) % 1) * (H + 400 * u) - 200 * u, band = g.createLinearGradient(0, roll - 120 * u, 0, roll + 120 * u);
+    band.addColorStop(0, "rgba(255,255,255,0)"); band.addColorStop(0.5, PV.css(C.accent, 0.035)); band.addColorStop(1, "rgba(255,255,255,0)");
+    fill(band); g.fillRect(0, roll - 120 * u, W, 240 * u);
+  }
+
+  window.pradera = {
+    duration: S,
+    setup: function () {
+      var c = document.getElementById("stage");
+      W = c.width; H = c.height; u = W / 1080; g = c.getContext("2d");
+      layout();
+    },
+    /** Marcas de sonido: un tic cada 3 letras tecleadas y un pop al aparecer cada línea de salida. */
+    audio: function () {
+      var sfx = [];
+      LINES.forEach(function (L, i) {
+        var sl = SCH.slots[i], n = L.text.replace(/\*/g, "").length;
+        if (L.kind === "cmd" && sl.type > 0) { for (var c = 0; c < n; c += 3) sfx.push({ at: sl.at + (c / n) * sl.type, type: "tick", gain: 0.12 }); }
+        else sfx.push({ at: sl.at, type: "pop", gain: L.kind === "ok" ? 0.3 : 0.18 });
+      });
+      return { sfx: sfx.filter(function (f) { return f.at < S; }) };
+    },
+    frame: function (t) {
+      background(t);
+      PV.hud.progress(g, { x: 0, y: 0, w: W, h: H }, { count: LINES.length, value: t / S, color: C.accent, track: PV.css(C.ink, 0.18), y: 70 });
+      g.font = T.font("mono", 38 * u, "700"); g.textAlign = "left"; g.textBaseline = "alphabetic"; fill(C.accent);
+      g.fillText("REC " + PV.hud.timecode(t, E.fps).slice(3, 8), 80 * u, 160 * u);
+      if (prm.firma) { g.font = T.font("sans", 36 * u, "600"); fill(PV.css(C.ink, 0.75)); g.textAlign = "right"; g.fillText(String(prm.firma), W - 80 * u, 160 * u); g.textAlign = "left"; }
+      frameBox();
+      // qué filas hay a la vista: las que ya empezaron; si no caben, la ventana se desplaza
+      var counts = LINES.map(function (_, i) { return shown(i, t); }), last = -1, k;
+      for (k = 0; k < rows.length; k++) { var r = rows[k], c = counts[r.line]; if (c > r.from || (c === 0 && t >= SCH.slots[r.line].at && r.first)) last = k; }
+      var firstVisible = Math.max(0, last - capacity + 1), y0 = box.y + box.bar + box.pad + size;
+      g.save(); g.beginPath(); g.rect(box.x + 4 * u, box.y + box.bar, box.w - 8 * u, box.h - box.bar - 6 * u); g.clip();
+      g.font = T.font("mono", size, "600");
+      var endX = box.x + box.pad, endY = y0;
+      for (k = firstVisible; k <= last; k++) {
+        var rr = rows[k], y = y0 + (k - firstVisible) * lh, cx = drawRow(rr, y, Math.max(counts[rr.line], 0), true);
+        endX = cx; endY = y;
+        if (k === last && rr.first && counts[rr.line] === 0) endX = box.x + box.pad + rr.lead;
+      }
+      // cursor de bloque: parpadea (determinista) y queda fijo mientras se teclea
+      var typing = last >= 0 && LINES[rows[last].line].kind === "cmd" && counts[rows[last].line] < LINES[rows[last].line].text.replace(/\*/g, "").length;
+      if (last >= 0 && (typing || Math.floor(t * 2.2) % 2 === 0)) { fill(C.accent); g.fillRect(endX + 6 * u, endY - size * 0.82, size * 0.55, size * 1.0); }
+      g.restore();
+      overlay(t);
+    },
+  };
+})();
+</script>
+</body>
+</html>

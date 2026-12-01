@@ -1,0 +1,126 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "sonido-para-video",
+  "name": "Sonido libre para un video",
+  "version": 1,
+  "description": "Le das un tema: busca música y un efecto con licencia abierta (Openverse, sin llave; solo licencias que permiten uso comercial y nunca «sin derivadas»), los descarga con su crédito, mide la música en tu equipo (tempo, golpes, secciones), sugiere cortes a compás y te avisa con los créditos listos para pegar en la publicación. Necesita Chrome o Edge para medir. Nada del audio sale de tu equipo.",
+  "categoria": "Sonido",
+  "subcategoria": "Efectos y música",
+  "vars": {
+    "TEMA": {
+      "description": "Qué música buscas, en inglés rinde más (por ejemplo: upbeat corporate, calm piano, lofi)",
+      "default": "upbeat corporate",
+      "etiqueta": "Música que buscas"
+    },
+    "EFECTO": {
+      "description": "Qué efecto de sonido buscas, en inglés (por ejemplo: whoosh, pop, ding)",
+      "default": "whoosh",
+      "etiqueta": "Efecto de sonido que buscas"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "sound",
+      "title": "Buscar música libre",
+      "anim": "work",
+      "op": "buscar",
+      "q": "{{vars.TEMA}}",
+      "tipo": "musica",
+      "licencia": "comercial",
+      "duracionMax": 240,
+      "limit": 5,
+      "saveAs": "musicas"
+    },
+    {
+      "id": "s2",
+      "kind": "sound",
+      "title": "Buscar un efecto libre",
+      "anim": "work",
+      "op": "buscar",
+      "q": "{{vars.EFECTO}}",
+      "tipo": "efecto",
+      "licencia": "comercial",
+      "duracionMax": 5,
+      "limit": 5,
+      "saveAs": "efectos",
+      "onError": "continue"
+    },
+    {
+      "id": "s3",
+      "kind": "sound",
+      "title": "Descargar la música",
+      "anim": "work",
+      "op": "descargar",
+      "sonido": "{{steps.musicas.0.id}}",
+      "path": "~/Pradera/sonidos",
+      "writes": true,
+      "saveAs": "musica"
+    },
+    {
+      "id": "s3a",
+      "kind": "logic",
+      "title": "¿Openverse encontró un efecto?",
+      "op": "if",
+      "expr": "{{steps.efectos.length}}",
+      "then": "s4",
+      "else": "s5"
+    },
+    {
+      "id": "s4",
+      "kind": "sound",
+      "title": "Descargar el efecto",
+      "anim": "work",
+      "op": "descargar",
+      "sonido": "{{steps.efectos.0.id}}",
+      "path": "~/Pradera/sonidos",
+      "writes": true,
+      "saveAs": "efecto",
+      "onError": "continue"
+    },
+    {
+      "id": "s5",
+      "kind": "listen",
+      "title": "Medir la música",
+      "anim": "work",
+      "op": "medir",
+      "file": "{{steps.musica.archivo}}",
+      "saveAs": "medida"
+    },
+    {
+      "id": "s6",
+      "kind": "listen",
+      "title": "Cortes a compás",
+      "anim": "work",
+      "op": "cortes",
+      "file": "{{steps.musica.archivo}}",
+      "medida": "{{steps.medida}}",
+      "cada": "compas",
+      "min": 1.5,
+      "max": 6,
+      "saveAs": "cortes"
+    },
+    {
+      "id": "s7",
+      "kind": "sound",
+      "title": "Juntar los créditos",
+      "op": "creditos",
+      "archivos": "{{steps.musica.archivo}}\n{{steps.efecto.archivo}}",
+      "saveAs": "creditos"
+    },
+    {
+      "id": "s8",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Música: {{steps.musica.archivo}} · tempo {{steps.medida.tempo.bpm}} bpm (confianza {{steps.medida.tempo.confianza}}) · cortes sugeridos en segundos: {{steps.cortes.cortes}}\nEfecto: {{steps.efecto.archivo}}\nCréditos para la publicación (vacío = no hace falta):\n{{steps.creditos.texto}}\nAvisos: {{steps.creditos.aviso}} {{steps.cortes.aviso}}",
+      "next": null
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+1
+00:00:00,200 --> 00:00:02,482
+Las ventas crecieron en cada trimestre
+
+2
+00:00:02,482 --> 00:00:03,865
+del año, y el último fue
+
+3
+00:00:03,865 --> 00:00:04,972
+el mejor de todos.

@@ -1,0 +1,19 @@
+{
+  "schema": "pradera.theme.mod/1",
+  "id": "invierno",
+  "nombre": "Invierno",
+  "tipo": "estacion",
+  "world": {
+    "tint": { "sky": { "c": "#b9d3ee", "k": 0.3 }, "fog": { "c": "#dfeaf5", "k": 0.4 }, "light": { "c": "#dbe8f7", "k": 0.25 } },
+    "recolor": [
+      { "match": "grass*", "color": "#eef5fb", "k": 0.88 },
+      { "match": "leaf_*", "color": "#dfeaf3", "k": 0.72 },
+      { "match": "cherry_*", "color": "#e8f1fa", "k": 0.6 },
+      { "match": "sand", "color": "#e5eef7", "k": 0.65 },
+      { "match": "path_*", "color": "#dbe6f2", "k": 0.5 },
+      { "match": "rock_*", "color": "#cfdbe8", "k": 0.45 },
+      { "match": "water", "color": "#9fd6f2", "k": 0.5 }
+    ],
+    "particles": { "kind": "nieve", "count": 220, "colors": ["#ffffff", "#e8f3ff"], "size": 5, "fall": 0.9, "sway": 0.6 }
+  }
+}

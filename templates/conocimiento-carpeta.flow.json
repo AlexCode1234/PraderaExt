@@ -1,0 +1,134 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "conocimiento-carpeta",
+  "name": "Base de conocimiento: ingestar una carpeta",
+  "version": 1,
+  "description": "Lee todos los documentos de una carpeta (PDF, Word, Excel, PowerPoint, CSV, texto, HTML), los parte en trozos y los guarda en la base de datos para buscarlos y hacerles preguntas. Solo procesa lo nuevo o cambiado, y se actualiza sola cuando llega un archivo.",
+  "categoria": "Documentos",
+  "subcategoria": "Conocimiento",
+  "vars": {
+    "CARPETA": {
+      "description": "Carpeta donde están tus documentos (PDF, Word, Excel, PowerPoint, texto…)",
+      "default": "~/Pradera/documentos",
+      "tipo": "carpeta",
+      "etiqueta": "Carpeta de documentos"
+    },
+    "BASE": {
+      "description": "Nombre de esta base de conocimiento (solo letras, números y guion bajo)",
+      "default": "conocimiento",
+      "etiqueta": "Nombre de la base de conocimiento",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "title": "Ingestar la carpeta",
+      "kind": "kb",
+      "anim": "work",
+      "op": "ingest",
+      "path": "{{vars.CARPETA}}",
+      "connection": "pradera",
+      "base": "{{vars.BASE}}",
+      "size": 1200,
+      "overlap": 150,
+      "purge": true,
+      "ocr": "auto",
+      "embed": false,
+      "saveAs": "ingesta",
+      "writes": true,
+      "retries": 0
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Avisar el resumen",
+      "anim": "celebrate",
+      "message": "Base «{{steps.ingesta.base}}» al día: {{steps.ingesta.nuevos}} nuevos, {{steps.ingesta.actualizados}} actualizados, {{steps.ingesta.sin_cambios}} sin cambios, {{steps.ingesta.quitados}} quitados. Sin texto (escaneados): {{steps.ingesta.sin_texto}}. Con error: {{steps.ingesta.errores.length}}. Total: {{steps.ingesta.total_documentos}} documentos en {{steps.ingesta.total_trozos}} trozos."
+    }
+  ],
+  "flows": [
+    {
+      "id": "ingestar",
+      "name": "Ingestar toda la carpeta",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "A mano",
+          "trigger": "manual"
+        },
+        {
+          "id": "s1",
+          "title": "Ingestar la carpeta",
+          "kind": "kb",
+          "anim": "work",
+          "op": "ingest",
+          "path": "{{vars.CARPETA}}",
+          "connection": "pradera",
+          "base": "{{vars.BASE}}",
+          "size": 1200,
+          "overlap": 150,
+          "purge": true,
+          "ocr": "auto",
+          "embed": false,
+          "saveAs": "ingesta",
+          "writes": true,
+          "retries": 0
+        },
+        {
+          "id": "s2",
+          "kind": "notify",
+          "title": "Avisar el resumen",
+          "anim": "celebrate",
+          "message": "Base «{{steps.ingesta.base}}» al día: {{steps.ingesta.nuevos}} nuevos, {{steps.ingesta.actualizados}} actualizados, {{steps.ingesta.sin_cambios}} sin cambios, {{steps.ingesta.quitados}} quitados. Sin texto (escaneados): {{steps.ingesta.sin_texto}}. Con error: {{steps.ingesta.errores.length}}. Total: {{steps.ingesta.total_documentos}} documentos en {{steps.ingesta.total_trozos}} trozos."
+        }
+      ]
+    },
+    {
+      "id": "al-llegar",
+      "name": "Cuando llega un archivo",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Llega un archivo",
+          "trigger": "folder",
+          "path": "{{vars.CARPETA}}",
+          "pattern": "*"
+        },
+        {
+          "id": "s1",
+          "title": "Actualizar la base",
+          "kind": "kb",
+          "anim": "work",
+          "op": "ingest",
+          "path": "{{vars.CARPETA}}",
+          "connection": "pradera",
+          "base": "{{vars.BASE}}",
+          "size": 1200,
+          "overlap": 150,
+          "purge": true,
+          "ocr": "auto",
+          "embed": false,
+          "saveAs": "ingesta",
+          "writes": true,
+          "retries": 0
+        },
+        {
+          "id": "s2",
+          "kind": "notify",
+          "title": "Avisar",
+          "anim": "celebrate",
+          "message": "Llegó {{trigger.name}}. Base «{{steps.ingesta.base}}» al día: {{steps.ingesta.nuevos}} nuevos, {{steps.ingesta.actualizados}} actualizados, {{steps.ingesta.sin_cambios}} sin cambios, {{steps.ingesta.quitados}} quitados. Sin texto (escaneados): {{steps.ingesta.sin_texto}}. Con error: {{steps.ingesta.errores.length}}. Total: {{steps.ingesta.total_documentos}} documentos en {{steps.ingesta.total_trozos}} trozos."
+        }
+      ]
+    }
+  ]
+}

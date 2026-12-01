@@ -1,0 +1,55 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-terminal",
+  "name": "Bot en la terminal → video corto",
+  "version": 1,
+  "description": "Tú escribes qué hace el bot en la entrada TEMA (no lee ningún RSS por su cuenta). Muestra a un bot trabajando como en una terminal: los comandos se escriben letra por letra y la salida aparece línea a línea (video vertical 1080x1920, con tic de teclado y colores del tema activo). Cambia las líneas por las tuyas, o pide a la IA un guion con el tema. Necesita Chrome o Edge instalado.",
+  "categoria": "Video",
+  "subcategoria": "Desde una idea",
+  "vars": {
+    "TEMA": {
+      "required": true,
+      "description": "Qué hace el bot (una frase: «revisa las facturas de la carpeta y las anota en el Excel»)",
+      "tipo": "texto-largo",
+      "etiqueta": "Qué hace el bot"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "llm",
+      "title": "Escribir el guion de terminal",
+      "anim": "work",
+      "saveAs": "guion",
+      "prompt": "Escribe lo que se vería en una terminal donde un bot hace esto: {{vars.TEMA}}.\nDevuelve SOLO un JSON array de 8 a 12 líneas de texto. Los comandos empiezan con \"$ \" (por ejemplo \"$ pradera correr facturas\"); las líneas de éxito empiezan con \"+ \"; los comentarios con \"# \"; el resto es salida corta (máximo 38 caracteres por línea). Encierra entre asteriscos la cifra o palabra más importante (por ejemplo \"Encontré *12* PDF\"). Sin emojis ni texto fuera del JSON."
+    },
+    {
+      "id": "s2",
+      "kind": "video",
+      "title": "Renderizar el video",
+      "anim": "work",
+      "scene": "terminal",
+      "params": {
+        "lineas": "{{steps.guion}}",
+        "titulo": "pradera — bot"
+      },
+      "sfx": "si",
+      "path": "~/Pradera/videos/{{date}}-terminal.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Video listo: {{steps.video}}"
+    }
+  ]
+}

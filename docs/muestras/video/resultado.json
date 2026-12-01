@@ -1,0 +1,132 @@
+[
+ {
+  "name": "01-anuncio-gancho-6s",
+  "ms": 7612,
+  "w": 720,
+  "h": 1280,
+  "s": 6,
+  "mb": "2231 KB",
+  "audio": "mp4a.40.2 pico 0.6469 sfx 14 · generada (percusion-anuncio, 119 ppm, semilla 7)",
+  "mode": "canvas"
+ },
+ {
+  "name": "02-anuncio-oferta-15s",
+  "ms": 20053,
+  "w": 720,
+  "h": 1280,
+  "s": 15,
+  "mb": "5960 KB",
+  "audio": "mp4a.40.2 pico 0.5761 sfx 28 · generada (percusion-anuncio, 119 ppm, semilla 7)",
+  "mode": "canvas"
+ },
+ {
+  "name": "05-anuncio-cta-15s",
+  "ms": 10628,
+  "w": 960,
+  "h": 540,
+  "s": 15,
+  "mb": "3285 KB",
+  "audio": "mp4a.40.2 pico 0.6123 sfx 14 · generada (lofi, 78 ppm, semilla 7)",
+  "mode": "canvas"
+ },
+ {
+  "name": "07-ficha-producto-4x5",
+  "ms": 8735,
+  "w": 720,
+  "h": 900,
+  "s": 8,
+  "mb": "2128 KB",
+  "audio": "mp4a.40.2 pico 0.3065 sfx 10 · generada (lofi, 76 ppm, semilla 3)",
+  "mode": "canvas"
+ },
+ {
+  "name": "08-subtitulo-viral-9x16",
+  "ms": 10969,
+  "w": 720,
+  "h": 1280,
+  "s": 5.8,
+  "mb": "1919 KB",
+  "audio": "mp4a.40.2 pico 0.3107 sfx 7 · generada (lofi, 75 ppm, semilla 11)",
+  "mode": "canvas"
+ },
+ {
+  "name": "09-grafico-barras-editorial-4x5",
+  "ms": 7521,
+  "w": 720,
+  "h": 900,
+  "s": 6,
+  "mb": "1675 KB",
+  "audio": "mp4a.40.2 pico 0.3826 sfx 6 · generada (lofi, 81 ppm, semilla 4)",
+  "mode": "canvas"
+ },
+ {
+  "name": "10-grafico-linea-neon-9x16",
+  "ms": 9153,
+  "w": 720,
+  "h": 1280,
+  "s": 6,
+  "mb": "2249 KB",
+  "audio": "mp4a.40.2 pico 0.4098 sfx 8 · generada (percusion-anuncio, 123 ppm, semilla 6)",
+  "mode": "canvas"
+ },
+ {
+  "name": "11-carrera-barras-vidrio-16x9",
+  "ms": 9702,
+  "w": 960,
+  "h": 540,
+  "s": 9,
+  "mb": "2040 KB",
+  "audio": "mp4a.40.2 pico 0.2936 sfx 5 · generada (lofi, 83 ppm, semilla 8)",
+  "mode": "canvas"
+ },
+ {
+  "name": "12-bento-vidrio-1x1",
+  "ms": 7224,
+  "w": 720,
+  "h": 720,
+  "s": 6,
+  "mb": "1365 KB",
+  "audio": "mp4a.40.2 pico 0.3 sfx 6 · generada (corporativo, 107 ppm, semilla 2)",
+  "mode": "canvas"
+ },
+ {
+  "name": "15-anuncio-lanzamiento-15s-vhs",
+  "ms": 23571,
+  "w": 720,
+  "h": 1280,
+  "s": 15,
+  "mb": "6025 KB",
+  "audio": "mp4a.40.2 pico 0.6281 sfx 19 · generada (tranquilo, 85 ppm, semilla 5)",
+  "mode": "canvas"
+ },
+ {
+  "name": "16-grafico-narrado-srt-1x1",
+  "ms": 4972,
+  "w": 720,
+  "h": 720,
+  "s": 5.572,
+  "mb": "1269 KB",
+  "audio": "mp4a.40.2 pico 0.7801 sfx 6 · generada (corporativo, 98 ppm, semilla 5)",
+  "mode": "canvas"
+ },
+ {
+  "name": "13-anuncio-problema-solucion-15s",
+  "ms": 15716,
+  "w": 720,
+  "h": 1280,
+  "s": 15,
+  "mb": "5365 KB",
+  "audio": "mp4a.40.2 pico 0.5635 sfx 17 · generada (corporativo, 109 ppm, semilla 3)",
+  "mode": "canvas"
+ },
+ {
+  "name": "14-anuncio-testimonio-15s-periodico-4x5",
+  "ms": 13176,
+  "w": 720,
+  "h": 900,
+  "s": 15,
+  "mb": "4117 KB",
+  "audio": "mp4a.40.2 pico 0.6142 sfx 19 · generada (lofi, 72 ppm, semilla 9)",
+  "mode": "canvas"
+ }
+]

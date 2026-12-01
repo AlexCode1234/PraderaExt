@@ -1,0 +1,66 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "webhook-a-tabla",
+  "name": "Webhook → guardar en una tabla",
+  "version": 1,
+  "description": "Otro programa (tu sistema de ventas, un formulario, n8n…) le envía datos al bot con un POST, y el bot los guarda como filas en una tabla de la Base de Pradera y te avisa. La dirección y el token están en el panel del bot. Envía un objeto JSON (una fila) o una lista de objetos (varias).",
+  "categoria": "Datos",
+  "subcategoria": "Tablas",
+  "vars": {
+    "TABLA": {
+      "description": "Tabla donde se guarda lo que llega (se crea sola)",
+      "default": "webhook_recibidos",
+      "etiqueta": "Tabla donde se guarda",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Llega un webhook",
+      "trigger": "webhook"
+    },
+    {
+      "id": "s1",
+      "kind": "db",
+      "title": "Guardar lo que llegó",
+      "anim": "work",
+      "op": "insert",
+      "connection": "pradera",
+      "table": "{{vars.TABLA}}",
+      "rows": "{{trigger.body}}",
+      "mode": "insert",
+      "extra": {
+        "recibido_el": "{{now}}"
+      },
+      "writes": true,
+      "saveAs": "guardado"
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "¿Se guardó algo?",
+      "op": "if",
+      "expr": "{{steps.guardado.insertadas}}",
+      "then": "s3",
+      "else": "s4"
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Llegó un webhook: guardé {{steps.guardado.insertadas}} fila(s) en la tabla {{vars.TABLA}}",
+      "next": null
+    },
+    {
+      "id": "s4",
+      "kind": "notify",
+      "title": "Avisar que no venían datos",
+      "anim": "wave",
+      "level": "warn",
+      "message": "Llegó un webhook sin datos que guardar. Debe traer un objeto JSON o una lista de objetos. Llegó: {{trigger.body}}"
+    }
+  ]
+}

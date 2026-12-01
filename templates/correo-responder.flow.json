@@ -1,0 +1,116 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "correo-responder",
+  "name": "Correo: leer y preparar respuestas",
+  "version": 1,
+  "description": "Revisa la bandeja, redacta respuestas con IA y las deja como borradores para que solo tengas que revisarlas y enviar.",
+  "categoria": "Correo y mensajería",
+  "subcategoria": "Correo",
+  "vars": {
+    "EMAIL_HOST": {
+      "description": "Servidor IMAP (Gmail: imap.gmail.com · Outlook: outlook.office365.com)",
+      "default": "imap.gmail.com",
+      "etiqueta": "Servidor de correo (IMAP)",
+      "grupo": "Avanzado"
+    },
+    "EMAIL_USER": {
+      "required": true,
+      "description": "Tu dirección de correo",
+      "etiqueta": "Tu correo"
+    },
+    "EMAIL_PASS": {
+      "description": "Una contraseña de aplicación de tu correo (no la normal): se guarda cifrada en el IDE",
+      "secret": true,
+      "etiqueta": "Contraseña de aplicación"
+    },
+    "FIRMA": {
+      "description": "Cómo firmas tus correos",
+      "default": "Saludos",
+      "etiqueta": "Firma"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Cada 15 minutos",
+      "trigger": "cron",
+      "cron": "*/15 * * * *"
+    },
+    {
+      "id": "s1",
+      "kind": "email",
+      "title": "Leer correos sin leer",
+      "anim": "walk",
+      "op": "list",
+      "host": "{{vars.EMAIL_HOST}}",
+      "user": "{{vars.EMAIL_USER}}",
+      "pass": "{{vars.EMAIL_PASS}}",
+      "unseen": true,
+      "limit": 10,
+      "saveAs": "correos",
+      "retries": 1
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "¿Hay correos nuevos?",
+      "op": "if",
+      "expr": "{{steps.correos}}",
+      "then": "s3",
+      "else": "s7"
+    },
+    {
+      "id": "s3",
+      "kind": "ai",
+      "title": "Redactar respuestas",
+      "anim": "work",
+      "memory": {
+        "name": "correo",
+        "mode": "use",
+        "window": 6
+      },
+      "saveAs": "respuestas",
+      "prompt": "Eres mi asistente de correo. Para cada correo de la lista que merezca respuesta de una persona, redacta una respuesta breve, cordial y útil en el idioma del remitente, firmada con \"{{vars.FIRMA}}\". Omite newsletters, notificaciones automáticas, publicidad y spam. Si falta información para responder, pide el dato concreto.\nDevuelve SOLO un JSON array (puede ser []) con objetos {\"to\": <from del original>, \"subject\": \"Re: <asunto>\", \"text\": <respuesta>, \"inReplyTo\": <messageId del original>}.\n\nCorreos:\n{{steps.correos}}"
+    },
+    {
+      "id": "s4",
+      "kind": "email",
+      "title": "Guardar borradores",
+      "anim": "work",
+      "op": "draft",
+      "host": "{{vars.EMAIL_HOST}}",
+      "user": "{{vars.EMAIL_USER}}",
+      "pass": "{{vars.EMAIL_PASS}}",
+      "messages": "{{steps.respuestas}}",
+      "writes": true,
+      "saveAs": "guardado"
+    },
+    {
+      "id": "s5",
+      "kind": "email",
+      "title": "Marcar como leídos",
+      "op": "markRead",
+      "host": "{{vars.EMAIL_HOST}}",
+      "user": "{{vars.EMAIL_USER}}",
+      "pass": "{{vars.EMAIL_PASS}}",
+      "uids": "{{steps.correos}}",
+      "writes": true
+    },
+    {
+      "id": "s6",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Dejé {{steps.guardado.drafts}} borradores de respuesta en tu correo",
+      "next": null
+    },
+    {
+      "id": "s7",
+      "kind": "notify",
+      "title": "Nada nuevo",
+      "anim": "sleep",
+      "message": "Sin correos nuevos"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "pradera.theme.mod/1",
+  "id": "primavera",
+  "nombre": "Primavera",
+  "tipo": "estacion",
+  "world": {
+    "tint": { "sky": { "c": "#ffc2e1", "k": 0.16 }, "fog": { "c": "#ffd6ea", "k": 0.2 }, "light": { "c": "#fff0f6", "k": 0.15 } },
+    "recolor": [
+      { "match": "grass*", "color": "#8fe06a", "k": 0.38 },
+      { "match": "leaf_*", "color": "#9be25a", "k": 0.42 },
+      { "match": "cherry_*", "color": "#ffb7d5", "k": 0.65 },
+      { "match": "water", "color": "#5fd6e6", "k": 0.25 }
+    ],
+    "particles": { "kind": "petalos", "count": 110, "colors": ["#ffb7d5", "#ffd1e6", "#ffffff", "#ff8fbf"], "size": 7, "fall": 0.55, "sway": 1.1 }
+  }
+}

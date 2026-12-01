@@ -1,0 +1,104 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-anuncio-beneficios",
+  "name": "Anuncio de beneficios (lista en video)",
+  "version": 1,
+  "description": "Un anuncio vertical con un gancho, tres beneficios que entran uno a uno y una llamada a la acción, en estilo suizo, con música corporativa suave. Necesita Chrome o Edge.",
+  "categoria": "Video",
+  "subcategoria": "Anuncios",
+  "vars": {
+    "FRASE": {
+      "description": "Gancho inicial",
+      "default": "Automatiza lo repetido"
+    },
+    "TITULO": {
+      "description": "Título de la lista",
+      "default": "Por qué automatizar"
+    },
+    "BENEFICIO1": {
+      "description": "Beneficio 1 (hasta 7 palabras)",
+      "default": "Menos tareas repetidas"
+    },
+    "BENEFICIO2": {
+      "description": "Beneficio 2",
+      "default": "Menos errores de digitación"
+    },
+    "BENEFICIO3": {
+      "description": "Beneficio 3",
+      "default": "Más tiempo para pensar"
+    },
+    "ACCION": {
+      "description": "Texto del botón final",
+      "default": "Empieza gratis",
+      "etiqueta": "Botón final"
+    },
+    "DONDE": {
+      "description": "Dónde encontrarte",
+      "default": "example.com",
+      "etiqueta": "Dónde encontrarte"
+    },
+    "VARIANTE": {
+      "description": "6, 15 o 30 segundos",
+      "default": "15",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "6",
+          "etiqueta": "6 segundos"
+        },
+        {
+          "valor": "15",
+          "etiqueta": "15 segundos"
+        },
+        {
+          "valor": "30",
+          "etiqueta": "30 segundos"
+        }
+      ],
+      "etiqueta": "Duración del anuncio"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "video",
+      "title": "Renderizar el anuncio",
+      "anim": "work",
+      "scene": "guion",
+      "formato": "anuncio-beneficios",
+      "estilo": "suizo",
+      "aspecto": "9:16",
+      "musica": "corporativo",
+      "params": {
+        "variante": "{{vars.VARIANTE}}",
+        "datos": {
+          "frase": "{{vars.FRASE}}",
+          "titulo": "{{vars.TITULO}}",
+          "items": [
+            "{{vars.BENEFICIO1}}",
+            "{{vars.BENEFICIO2}}",
+            "{{vars.BENEFICIO3}}"
+          ],
+          "accion": "{{vars.ACCION}}",
+          "donde": "{{vars.DONDE}}"
+        }
+      },
+      "path": "~/Pradera/videos/{{date}}-beneficios.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Anuncio listo: {{steps.video}}"
+    }
+  ]
+}

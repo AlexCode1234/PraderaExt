@@ -1,0 +1,122 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "facturas-resumen",
+  "name": "Facturas → Resumen semanal",
+  "version": 1,
+  "description": "Lunes 09:00: busca los Excel del mes en una carpeta, suma montos por proveedor, pregunta a la IA (con memoria local) cuáles son proveedores nuevos, guarda en una tabla local y genera un PDF. Solo módulos nativos: no requiere MCP.",
+  "categoria": "Documentos",
+  "subcategoria": "Facturas",
+  "vars": {
+    "CARPETA": {
+      "description": "Carpeta con facturas .xlsx",
+      "default": "~/Finanzas/facturas",
+      "tipo": "carpeta",
+      "etiqueta": "Carpeta de facturas"
+    },
+    "SALIDA": {
+      "description": "Carpeta de informes",
+      "default": "~/Finanzas/informes",
+      "tipo": "carpeta",
+      "etiqueta": "Carpeta de informes"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Lunes 09:00",
+      "trigger": "cron",
+      "cron": "0 9 * * 1"
+    },
+    {
+      "id": "s1",
+      "kind": "fs",
+      "title": "Buscar Excel del mes",
+      "anim": "walk",
+      "op": "glob",
+      "path": "{{vars.CARPETA}}",
+      "pattern": "**/*{{date_yyyymm}}*.xlsx",
+      "saveAs": "archivos"
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "¿Hay archivos?",
+      "op": "if",
+      "expr": "{{steps.archivos}}",
+      "then": "s3",
+      "else": "s9"
+    },
+    {
+      "id": "s3",
+      "kind": "excel",
+      "title": "Leer hoja Detalle",
+      "anim": "work",
+      "op": "read",
+      "path": "{{steps.archivos}}",
+      "sheet": "Detalle",
+      "saveAs": "filas"
+    },
+    {
+      "id": "s4",
+      "kind": "logic",
+      "title": "Sumar monto por proveedor",
+      "op": "aggregate",
+      "rows": "{{steps.filas}}",
+      "by": "proveedor",
+      "field": "monto",
+      "fn": "sum",
+      "saveAs": "totales"
+    },
+    {
+      "id": "s5",
+      "kind": "ai",
+      "title": "Detectar proveedores nuevos",
+      "anim": "work",
+      "memory": {
+        "name": "proveedores",
+        "mode": "use",
+        "window": 20
+      },
+      "prompt": "Devuelve un JSON array con los nombres de proveedores de esta tabla que NO hayas visto en tu memoria. Si todos son conocidos devuelve [].\n{{steps.totales.markdown}}",
+      "saveAs": "nuevos"
+    },
+    {
+      "id": "s6",
+      "kind": "table",
+      "title": "Guardar resumen",
+      "op": "upsert",
+      "table": "resumen_semanal",
+      "key": "proveedor",
+      "rows": "{{steps.totales.items}}"
+    },
+    {
+      "id": "s7",
+      "kind": "pdf",
+      "title": "Generar informe PDF",
+      "anim": "work",
+      "op": "create",
+      "writes": true,
+      "path": "{{vars.SALIDA}}/semana-{{date}}.pdf",
+      "heading": "Resumen semanal · {{date}}",
+      "text": "## Totales por proveedor\n| Proveedor | Monto |\n{{steps.totales.markdown}}\n\n## Proveedores nuevos\n{{steps.nuevos}}\n\nArchivos procesados: {{steps.archivos}}",
+      "saveAs": "pdf"
+    },
+    {
+      "id": "s8",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Informe listo: {{steps.totales.count}} proveedores · PDF en {{steps.pdf}}",
+      "next": null
+    },
+    {
+      "id": "s9",
+      "kind": "notify",
+      "title": "Sin facturas",
+      "anim": "sleep",
+      "level": "warn",
+      "message": "No encontré Excel de {{date_yyyymm}} en {{vars.CARPETA}}."
+    }
+  ]
+}

@@ -1,0 +1,190 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "meta-publicar-video",
+  "name": "Redes: publicar un video en Facebook e Instagram",
+  "version": 1,
+  "description": "Toma la ruta de un video vertical (MP4 de 3 a 90 s en 9:16) y un texto, te pide aprobación y lo publica como Reel en tu página de Facebook y en el Instagram vinculado; anota los enlaces. El video y el texto pueden venir de las entradas o de otro flujo de la misma plantilla con «Ejecutar otro flujo» (como {{trigger.body.video}} y {{trigger.body.texto}}). Si el video parece real y lo hizo una IA, deja GENERADO_IA en si: Meta pide etiquetarlo.",
+  "categoria": "Redes",
+  "subcategoria": "Meta",
+  "vars": {
+    "VIDEO": {
+      "description": "Ruta del video MP4 (vacío = lo recibe de otro flujo)",
+      "default": "",
+      "tipo": "archivo",
+      "etiqueta": "Video (MP4)"
+    },
+    "TEXTO": {
+      "description": "Texto del Reel, con #hashtags",
+      "default": "",
+      "tipo": "texto-largo",
+      "etiqueta": "Texto del Reel"
+    },
+    "PAGINA": {
+      "description": "Nombre o id de la página de Facebook (vacío = la única que tenga la cuenta)",
+      "default": "",
+      "tipo": "pagina-meta",
+      "etiqueta": "Página de Facebook"
+    },
+    "APROBAR": {
+      "description": "si = te pide aprobación antes de publicar · no = publica sin preguntar",
+      "default": "si",
+      "tipo": "si-no",
+      "etiqueta": "Pedir aprobación antes de publicar",
+      "grupo": "Publicación"
+    },
+    "GENERADO_IA": {
+      "description": "si = etiqueta el Reel como contenido hecho con IA (obligatorio si parece real) · no = sin etiqueta",
+      "default": "si",
+      "tipo": "si-no",
+      "etiqueta": "Etiquetar como hecho con IA",
+      "grupo": "Publicación"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "p1",
+      "kind": "logic",
+      "title": "¿El video viene de una entrada?",
+      "op": "if",
+      "expr": "{{vars.VIDEO}}",
+      "then": "p2",
+      "else": "p3"
+    },
+    {
+      "id": "p2",
+      "kind": "logic",
+      "title": "Usar las entradas",
+      "op": "set",
+      "value": {
+        "video": "{{vars.VIDEO}}",
+        "texto": "{{vars.TEXTO}}"
+      },
+      "saveAs": "entrada",
+      "next": "p4"
+    },
+    {
+      "id": "p3",
+      "kind": "logic",
+      "title": "Usar lo que manda otro flujo",
+      "op": "set",
+      "value": {
+        "video": "{{trigger.body.video}}",
+        "texto": "{{trigger.body.texto}}"
+      },
+      "saveAs": "entrada"
+    },
+    {
+      "id": "p4",
+      "kind": "logic",
+      "title": "¿Hay video?",
+      "op": "if",
+      "expr": "{{steps.entrada.video}}",
+      "then": "p5",
+      "else": "p0"
+    },
+    {
+      "id": "p5",
+      "kind": "logic",
+      "title": "¿Pido aprobación?",
+      "op": "switch",
+      "value": "{{vars.APROBAR}}",
+      "cases": [
+        {
+          "label": "No",
+          "equals": "no",
+          "to": "p7"
+        }
+      ],
+      "default": "p6"
+    },
+    {
+      "id": "p6",
+      "kind": "logic",
+      "title": "¿Publico este Reel?",
+      "op": "approve",
+      "anim": "wave",
+      "timeout": 1800,
+      "then": "p7",
+      "else": "p10",
+      "message": "Voy a publicar como Reel en Facebook y en Instagram:\n{{steps.entrada.video}}\n\nTexto:\n{{steps.entrada.texto}}\n\nEtiqueta de contenido hecho con IA: {{vars.GENERADO_IA}}."
+    },
+    {
+      "id": "p7",
+      "kind": "conn",
+      "title": "Reel en Facebook",
+      "anim": "work",
+      "op": "facebook.reel",
+      "account": "",
+      "pagina": "{{vars.PAGINA}}",
+      "video": "{{steps.entrada.video}}",
+      "texto": "{{steps.entrada.texto}}",
+      "generadoIA": "{{vars.GENERADO_IA}}",
+      "writes": true,
+      "saveAs": "fb"
+    },
+    {
+      "id": "p8",
+      "kind": "conn",
+      "title": "Reel en Instagram",
+      "anim": "work",
+      "op": "instagram.publicar",
+      "account": "",
+      "pagina": "{{vars.PAGINA}}",
+      "tipo": "reel",
+      "video": "{{steps.entrada.video}}",
+      "texto": "{{steps.entrada.texto}}",
+      "generadoIA": "{{vars.GENERADO_IA}}",
+      "writes": true,
+      "saveAs": "ig",
+      "onError": "continue"
+    },
+    {
+      "id": "p9",
+      "kind": "table",
+      "title": "Anotar los enlaces",
+      "op": "insert",
+      "table": "meta_publicaciones",
+      "rows": [
+        {
+          "fecha": "{{now}}",
+          "video": "{{steps.entrada.video}}",
+          "facebook": "{{steps.fb.enlace}}",
+          "instagram": "{{steps.ig.enlace}}"
+        }
+      ],
+      "writes": true
+    },
+    {
+      "id": "p9b",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "level": "info",
+      "message": "Publicado.\nFacebook: {{steps.fb.enlace}}\nInstagram: {{steps.ig.enlace}}",
+      "next": null
+    },
+    {
+      "id": "p10",
+      "kind": "notify",
+      "title": "Cancelado",
+      "anim": "sleep",
+      "level": "info",
+      "message": "No se publicó nada.",
+      "next": null
+    },
+    {
+      "id": "p0",
+      "kind": "notify",
+      "title": "Falta el video",
+      "anim": "sleep",
+      "level": "warn",
+      "message": "No hay video: pon su ruta en la entrada VIDEO o llama a este flujo desde otro que lo genere."
+    }
+  ]
+}

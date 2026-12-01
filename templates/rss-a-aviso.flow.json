@@ -1,0 +1,148 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "rss-a-aviso",
+  "name": "RSS nuevo → aviso según el tema",
+  "version": 1,
+  "description": "Revisa un sitio o su RSS cada 15 minutos. Por cada entrada nueva mira el título y el resumen: si trae tu palabra urgente te alerta de inmediato; si trae tu palabra de interés te avisa para leerla después; lo demás lo deja pasar. Si alguna tarjeta falla, otro flujo de la plantilla te avisa del error.",
+  "categoria": "Avisos y vigilancia",
+  "subcategoria": "RSS",
+  "vars": {
+    "RSS": {
+      "description": "Sitio o canal RSS que se revisa",
+      "default": "https://simonwillison.net/atom/everything/",
+      "tipo": "url",
+      "etiqueta": "Canal RSS"
+    },
+    "PALABRA_URGENTE": {
+      "description": "Palabra que amerita un aviso inmediato",
+      "default": "Claude",
+      "etiqueta": "Palabra urgente"
+    },
+    "PALABRA_INTERES": {
+      "description": "Palabra que te interesa leer después",
+      "default": "agent",
+      "etiqueta": "Palabra de interés"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Nueva entrada en el RSS",
+      "trigger": "rss",
+      "url": "{{vars.RSS}}",
+      "every": 15
+    },
+    {
+      "id": "s1",
+      "kind": "logic",
+      "title": "¿De qué habla?",
+      "op": "switch",
+      "value": "{{trigger.item.titulo}} {{trigger.item.resumen}}",
+      "cases": [
+        {
+          "label": "Tema urgente",
+          "contains": "{{vars.PALABRA_URGENTE}}",
+          "to": "s2"
+        },
+        {
+          "label": "Tema de interés",
+          "contains": "{{vars.PALABRA_INTERES}}",
+          "to": "s3"
+        }
+      ],
+      "default": null
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Avisar ya",
+      "anim": "wave",
+      "level": "warn",
+      "message": "Ojo, salió algo sobre «{{vars.PALABRA_URGENTE}}»: {{trigger.item.titulo}}\n{{trigger.item.url}}",
+      "next": null
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar para leer después",
+      "anim": "celebrate",
+      "message": "Para leer con calma: {{trigger.item.titulo}}\n{{trigger.item.url}}"
+    }
+  ],
+  "flows": [
+    {
+      "id": "principal",
+      "name": "Revisar el RSS",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Nueva entrada en el RSS",
+          "trigger": "rss",
+          "url": "{{vars.RSS}}",
+          "every": 15
+        },
+        {
+          "id": "s1",
+          "kind": "logic",
+          "title": "¿De qué habla?",
+          "op": "switch",
+          "value": "{{trigger.item.titulo}} {{trigger.item.resumen}}",
+          "cases": [
+            {
+              "label": "Tema urgente",
+              "contains": "{{vars.PALABRA_URGENTE}}",
+              "to": "s2"
+            },
+            {
+              "label": "Tema de interés",
+              "contains": "{{vars.PALABRA_INTERES}}",
+              "to": "s3"
+            }
+          ],
+          "default": null
+        },
+        {
+          "id": "s2",
+          "kind": "notify",
+          "title": "Avisar ya",
+          "anim": "wave",
+          "level": "warn",
+          "message": "Ojo, salió algo sobre «{{vars.PALABRA_URGENTE}}»: {{trigger.item.titulo}}\n{{trigger.item.url}}",
+          "next": null
+        },
+        {
+          "id": "s3",
+          "kind": "notify",
+          "title": "Avisar para leer después",
+          "anim": "celebrate",
+          "message": "Para leer con calma: {{trigger.item.titulo}}\n{{trigger.item.url}}"
+        }
+      ]
+    },
+    {
+      "id": "si-falla",
+      "name": "Si algo falla",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Falló un flujo",
+          "trigger": "error"
+        },
+        {
+          "id": "s1",
+          "kind": "notify",
+          "title": "Avisar el error",
+          "anim": "wave",
+          "level": "error",
+          "message": "«{{trigger.flow}}» falló en la tarjeta «{{trigger.step}}»: {{trigger.error}}"
+        }
+      ]
+    }
+  ],
+  "onError": {
+    "flow": "si-falla"
+  }
+}

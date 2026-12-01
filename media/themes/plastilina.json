@@ -1,0 +1,191 @@
+{
+  "schema": "pradera.theme/1",
+  "id": "plastilina",
+  "nombre": "Plastilina",
+  "descripcion": "Mundo de plastilina: materiales mate con sombreado continuo, sombras blandas, colores pastel saturados y contorno casi invisible; interfaz clay con esquinas muy redondas y sombras dobles suaves, en claro y oscuro. Fuentes del sistema.",
+  "extends": "anime",
+  "modos": [
+    "claro",
+    "oscuro"
+  ],
+  "world": {
+    "start": "day",
+    "ramp": [
+      135,
+      185,
+      230,
+      255
+    ],
+    "rampSmooth": true,
+    "shadow": {
+      "soft": 7,
+      "intensity": 0.78
+    },
+    "outline": {
+      "mode": "hull",
+      "color": "#b08aa8",
+      "scale": 0.35
+    },
+    "actors": {
+      "fill": 0.12,
+      "outline": {
+        "color": "#b08aa8",
+        "scale": 0.4
+      },
+      "overPost": false
+    },
+    "day": {
+      "sky": {
+        "top": "#a5dcff",
+        "horizon": "#fff0f6",
+        "fog": "#f9e9f3",
+        "stars": 0,
+        "clouds": true,
+        "cloud": "#ffffff"
+      },
+      "light": {
+        "hemiSky": "#fffaf5",
+        "hemiGround": "#c9b8f0",
+        "hemi": 1.3,
+        "sun": "#fff3e0",
+        "sunI": 1.5,
+        "glow": 0.5
+      }
+    },
+    "night": {
+      "sky": {
+        "top": "#2a2a66",
+        "horizon": "#6a5aa8",
+        "fog": "#3b3478",
+        "stars": 0.8,
+        "clouds": true,
+        "cloud": "#7a6ab8"
+      },
+      "light": {
+        "hemiSky": "#b0b4ff",
+        "hemiGround": "#4a3a88",
+        "hemi": 0.95,
+        "sun": "#b8c4ff",
+        "sunI": 1,
+        "glow": 1.4
+      }
+    },
+    "recolor": [
+      {
+        "match": "grass*",
+        "color": "#8fe08f",
+        "k": 0.72
+      },
+      {
+        "match": "leaf_*",
+        "color": "#5fd8a8",
+        "k": 0.6
+      },
+      {
+        "match": "cherry_*",
+        "color": "#ff8fb8",
+        "k": 0.7
+      },
+      {
+        "match": "water",
+        "color": "#7fd4f5",
+        "k": 0.55
+      },
+      {
+        "match": "sand",
+        "color": "#ffe3a3",
+        "k": 0.6
+      },
+      {
+        "match": "path_*",
+        "color": "#efe0f5",
+        "k": 0.6
+      },
+      {
+        "match": "rock_*",
+        "color": "#cbbbea",
+        "k": 0.6
+      },
+      {
+        "match": "cabin_roof*",
+        "color": "#b89cf5",
+        "k": 0.5
+      },
+      {
+        "match": "cabin_wood*",
+        "color": "#f7bc8f",
+        "k": 0.5
+      },
+      {
+        "match": "cabin_stone",
+        "color": "#ddd0f0",
+        "k": 0.5
+      },
+      {
+        "match": "bark*",
+        "color": "#cf9576",
+        "k": 0.5
+      },
+      {
+        "match": "dirt_ring",
+        "color": "#d9a98a",
+        "k": 0.5
+      }
+    ],
+    "ring": "#ff7fa8"
+  },
+  "ui": {
+    "radius": 1.6,
+    "pill": 999,
+    "blur": 0,
+    "skin": "clay",
+    "pixelFont": false,
+    "scanlines": false,
+    "shadow": "0 14px 28px rgba(var(--shadow-rgb),.2), 0 3px 7px rgba(var(--shadow-rgb),.12), inset 0 3px 4px var(--hi), inset 0 -6px 10px rgba(var(--shadow-rgb),.08)",
+    "fonts": {
+      "display": "\"Nunito\",\"Varela Round\",\"Segoe UI Variable Display\",\"Segoe UI\",system-ui,sans-serif",
+      "body": "\"Nunito\",\"Varela Round\",\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif",
+      "mono": "ui-monospace,Consolas,monospace"
+    },
+    "claro": {
+      "ink": "#3d2f4f",
+      "mute": "#6b5c7e",
+      "canvas": "#fdf1ec",
+      "solid": "#fff7f3",
+      "surface": "#fffdfb",
+      "card": "rgba(255,247,243,.97)",
+      "page": "#cfe9ff",
+      "loadA": "#bfe3ff",
+      "loadB": "#ffe3ee",
+      "acc": "#ff9fb2",
+      "vio": "#9d8cf0",
+      "ok": "#3fae7a",
+      "bad": "#d6455f",
+      "warn": "#c98a1a"
+    },
+    "oscuro": {
+      "ink": "#fdf1ec",
+      "mute": "#cdbfe0",
+      "canvas": "#2a2340",
+      "solid": "#352d4f",
+      "surface": "#40376a",
+      "card": "rgba(53,45,79,.97)",
+      "page": "#2a2340",
+      "loadA": "#4a3d80",
+      "loadB": "#2a2340",
+      "acc": "#ffa3b8",
+      "vio": "#b8a8ff",
+      "ok": "#7fe0b0",
+      "bad": "#ff8a9a",
+      "warn": "#ffd27a"
+    }
+  },
+  "video": {
+    "colores": {
+      "fondo": "#fdf1ec",
+      "texto": "#3d2f4f",
+      "acento": "#ff9fb2",
+      "tenue": "#e8d6f0"
+    }
+  }
+}

@@ -1,0 +1,1420 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "software-construccion",
+  "name": "TuCanalDev · Cómo se construye un sistema",
+  "version": 2,
+  "description": "Software hecho en Chile mostrado por dentro: cómo se construye un sistema real. Parte de un TEMA de construcción (lista editable, sin RSS ni noticias): el modelo escribe un ejemplo mínimo con datos ficticios, el host lo mide sin el patrón y con el patrón, y el video cuenta el problema, el patrón, el número medido, cuándo no usarlo y qué hacer hoy. Si hay fuentes públicas sobre el patrón las investiga y las cita. Nunca lee el código ni los datos de MiApp. Nace sin cuentas y por revisión.",
+  "vars": {
+    "TONO": {
+      "description": "Cómo quieres que suene el video y la publicación",
+      "default": "cercano y directo, como un equipo que muestra su taller, en español de Chile, sin vender ni prometer",
+      "etiqueta": "Tono",
+      "grupo": "Contenido"
+    },
+    "DURACION": {
+      "description": "Duración objetivo en segundos del episodio educativo.",
+      "default": "60",
+      "tipo": "numero",
+      "etiqueta": "Duración (segundos)",
+      "grupo": "Contenido"
+    },
+    "ASPECTO": {
+      "description": "La forma del video según dónde lo vas a publicar",
+      "default": "9:16",
+      "tipo": "opcion",
+      "etiqueta": "Formato del video",
+      "grupo": "Fuentes",
+      "opciones": [
+        {
+          "valor": "9:16",
+          "etiqueta": "Vertical 9:16 (reels, shorts)"
+        },
+        {
+          "valor": "1:1",
+          "etiqueta": "Cuadrado 1:1"
+        },
+        {
+          "valor": "4:5",
+          "etiqueta": "Retrato 4:5"
+        },
+        {
+          "valor": "16:9",
+          "etiqueta": "Horizontal 16:9"
+        }
+      ]
+    },
+    "VOZ": {
+      "description": "Quién narra: elige tu conexión de voz (por ejemplo ElevenLabs). Si no eliges ninguna, narra la voz del equipo, gratis y sin internet.",
+      "default": "elebenlabs",
+      "tipo": "conexion",
+      "etiqueta": "Voz de la narración",
+      "grupo": "Voz y música",
+      "clase": "voz",
+      "vacio": "La voz del equipo"
+    },
+    "VOZ_ID": {
+      "description": "Qué voz usa: una de las voces de la conexión elegida arriba. Si no eliges ninguna, usa la voz que esa conexión trae por defecto.",
+      "default": "JddqVF50ZSIR7SRbJE6u",
+      "tipo": "voz",
+      "etiqueta": "Qué voz usa",
+      "grupo": "Voz y música",
+      "de": "VOZ",
+      "vacio": "La de la conexión"
+    },
+    "VOCES": {
+      "description": "Solo para los días de historia con personajes: los ids de voces de ElevenLabs, separados por coma, una por personaje. Vacío = la misma voz con una velocidad distinta por personaje",
+      "default": "JddqVF50ZSIR7SRbJE6u,lLsDvdl6OjtZfLJPM2HA",
+      "etiqueta": "Voces de los personajes",
+      "grupo": "Avanzado",
+      "tipo": "voces",
+      "de": "VOZ"
+    },
+    "ELEVEN": {
+      "description": "Música de fondo: tu conexión ElevenLabs para componerla, o déjalo vacío y Pradera la genera.",
+      "default": "elebenlabs",
+      "tipo": "conexion",
+      "etiqueta": "Música de fondo",
+      "grupo": "Voz y música",
+      "clase": "musica",
+      "vacio": "Música generada por Pradera",
+      "mismaQue": "VOZ"
+    },
+    "EFECTOS": {
+      "description": "«Sí»: busca un efecto de sonido libre (Openverse, licencia comercial) y lo suena en cada cambio de escena, guardando su crédito. «No»: sin efectos de archivo",
+      "default": "no",
+      "tipo": "si-no",
+      "etiqueta": "Efectos de sonido",
+      "grupo": "Voz y música"
+    },
+    "PRESENTADOR": {
+      "description": "Opcional: la imagen de un presentador. Solo los días de «explicación» la usan; vacío = sin presentador",
+      "default": "",
+      "tipo": "archivo",
+      "etiqueta": "Imagen del presentador",
+      "grupo": "Avanzado"
+    },
+    "APROBAR": {
+      "description": "«Sí»: antes de publicar te pide aprobación (y si nadie responde, no publica). «No»: publica directo",
+      "default": "si",
+      "tipo": "si-no",
+      "etiqueta": "Pedir aprobación antes de publicar",
+      "grupo": "Publicación"
+    },
+    "PUBLICAR": {
+      "description": "Cómo publicar: api (sube el video por la API de LinkedIn) · navegador (abre el compositor de LinkedIn y tú pulsas Publicar) · ninguno (solo arma el video, el plan y la hoja)",
+      "default": "api",
+      "tipo": "opcion",
+      "etiqueta": "Cómo publicar",
+      "grupo": "Publicación",
+      "opciones": [
+        {
+          "valor": "api",
+          "etiqueta": "Por la API de LinkedIn (sube el video)"
+        },
+        {
+          "valor": "navegador",
+          "etiqueta": "Abrir el compositor de LinkedIn (tú pulsas Publicar)"
+        },
+        {
+          "valor": "ninguno",
+          "etiqueta": "Solo armar el video, el plan y la hoja"
+        }
+      ]
+    },
+    "PERFIL": {
+      "description": "Carpeta del perfil donde ya iniciaste sesión en LinkedIn (solo si publicas con el navegador)",
+      "default": "~/Pradera/perfiles/linkedin",
+      "tipo": "carpeta",
+      "etiqueta": "Perfil de navegador de LinkedIn",
+      "grupo": "Publicación"
+    },
+    "FECHA": {
+      "description": "Solo para pruebas: una fecha AAAA-MM-DD con la que se calcula el plan de rotación. Vacío = hoy",
+      "default": "",
+      "etiqueta": "Fecha de prueba",
+      "grupo": "Avanzado"
+    },
+    "ENFOQUE": {
+      "default": "tecnico",
+      "tipo": "opcion",
+      "etiqueta": "Enfoque del contenido",
+      "grupo": "Contenido",
+      "opciones": [
+        {
+          "valor": "tecnico",
+          "etiqueta": "Técnico y explicativo"
+        },
+        {
+          "valor": "creativo",
+          "etiqueta": "Rotación creativa"
+        }
+      ]
+    },
+    "IG_CUENTA": {
+      "description": "Conexión Meta de la marca de noticias",
+      "default": "",
+      "tipo": "cuenta",
+      "grupo": "Publicación",
+      "servicio": "instagram"
+    },
+    "IG_PAGINA": {
+      "description": "Página de la marca de noticias vinculada a su Instagram profesional",
+      "default": "",
+      "tipo": "pagina-meta",
+      "grupo": "Publicación"
+    },
+    "MUSICA_HOMURA": {
+      "description": "Componer la banda sonora de ElevenLabs Music. Se puede desactivar desde las entradas del bot.",
+      "default": "si",
+      "tipo": "texto",
+      "grupo": "Audio"
+    },
+    "YT_CUENTA": {
+      "description": "ID de la cuenta de YouTube autorizada en Tools y MCP. Vacío: abre YouTube Studio para subir a mano.",
+      "default": "",
+      "tipo": "cuenta",
+      "grupo": "Publicación",
+      "servicio": "youtube"
+    },
+    "THREADS_CUENTA": {
+      "description": "Cuenta de Threads de TuCanalDev en Tools y MCP → Cuentas.",
+      "default": "",
+      "tipo": "cuenta",
+      "servicio": "threads",
+      "etiqueta": "Cuenta Threads",
+      "grupo": "Publicación"
+    },
+    "TIKTOK_CUENTA": {
+      "description": "Cuenta de TikTok de TuCanalDev en Tools y MCP → Cuentas.",
+      "default": "",
+      "tipo": "cuenta",
+      "servicio": "tiktok",
+      "etiqueta": "Cuenta TikTok",
+      "grupo": "Publicación"
+    },
+    "VIDEO_URL_PUBLICA": {
+      "description": "URL HTTPS pública del MP4, descargable por Instagram y Threads.",
+      "default": "",
+      "tipo": "url",
+      "etiqueta": "URL pública del video",
+      "grupo": "Publicación"
+    },
+    "PERFIL_HOMURA": {
+      "description": "Perfil local de navegador de TuCanalDev para publicaciones manuales.",
+      "default": "TuCanalDev",
+      "tipo": "texto",
+      "etiqueta": "Perfil TuCanalDev",
+      "grupo": "Publicación"
+    },
+    "TIKTOK_PRIVACIDAD": {
+      "description": "Elige un valor vigente de `privacy_level_options` devuelto por TikTok Creator Info. No se selecciona ninguno automáticamente.",
+      "default": "",
+      "tipo": "texto",
+      "etiqueta": "Privacidad TikTok",
+      "grupo": "Publicación"
+    },
+    "VOZ_HOMURA": {
+      "default": "VVBVYefvg7r5n2yHrobQ",
+      "tipo": "texto",
+      "grupo": "Audio",
+      "description": "Voz de ElevenLabs para la narración editorial. Puedes elegir otra en este bot."
+    },
+    "LI_CUENTA": {
+      "tipo": "cuenta",
+      "servicio": "linkedin",
+      "default": "",
+      "etiqueta": "Cuenta LinkedIn",
+      "grupo": "Publicación",
+      "description": "Perfil de LinkedIn que usa este bot."
+    },
+    "TEMAS": {
+      "description": "EDÍTAME: lista inicial GENÉRICA de patrones de construcción de software, uno por línea. El bot elige uno que todavía no hizo y el modelo puede proponer otros; lo ya hecho no se repite. No pongas datos ni código privados de ningún negocio: cada patrón se explica con un ejemplo mínimo con datos ficticios.",
+      "default": "Aislar los datos de cada empresa en un sistema multi-tenant\nCola offline de un punto de venta que se sincroniza al volver la conexión\nPermisos por perfil y no por rol\nMigraciones de base de datos sin tiempo caído\nIdempotencia en cobros: que un reintento no cobre dos veces\nFolios de boleta electrónica sin huecos ni repeticiones",
+      "tipo": "texto-largo",
+      "etiqueta": "Temas de construcción (edítame)",
+      "grupo": "Ideas"
+    }
+  },
+  "flows": [
+    {
+      "id": "principal",
+      "name": "TuCanalDev · Cómo se construye un sistema",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Lunes a viernes a las 11:00",
+          "trigger": "cron",
+          "cron": "0 11 * * 1-5"
+        },
+        {
+          "id": "sello",
+          "kind": "logic",
+          "title": "Carpeta propia de esta corrida",
+          "op": "date",
+          "action": "format",
+          "value": "{{trigger.at}}",
+          "format": "YYYY-MM-DD-HH-mm-ss",
+          "saveAs": "sello"
+        },
+        {
+          "id": "h1",
+          "kind": "var",
+          "title": "Lo que ya se hizo",
+          "op": "get",
+          "key": "historial_video",
+          "default": [],
+          "saveAs": "historial"
+        },
+        {
+          "id": "h3",
+          "kind": "logic",
+          "title": "Plan del día (rotación por código)",
+          "op": "plan-dia",
+          "modo": "plan",
+          "fecha": "{{vars.FECHA}}",
+          "usados": "{{steps.historial}}",
+          "voces": "{{vars.VOCES}}",
+          "presentador": "{{vars.PRESENTADOR}}",
+          "duracion": "{{vars.DURACION}}",
+          "saveAs": "plan",
+          "enfoque": "{{vars.ENFOQUE}}"
+        },
+        {
+          "id": "i1",
+          "kind": "ai",
+          "title": "Proponer la idea del día",
+          "anim": "work",
+          "memory": {
+            "name": "software-construccion-idea",
+            "mode": "new"
+          },
+          "saveAs": "sugerida",
+          "prompt": "Eres el editor de «TuCanalDev»: software hecho en Chile mostrado por dentro, cómo se construye un producto real. Elige UN patrón de construcción para el episodio de hoy. Sale de la lista editable (una por línea) y NO puede ser uno que ya se hizo; si ya están todos hechos, o se te ocurre uno mejor y distinto, propón uno nuevo en una frase corta. Tiene que poder demostrarse con un script pequeño que mida algo real (sin el patrón y con el patrón) usando datos ficticios. Nunca uses datos, nombres ni código de un negocio real. Lista: {{vars.TEMAS}}. Ya hechos: {{steps.historial}}. Devuelve solo JSON {\"idea\":\"…\"}.",
+          "onError": "continue"
+        },
+        {
+          "id": "i2",
+          "kind": "logic",
+          "op": "idea-dia",
+          "title": "Elegir la idea del día (sin repetir lo ya hecho)",
+          "lista": "{{vars.TEMAS}}",
+          "usados": "{{steps.historial}}",
+          "propuesta": "{{steps.sugerida.idea?}}",
+          "fecha": "{{steps.plan.fecha}}",
+          "saveAs": "elegida"
+        },
+        {
+          "id": "e3",
+          "kind": "var",
+          "title": "Anotar la idea como intentada (antes de dirigir: si algo falla, mañana no se repite)",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "{{steps.elegida.idea}}",
+            "estado": "en curso"
+          },
+          "max": 60,
+          "next": "producir"
+        },
+        {
+          "id": "producir",
+          "kind": "director",
+          "title": "Producir animación original por escena",
+          "op": "produccion",
+          "tema": "{{steps.elegida.idea}}",
+          "datos": "{{steps.elegida.idea}}",
+          "aspecto": "9:16",
+          "serie": "homura-noticias",
+          "tono": "Episodio de «Cómo se construye». Parte de un patrón de construcción. Abre con el problema concreto que vive un sistema real, explica el patrón, muestra la prueba de laboratorio con el número medido sin y con el patrón, cuándo no usarlo y qué hacer hoy. El ejemplo es mínimo y ficticio.",
+          "duracion": "{{vars.DURACION}}",
+          "carpeta": "~/Pradera/tucanaldev/produccion/{{steps.sello}}",
+          "producir": "si",
+          "narrar": "si",
+          "narrarCon": "{{vars.VOZ}}",
+          "narrarVoz": "{{vars.VOZ_HOMURA}}",
+          "musica": "{{vars.MUSICA_HOMURA}}",
+          "musicaCon": "{{vars.ELEVEN}}",
+          "saveAs": "produccion",
+          "writes": true,
+          "celdasExperimentales": "no"
+        },
+        {
+          "id": "informe",
+          "kind": "fs",
+          "title": "Guardar produccion.json",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/produccion.json",
+          "content": "{{steps.produccion}}",
+          "writes": true
+        },
+        {
+          "id": "qa",
+          "kind": "logic",
+          "title": "¿El montaje tiene voz y movimiento sin escenas de respaldo?",
+          "op": "if",
+          "expr": "{{steps.produccion.listoRevision}} == true",
+          "then": "t1",
+          "else": "qa-fallo"
+        },
+        {
+          "id": "t1",
+          "title": "Texto de publicación de la línea editorial",
+          "kind": "logic",
+          "op": "set",
+          "value": "{{steps.produccion.textos.linkedin?}}",
+          "saveAs": "texto"
+        },
+        {
+          "id": "texto-li",
+          "kind": "fs",
+          "title": "Guardar linkedin.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/linkedin.txt",
+          "content": "{{steps.texto}}",
+          "writes": true
+        },
+        {
+          "id": "texto-ig",
+          "kind": "fs",
+          "title": "Guardar instagram.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/instagram.txt",
+          "content": "{{steps.produccion.textos.instagram?}}",
+          "writes": true
+        },
+        {
+          "id": "texto-tt",
+          "kind": "fs",
+          "title": "Guardar tiktok.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/tiktok.txt",
+          "content": "{{steps.produccion.textos.tiktok?}}",
+          "writes": true
+        },
+        {
+          "id": "archivos",
+          "kind": "fs",
+          "title": "Guardar archivos.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/archivos.txt",
+          "content": "Video: {{steps.produccion.video}}\nHoja: {{steps.produccion.hojaFinal?}}",
+          "writes": true
+        },
+        {
+          "id": "li",
+          "kind": "logic",
+          "op": "paralelo",
+          "title": "Publicar en redes",
+          "ramas": [
+            {
+              "desde": "li-linkedin",
+              "label": "LinkedIn"
+            },
+            {
+              "desde": "li-instagram",
+              "label": "Instagram"
+            },
+            {
+              "desde": "li-tiktok",
+              "label": "TikTok"
+            },
+            {
+              "desde": "li-threads",
+              "label": "Threads"
+            },
+            {
+              "desde": "li-youtube",
+              "label": "YouTube"
+            }
+          ],
+          "luego": "local",
+          "max": 5,
+          "alFallar": "seguir"
+        },
+        {
+          "id": "li-linkedin",
+          "kind": "notify",
+          "channel": "linkedin",
+          "title": "Publicar en LinkedIn",
+          "writes": true,
+          "revisionObligatoria": true,
+          "video": "{{steps.produccion.video}}",
+          "videoTitle": "{{steps.elegida.titulo}}",
+          "message": "{{steps.texto}}",
+          "next": "local",
+          "account": "{{vars.LI_CUENTA}}"
+        },
+        {
+          "kind": "conn",
+          "id": "li-instagram",
+          "title": "Publicar en Instagram",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "instagram.publicar_directo",
+          "account": "{{vars.IG_CUENTA?}}",
+          "pagina": "{{vars.IG_PAGINA?}}",
+          "texto": "{{steps.produccion.textos.instagram?}}",
+          "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+          "tipo": "reel",
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-tiktok",
+          "title": "Publicar en TikTok",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "tiktok.publicar",
+          "account": "{{vars.TIKTOK_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.tiktok?}}",
+          "privacidad": "{{vars.TIKTOK_PRIVACIDAD?}}",
+          "comments_enabled": false,
+          "duet_enabled": false,
+          "stitch_enabled": false,
+          "generadoIA": true,
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-threads",
+          "title": "Publicar en Threads",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "threads.publicar",
+          "account": "{{vars.THREADS_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.threads?}}",
+          "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-youtube",
+          "title": "Publicar en YouTube",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "youtube.publicar",
+          "account": "{{vars.YT_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.youtube?}}",
+          "privacidad": "public",
+          "paraNinos": false,
+          "next": "local"
+        },
+        {
+          "id": "local",
+          "kind": "notify",
+          "title": "Material de las redes disponible",
+          "message": "Revisión procesada. Consulta el destino y el resultado en Publicaciones.",
+          "next": null
+        },
+        {
+          "id": "qa-fallo",
+          "kind": "notify",
+          "title": "Producción requiere ajustes",
+          "level": "warn",
+          "message": "Revisa la evidencia (laboratorio, plan y montaje) en ~/Pradera/tucanaldev/produccion/{{steps.sello}}. {{steps.produccion.motivoRevision}}",
+          "next": null
+        }
+      ]
+    },
+    {
+      "id": "si-falla",
+      "name": "Si algo falla",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Falló el video diario",
+          "trigger": "error"
+        },
+        {
+          "id": "s1",
+          "kind": "notify",
+          "title": "Avisar qué tarjeta falló",
+          "anim": "wave",
+          "level": "error",
+          "message": "El video diario falló en la tarjeta «{{trigger.step}}» del flujo «{{trigger.flow}}»: {{trigger.error}}\nNo se publicó nada. Lo que alcanzó a generar queda en ~/Pradera/video-diario."
+        }
+      ]
+    },
+    {
+      "id": "probar-produccion-tucanaldev",
+      "name": "Probar Producción para redes",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Prueba manual de Producción",
+          "trigger": "manual"
+        },
+        {
+          "id": "sello",
+          "kind": "logic",
+          "title": "Carpeta propia de esta corrida",
+          "op": "date",
+          "action": "format",
+          "value": "{{trigger.at}}",
+          "format": "YYYY-MM-DD-HH-mm-ss",
+          "saveAs": "sello"
+        },
+        {
+          "id": "h1",
+          "kind": "var",
+          "title": "Lo que ya se hizo",
+          "op": "get",
+          "key": "historial_video",
+          "default": [],
+          "saveAs": "historial"
+        },
+        {
+          "id": "h3",
+          "kind": "logic",
+          "title": "Plan del día (rotación por código)",
+          "op": "plan-dia",
+          "modo": "plan",
+          "fecha": "{{vars.FECHA}}",
+          "usados": "{{steps.historial}}",
+          "voces": "{{vars.VOCES}}",
+          "presentador": "{{vars.PRESENTADOR}}",
+          "duracion": "{{vars.DURACION}}",
+          "saveAs": "plan",
+          "enfoque": "{{vars.ENFOQUE}}"
+        },
+        {
+          "id": "i1",
+          "kind": "ai",
+          "title": "Proponer la idea del día",
+          "anim": "work",
+          "memory": {
+            "name": "software-construccion-idea",
+            "mode": "new"
+          },
+          "saveAs": "sugerida",
+          "prompt": "Eres el editor de «TuCanalDev»: software hecho en Chile mostrado por dentro, cómo se construye un producto real. Elige UN patrón de construcción para el episodio de hoy. Sale de la lista editable (una por línea) y NO puede ser uno que ya se hizo; si ya están todos hechos, o se te ocurre uno mejor y distinto, propón uno nuevo en una frase corta. Tiene que poder demostrarse con un script pequeño que mida algo real (sin el patrón y con el patrón) usando datos ficticios. Nunca uses datos, nombres ni código de un negocio real. Lista: {{vars.TEMAS}}. Ya hechos: {{steps.historial}}. Devuelve solo JSON {\"idea\":\"…\"}.",
+          "onError": "continue"
+        },
+        {
+          "id": "i2",
+          "kind": "logic",
+          "op": "idea-dia",
+          "title": "Elegir la idea del día (sin repetir lo ya hecho)",
+          "lista": "{{vars.TEMAS}}",
+          "usados": "{{steps.historial}}",
+          "propuesta": "{{steps.sugerida.idea?}}",
+          "fecha": "{{steps.plan.fecha}}",
+          "saveAs": "elegida"
+        },
+        {
+          "id": "e3",
+          "kind": "var",
+          "title": "Anotar la idea como intentada (antes de dirigir: si algo falla, mañana no se repite)",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "{{steps.elegida.idea}}",
+            "estado": "en curso"
+          },
+          "max": 60,
+          "next": "producir"
+        },
+        {
+          "id": "producir",
+          "kind": "director",
+          "title": "Producir animación original por escena",
+          "op": "produccion",
+          "tema": "{{steps.elegida.idea}}",
+          "datos": "{{steps.elegida.idea}}",
+          "aspecto": "9:16",
+          "serie": "homura-noticias",
+          "tono": "Episodio de «Cómo se construye». Parte de un patrón de construcción. Abre con el problema concreto que vive un sistema real, explica el patrón, muestra la prueba de laboratorio con el número medido sin y con el patrón, cuándo no usarlo y qué hacer hoy. El ejemplo es mínimo y ficticio.",
+          "duracion": "{{vars.DURACION}}",
+          "carpeta": "~/Pradera/tucanaldev/produccion/{{steps.sello}}",
+          "producir": "si",
+          "narrar": "si",
+          "narrarCon": "{{vars.VOZ}}",
+          "narrarVoz": "{{vars.VOZ_HOMURA}}",
+          "musica": "{{vars.MUSICA_HOMURA}}",
+          "musicaCon": "{{vars.ELEVEN}}",
+          "saveAs": "produccion",
+          "writes": true,
+          "celdasExperimentales": "no"
+        },
+        {
+          "id": "informe",
+          "kind": "fs",
+          "title": "Guardar produccion.json",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/produccion.json",
+          "content": "{{steps.produccion}}",
+          "writes": true
+        },
+        {
+          "id": "qa",
+          "kind": "logic",
+          "title": "¿El montaje tiene voz y movimiento sin escenas de respaldo?",
+          "op": "if",
+          "expr": "{{steps.produccion.listoRevision}} == true",
+          "then": "t1",
+          "else": "qa-fallo"
+        },
+        {
+          "id": "t1",
+          "title": "Texto de publicación de la línea editorial",
+          "kind": "logic",
+          "op": "set",
+          "value": "{{steps.produccion.textos.linkedin?}}",
+          "saveAs": "texto"
+        },
+        {
+          "id": "texto-li",
+          "kind": "fs",
+          "title": "Guardar linkedin.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/linkedin.txt",
+          "content": "{{steps.texto}}",
+          "writes": true
+        },
+        {
+          "id": "texto-ig",
+          "kind": "fs",
+          "title": "Guardar instagram.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/instagram.txt",
+          "content": "{{steps.produccion.textos.instagram?}}",
+          "writes": true
+        },
+        {
+          "id": "texto-tt",
+          "kind": "fs",
+          "title": "Guardar tiktok.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/tiktok.txt",
+          "content": "{{steps.produccion.textos.tiktok?}}",
+          "writes": true
+        },
+        {
+          "id": "archivos",
+          "kind": "fs",
+          "title": "Guardar archivos.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/archivos.txt",
+          "content": "Video: {{steps.produccion.video}}\nHoja: {{steps.produccion.hojaFinal?}}",
+          "writes": true
+        },
+        {
+          "id": "li",
+          "kind": "logic",
+          "op": "paralelo",
+          "title": "Publicar en redes",
+          "ramas": [
+            {
+              "desde": "li-linkedin",
+              "label": "LinkedIn"
+            },
+            {
+              "desde": "li-instagram",
+              "label": "Instagram"
+            },
+            {
+              "desde": "li-tiktok",
+              "label": "TikTok"
+            },
+            {
+              "desde": "li-threads",
+              "label": "Threads"
+            },
+            {
+              "desde": "li-youtube",
+              "label": "YouTube"
+            }
+          ],
+          "luego": "local",
+          "max": 5,
+          "alFallar": "seguir"
+        },
+        {
+          "id": "li-linkedin",
+          "kind": "notify",
+          "channel": "linkedin",
+          "title": "Publicar en LinkedIn",
+          "writes": true,
+          "revisionObligatoria": true,
+          "video": "{{steps.produccion.video}}",
+          "videoTitle": "{{steps.elegida.titulo}}",
+          "message": "{{steps.texto}}",
+          "next": "local",
+          "account": "{{vars.LI_CUENTA}}"
+        },
+        {
+          "kind": "conn",
+          "id": "li-instagram",
+          "title": "Publicar en Instagram",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "instagram.publicar_directo",
+          "account": "{{vars.IG_CUENTA?}}",
+          "pagina": "{{vars.IG_PAGINA?}}",
+          "texto": "{{steps.produccion.textos.instagram?}}",
+          "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+          "tipo": "reel",
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-tiktok",
+          "title": "Publicar en TikTok",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "tiktok.publicar",
+          "account": "{{vars.TIKTOK_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.tiktok?}}",
+          "privacidad": "{{vars.TIKTOK_PRIVACIDAD?}}",
+          "comments_enabled": false,
+          "duet_enabled": false,
+          "stitch_enabled": false,
+          "generadoIA": true,
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-threads",
+          "title": "Publicar en Threads",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "threads.publicar",
+          "account": "{{vars.THREADS_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.threads?}}",
+          "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-youtube",
+          "title": "Publicar en YouTube",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": true,
+          "op": "youtube.publicar",
+          "account": "{{vars.YT_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.youtube?}}",
+          "privacidad": "public",
+          "paraNinos": false,
+          "next": "local"
+        },
+        {
+          "id": "local",
+          "kind": "notify",
+          "title": "Material de las redes disponible",
+          "message": "Revisión procesada. Consulta el destino y el resultado en Publicaciones.",
+          "next": null
+        },
+        {
+          "id": "qa-fallo",
+          "kind": "notify",
+          "title": "Producción requiere ajustes",
+          "level": "warn",
+          "message": "Revisa la evidencia (laboratorio, plan y montaje) en ~/Pradera/tucanaldev/produccion/{{steps.sello}}. {{steps.produccion.motivoRevision}}",
+          "next": null
+        }
+      ]
+    },
+    {
+      "id": "publicar-ahora-tucanaldev",
+      "name": "Publicar ahora en las cinco redes",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Prueba manual de Producción",
+          "trigger": "manual"
+        },
+        {
+          "id": "destinos-ahora",
+          "kind": "notify",
+          "title": "Destinos de esta corrida",
+          "message": "Envío directo a LinkedIn, Instagram, Threads, TikTok y YouTube Shorts. Publicaciones mostrará el resultado de cada cuenta."
+        },
+        {
+          "id": "sello",
+          "kind": "logic",
+          "title": "Carpeta propia de esta corrida",
+          "op": "date",
+          "action": "format",
+          "value": "{{trigger.at}}",
+          "format": "YYYY-MM-DD-HH-mm-ss",
+          "saveAs": "sello"
+        },
+        {
+          "id": "h1",
+          "kind": "var",
+          "title": "Lo que ya se hizo",
+          "op": "get",
+          "key": "historial_video",
+          "default": [],
+          "saveAs": "historial"
+        },
+        {
+          "id": "h3",
+          "kind": "logic",
+          "title": "Plan del día (rotación por código)",
+          "op": "plan-dia",
+          "modo": "plan",
+          "fecha": "{{vars.FECHA}}",
+          "usados": "{{steps.historial}}",
+          "voces": "{{vars.VOCES}}",
+          "presentador": "{{vars.PRESENTADOR}}",
+          "duracion": "{{vars.DURACION}}",
+          "saveAs": "plan",
+          "enfoque": "{{vars.ENFOQUE}}"
+        },
+        {
+          "id": "i1",
+          "kind": "ai",
+          "title": "Proponer la idea del día",
+          "anim": "work",
+          "memory": {
+            "name": "software-construccion-idea",
+            "mode": "new"
+          },
+          "saveAs": "sugerida",
+          "prompt": "Eres el editor de «TuCanalDev»: software hecho en Chile mostrado por dentro, cómo se construye un producto real. Elige UN patrón de construcción para el episodio de hoy. Sale de la lista editable (una por línea) y NO puede ser uno que ya se hizo; si ya están todos hechos, o se te ocurre uno mejor y distinto, propón uno nuevo en una frase corta. Tiene que poder demostrarse con un script pequeño que mida algo real (sin el patrón y con el patrón) usando datos ficticios. Nunca uses datos, nombres ni código de un negocio real. Lista: {{vars.TEMAS}}. Ya hechos: {{steps.historial}}. Devuelve solo JSON {\"idea\":\"…\"}.",
+          "onError": "continue"
+        },
+        {
+          "id": "i2",
+          "kind": "logic",
+          "op": "idea-dia",
+          "title": "Elegir la idea del día (sin repetir lo ya hecho)",
+          "lista": "{{vars.TEMAS}}",
+          "usados": "{{steps.historial}}",
+          "propuesta": "{{steps.sugerida.idea?}}",
+          "fecha": "{{steps.plan.fecha}}",
+          "saveAs": "elegida"
+        },
+        {
+          "id": "e3",
+          "kind": "var",
+          "title": "Anotar la idea como intentada (antes de dirigir: si algo falla, mañana no se repite)",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "{{steps.elegida.idea}}",
+            "estado": "en curso"
+          },
+          "max": 60,
+          "next": "producir"
+        },
+        {
+          "id": "producir",
+          "kind": "director",
+          "title": "Producir animación original por escena",
+          "op": "produccion",
+          "tema": "{{steps.elegida.idea}}",
+          "datos": "{{steps.elegida.idea}}",
+          "aspecto": "9:16",
+          "serie": "homura-noticias",
+          "tono": "Episodio de «Cómo se construye». Parte de un patrón de construcción. Abre con el problema concreto que vive un sistema real, explica el patrón, muestra la prueba de laboratorio con el número medido sin y con el patrón, cuándo no usarlo y qué hacer hoy. El ejemplo es mínimo y ficticio.",
+          "duracion": "{{vars.DURACION}}",
+          "carpeta": "~/Pradera/tucanaldev/produccion/{{steps.sello}}",
+          "producir": "si",
+          "narrar": "si",
+          "narrarCon": "{{vars.VOZ}}",
+          "narrarVoz": "{{vars.VOZ_HOMURA}}",
+          "musica": "{{vars.MUSICA_HOMURA}}",
+          "musicaCon": "{{vars.ELEVEN}}",
+          "saveAs": "produccion",
+          "writes": true,
+          "celdasExperimentales": "no"
+        },
+        {
+          "id": "informe",
+          "kind": "fs",
+          "title": "Guardar produccion.json",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/produccion.json",
+          "content": "{{steps.produccion}}",
+          "writes": true
+        },
+        {
+          "id": "qa",
+          "kind": "logic",
+          "title": "¿El montaje tiene voz y movimiento sin escenas de respaldo?",
+          "op": "if",
+          "expr": "{{steps.produccion.listoRevision}} == true",
+          "then": "t1",
+          "else": "qa-fallo"
+        },
+        {
+          "id": "t1",
+          "title": "Texto de publicación de la línea editorial",
+          "kind": "logic",
+          "op": "set",
+          "value": "{{steps.produccion.textos.linkedin?}}",
+          "saveAs": "texto"
+        },
+        {
+          "id": "texto-li",
+          "kind": "fs",
+          "title": "Guardar linkedin.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/linkedin.txt",
+          "content": "{{steps.texto}}",
+          "writes": true
+        },
+        {
+          "id": "texto-ig",
+          "kind": "fs",
+          "title": "Guardar instagram.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/instagram.txt",
+          "content": "{{steps.produccion.textos.instagram?}}",
+          "writes": true
+        },
+        {
+          "id": "texto-tt",
+          "kind": "fs",
+          "title": "Guardar tiktok.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/tiktok.txt",
+          "content": "{{steps.produccion.textos.tiktok?}}",
+          "writes": true
+        },
+        {
+          "id": "archivos",
+          "kind": "fs",
+          "title": "Guardar archivos.txt",
+          "op": "write",
+          "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/archivos.txt",
+          "content": "Video: {{steps.produccion.video}}\nHoja: {{steps.produccion.hojaFinal?}}",
+          "writes": true
+        },
+        {
+          "id": "li",
+          "kind": "logic",
+          "op": "paralelo",
+          "title": "Publicar en redes",
+          "ramas": [
+            {
+              "desde": "li-linkedin",
+              "label": "LinkedIn"
+            },
+            {
+              "desde": "li-instagram",
+              "label": "Instagram"
+            },
+            {
+              "desde": "li-tiktok",
+              "label": "TikTok"
+            },
+            {
+              "desde": "li-threads",
+              "label": "Threads"
+            },
+            {
+              "desde": "li-youtube",
+              "label": "YouTube"
+            }
+          ],
+          "luego": "local",
+          "max": 5,
+          "alFallar": "seguir",
+          "saveAs": "publicacionAhora"
+        },
+        {
+          "id": "li-linkedin",
+          "kind": "notify",
+          "channel": "linkedin",
+          "title": "Publicar en LinkedIn",
+          "writes": true,
+          "revisionObligatoria": false,
+          "video": "{{steps.produccion.video}}",
+          "videoTitle": "{{steps.elegida.titulo}}",
+          "message": "{{steps.texto}}",
+          "next": "local",
+          "account": "{{vars.LI_CUENTA}}"
+        },
+        {
+          "kind": "conn",
+          "id": "li-instagram",
+          "title": "Publicar en Instagram",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": false,
+          "op": "instagram.publicar_directo",
+          "account": "{{vars.IG_CUENTA?}}",
+          "pagina": "{{vars.IG_PAGINA?}}",
+          "texto": "{{steps.produccion.textos.instagram?}}",
+          "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+          "tipo": "reel",
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-tiktok",
+          "title": "Publicar en TikTok",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": false,
+          "op": "tiktok.publicar",
+          "account": "{{vars.TIKTOK_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.tiktok?}}",
+          "privacidad": "{{vars.TIKTOK_PRIVACIDAD?}}",
+          "comments_enabled": false,
+          "duet_enabled": false,
+          "stitch_enabled": false,
+          "generadoIA": true,
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-threads",
+          "title": "Publicar en Threads",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": false,
+          "op": "threads.publicar",
+          "account": "{{vars.THREADS_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.threads?}}",
+          "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+          "next": "local"
+        },
+        {
+          "kind": "conn",
+          "id": "li-youtube",
+          "title": "Publicar en YouTube",
+          "video": "{{steps.produccion.video}}",
+          "titulo": "{{steps.elegida.titulo}}",
+          "revisionObligatoria": false,
+          "op": "youtube.publicar",
+          "account": "{{vars.YT_CUENTA?}}",
+          "texto": "{{steps.produccion.textos.youtube?}}",
+          "privacidad": "public",
+          "paraNinos": false,
+          "next": "local"
+        },
+        {
+          "id": "local",
+          "kind": "notify",
+          "title": "Material de las redes disponible",
+          "message": "Resumen de publicación por red: {{steps.publicacionAhora.resultados}}",
+          "next": null
+        },
+        {
+          "id": "qa-fallo",
+          "kind": "notify",
+          "title": "Producción requiere ajustes",
+          "level": "warn",
+          "message": "Revisa la evidencia (laboratorio, plan y montaje) en ~/Pradera/tucanaldev/produccion/{{steps.sello}}. {{steps.produccion.motivoRevision}}",
+          "next": null
+        }
+      ]
+    }
+  ],
+  "onError": {
+    "flow": "si-falla"
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Lunes a viernes a las 11:00",
+      "trigger": "cron",
+      "cron": "0 11 * * 1-5"
+    },
+    {
+      "id": "sello",
+      "kind": "logic",
+      "title": "Carpeta propia de esta corrida",
+      "op": "date",
+      "action": "format",
+      "value": "{{trigger.at}}",
+      "format": "YYYY-MM-DD-HH-mm-ss",
+      "saveAs": "sello"
+    },
+    {
+      "id": "h1",
+      "kind": "var",
+      "title": "Lo que ya se hizo",
+      "op": "get",
+      "key": "historial_video",
+      "default": [],
+      "saveAs": "historial"
+    },
+    {
+      "id": "h3",
+      "kind": "logic",
+      "title": "Plan del día (rotación por código)",
+      "op": "plan-dia",
+      "modo": "plan",
+      "fecha": "{{vars.FECHA}}",
+      "usados": "{{steps.historial}}",
+      "voces": "{{vars.VOCES}}",
+      "presentador": "{{vars.PRESENTADOR}}",
+      "duracion": "{{vars.DURACION}}",
+      "saveAs": "plan",
+      "enfoque": "{{vars.ENFOQUE}}"
+    },
+    {
+      "id": "i1",
+      "kind": "ai",
+      "title": "Proponer la idea del día",
+      "anim": "work",
+      "memory": {
+        "name": "software-construccion-idea",
+        "mode": "new"
+      },
+      "saveAs": "sugerida",
+      "prompt": "Eres el editor de «TuCanalDev»: software hecho en Chile mostrado por dentro, cómo se construye un producto real. Elige UN patrón de construcción para el episodio de hoy. Sale de la lista editable (una por línea) y NO puede ser uno que ya se hizo; si ya están todos hechos, o se te ocurre uno mejor y distinto, propón uno nuevo en una frase corta. Tiene que poder demostrarse con un script pequeño que mida algo real (sin el patrón y con el patrón) usando datos ficticios. Nunca uses datos, nombres ni código de un negocio real. Lista: {{vars.TEMAS}}. Ya hechos: {{steps.historial}}. Devuelve solo JSON {\"idea\":\"…\"}.",
+      "onError": "continue"
+    },
+    {
+      "id": "i2",
+      "kind": "logic",
+      "op": "idea-dia",
+      "title": "Elegir la idea del día (sin repetir lo ya hecho)",
+      "lista": "{{vars.TEMAS}}",
+      "usados": "{{steps.historial}}",
+      "propuesta": "{{steps.sugerida.idea?}}",
+      "fecha": "{{steps.plan.fecha}}",
+      "saveAs": "elegida"
+    },
+    {
+      "id": "e3",
+      "kind": "var",
+      "title": "Anotar la idea como intentada (antes de dirigir: si algo falla, mañana no se repite)",
+      "op": "push",
+      "key": "historial_video",
+      "value": {
+        "fecha": "{{steps.plan.fecha}}",
+        "url": "",
+        "tipo": "{{steps.plan.tipo}}",
+        "combo": "{{steps.plan.combo}}",
+        "tema": "{{steps.elegida.idea}}",
+        "estado": "en curso"
+      },
+      "max": 60,
+      "next": "producir"
+    },
+    {
+      "id": "producir",
+      "kind": "director",
+      "title": "Producir animación original por escena",
+      "op": "produccion",
+      "tema": "{{steps.elegida.idea}}",
+      "datos": "{{steps.elegida.idea}}",
+      "aspecto": "9:16",
+      "serie": "homura-noticias",
+      "tono": "Episodio de «Cómo se construye». Parte de un patrón de construcción. Abre con el problema concreto que vive un sistema real, explica el patrón, muestra la prueba de laboratorio con el número medido sin y con el patrón, cuándo no usarlo y qué hacer hoy. El ejemplo es mínimo y ficticio.",
+      "duracion": "{{vars.DURACION}}",
+      "carpeta": "~/Pradera/tucanaldev/produccion/{{steps.sello}}",
+      "producir": "si",
+      "narrar": "si",
+      "narrarCon": "{{vars.VOZ}}",
+      "narrarVoz": "{{vars.VOZ_HOMURA}}",
+      "musica": "{{vars.MUSICA_HOMURA}}",
+      "musicaCon": "{{vars.ELEVEN}}",
+      "saveAs": "produccion",
+      "writes": true,
+      "celdasExperimentales": "no"
+    },
+    {
+      "id": "informe",
+      "kind": "fs",
+      "title": "Guardar produccion.json",
+      "op": "write",
+      "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/produccion.json",
+      "content": "{{steps.produccion}}",
+      "writes": true
+    },
+    {
+      "id": "qa",
+      "kind": "logic",
+      "title": "¿El montaje tiene voz y movimiento sin escenas de respaldo?",
+      "op": "if",
+      "expr": "{{steps.produccion.listoRevision}} == true",
+      "then": "t1",
+      "else": "qa-fallo"
+    },
+    {
+      "id": "t1",
+      "title": "Texto de publicación de la línea editorial",
+      "kind": "logic",
+      "op": "set",
+      "value": "{{steps.produccion.textos.linkedin?}}",
+      "saveAs": "texto"
+    },
+    {
+      "id": "texto-li",
+      "kind": "fs",
+      "title": "Guardar linkedin.txt",
+      "op": "write",
+      "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/linkedin.txt",
+      "content": "{{steps.texto}}",
+      "writes": true
+    },
+    {
+      "id": "texto-ig",
+      "kind": "fs",
+      "title": "Guardar instagram.txt",
+      "op": "write",
+      "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/instagram.txt",
+      "content": "{{steps.produccion.textos.instagram?}}",
+      "writes": true
+    },
+    {
+      "id": "texto-tt",
+      "kind": "fs",
+      "title": "Guardar tiktok.txt",
+      "op": "write",
+      "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/tiktok.txt",
+      "content": "{{steps.produccion.textos.tiktok?}}",
+      "writes": true
+    },
+    {
+      "id": "archivos",
+      "kind": "fs",
+      "title": "Guardar archivos.txt",
+      "op": "write",
+      "path": "~/Pradera/tucanaldev/produccion/{{steps.sello}}/archivos.txt",
+      "content": "Video: {{steps.produccion.video}}\nHoja: {{steps.produccion.hojaFinal?}}",
+      "writes": true
+    },
+    {
+      "id": "li",
+      "kind": "logic",
+      "op": "paralelo",
+      "title": "Publicar en redes",
+      "ramas": [
+        {
+          "desde": "li-linkedin",
+          "label": "LinkedIn"
+        },
+        {
+          "desde": "li-instagram",
+          "label": "Instagram"
+        },
+        {
+          "desde": "li-tiktok",
+          "label": "TikTok"
+        },
+        {
+          "desde": "li-threads",
+          "label": "Threads"
+        },
+        {
+          "desde": "li-youtube",
+          "label": "YouTube"
+        }
+      ],
+      "luego": "local",
+      "max": 5,
+      "alFallar": "seguir"
+    },
+    {
+      "id": "li-linkedin",
+      "kind": "notify",
+      "channel": "linkedin",
+      "title": "Publicar en LinkedIn",
+      "writes": true,
+      "revisionObligatoria": true,
+      "video": "{{steps.produccion.video}}",
+      "videoTitle": "{{steps.elegida.titulo}}",
+      "message": "{{steps.texto}}",
+      "next": "local",
+      "account": "{{vars.LI_CUENTA}}"
+    },
+    {
+      "kind": "conn",
+      "id": "li-instagram",
+      "title": "Publicar en Instagram",
+      "video": "{{steps.produccion.video}}",
+      "titulo": "{{steps.elegida.titulo}}",
+      "revisionObligatoria": true,
+      "op": "instagram.publicar_directo",
+      "account": "{{vars.IG_CUENTA?}}",
+      "pagina": "{{vars.IG_PAGINA?}}",
+      "texto": "{{steps.produccion.textos.instagram?}}",
+      "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+      "tipo": "reel",
+      "next": "local"
+    },
+    {
+      "kind": "conn",
+      "id": "li-tiktok",
+      "title": "Publicar en TikTok",
+      "video": "{{steps.produccion.video}}",
+      "titulo": "{{steps.elegida.titulo}}",
+      "revisionObligatoria": true,
+      "op": "tiktok.publicar",
+      "account": "{{vars.TIKTOK_CUENTA?}}",
+      "texto": "{{steps.produccion.textos.tiktok?}}",
+      "privacidad": "{{vars.TIKTOK_PRIVACIDAD?}}",
+      "comments_enabled": false,
+      "duet_enabled": false,
+      "stitch_enabled": false,
+      "generadoIA": true,
+      "next": "local"
+    },
+    {
+      "kind": "conn",
+      "id": "li-threads",
+      "title": "Publicar en Threads",
+      "video": "{{steps.produccion.video}}",
+      "titulo": "{{steps.elegida.titulo}}",
+      "revisionObligatoria": true,
+      "op": "threads.publicar",
+      "account": "{{vars.THREADS_CUENTA?}}",
+      "texto": "{{steps.produccion.textos.threads?}}",
+      "videoUrl": "{{vars.VIDEO_URL_PUBLICA?}}",
+      "next": "local"
+    },
+    {
+      "kind": "conn",
+      "id": "li-youtube",
+      "title": "Publicar en YouTube",
+      "video": "{{steps.produccion.video}}",
+      "titulo": "{{steps.elegida.titulo}}",
+      "revisionObligatoria": true,
+      "op": "youtube.publicar",
+      "account": "{{vars.YT_CUENTA?}}",
+      "texto": "{{steps.produccion.textos.youtube?}}",
+      "privacidad": "public",
+      "paraNinos": false,
+      "next": "local"
+    },
+    {
+      "id": "local",
+      "kind": "notify",
+      "title": "Material de las redes disponible",
+      "message": "Revisión procesada. Consulta el destino y el resultado en Publicaciones.",
+      "next": null
+    },
+    {
+      "id": "qa-fallo",
+      "kind": "notify",
+      "title": "Producción requiere ajustes",
+      "level": "warn",
+      "message": "Revisa la evidencia (laboratorio, plan y montaje) en ~/Pradera/tucanaldev/produccion/{{steps.sello}}. {{steps.produccion.motivoRevision}}",
+      "next": null
+    }
+  ]
+}

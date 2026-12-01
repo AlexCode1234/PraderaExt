@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<!-- PLANTILLA de la página de pruebas (test/preview.html se GENERA de aquí al compilar las pruebas: node test/compilar.mjs). El marcado del cuerpo viene de src/panelMarkup.ts (cuerpoPanel), el mismo del panel real: aquí solo va el host simulado. -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- la hoja por defecto que VS Code inyecta en todo webview (sigue el tema del EDITOR, no el de Pradera): va ANTES que las hojas de Pradera, como en el IDE real -->
+<style id="_defaultStyles">a{color:var(--vscode-textLink-foreground)}a:hover{color:var(--vscode-textLink-activeForeground)}code{color:var(--vscode-textPreformat-foreground);background-color:var(--vscode-textPreformat-background);padding:1px 3px;border-radius:4px}pre code{padding:0}blockquote{background:var(--vscode-textBlockQuote-background);border-color:var(--vscode-textBlockQuote-border)}kbd{color:var(--vscode-editor-foreground);border-radius:3px;vertical-align:middle;padding:1px 3px;background-color:var(--vscode-keybindingLabel-background);border:1px solid var(--vscode-keybindingLabel-border)}::-webkit-scrollbar-thumb{background-color:var(--vscode-scrollbarSlider-background)}</style>
+<link rel="stylesheet" href="../media/webview.css"><link rel="stylesheet" href="../media/editor.css"><title>Pradera (preview)</title></head>
+<body>
+<div id="world-stage"><canvas id="c" aria-label="Pradera 3D"></canvas></div>
+<div id="load"><b>Pradera</b><span id="loadmsg">preparando la pradera…</span></div>
+<div id="vnew" class="ui vnew" role="status" hidden><span id="vnewTxt"></span><button class="btn sm pri" id="bReload">Recargar ahora</button></div>
+<div id="opline" class="ui opline" role="status" aria-live="polite" hidden></div>
+<header id="top" class="ui">
+  <div class="marca"><div class="titulo-fila"><h1>Pradera</h1><small id="ver" class="ver" title="Versión de Pradera que está corriendo">vprueba</small></div><small class="by">by Ivan Rojas</small></div>
+  <nav>
+    <button class="btn pri" id="bAdd" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>Agregar bot</button>
+    <button class="btn" id="bGoalBot" title="Un bot nuevo que construye su propia plantilla para cumplir una meta"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.2"/></svg>Nuevo bot con objetivo</button>
+    <button class="btn" id="bTpl"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/><path d="M7 4.8h3.2a1 1 0 0 1 1 1V9"/></svg>Plantillas</button>
+    <button class="btn" id="bTools"><svg viewBox="0 0 16 16"><path d="M9.6 2.6a3.2 3.2 0 0 0-3.9 4.2L2.5 10l1 2.5L6 13.5l3.2-3.2a3.2 3.2 0 0 0 4.2-3.9l-2 2-1.8-.5-.5-1.8z"/></svg>Tools y MCP</button>
+    <button class="btn" id="bMarcas"><svg viewBox="0 0 16 16"><path d="M2.5 3.5h6l5 5-4.5 4.5-5-5v-4.5z"/><circle cx="5.5" cy="6.2" r=".9"/></svg>Marcas</button>
+    <button class="btn" id="bVid"><svg viewBox="0 0 16 16"><rect x="2" y="3.5" width="9" height="9" rx="1.5"/><path d="M11 7l3-2v6l-3-2z"/></svg>Videos</button>
+    <button class="btn" id="bPublicaciones"><svg viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" rx="2"/><path d="M5.5 6h5M5.5 9h5M5.5 12h3"/></svg>Publicaciones <span id="pubCount" hidden></span></button>
+    <button class="btn" id="bAgent"><svg viewBox="0 0 16 16"><path d="M3 4.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H8l-3 2.5V10.5a2 2 0 0 1-2-2z"/></svg>Chat con el agente</button>
+  </nav>
+  <button class="btn icon" id="bNight" title="Cambiar entre día y noche" aria-label="Cambiar entre día y noche"><svg viewBox="0 0 16 16"><path d="M12.5 9.8A5 5 0 0 1 6.2 3.5a5 5 0 1 0 6.3 6.3z"/></svg></button>
+  <div id="cameraTools" role="group" aria-label="Cámara 3D">
+    <button class="btn" id="camPan" aria-pressed="false" title="Alternar entre girar e inclinar la vista y desplazarla al arrastrar">Mover cámara</button>
+    <button class="btn icon" id="camOut" aria-label="Alejar cámara" title="Alejar cámara">−</button>
+    <button class="btn icon" id="camIn" aria-label="Acercar cámara" title="Acercar cámara">+</button>
+    <button class="btn" id="camFrame" title="Encuadrar los bots de esta pradera">Ver bots</button>
+  </div>
+  <button class="btn icon" id="bLimpio" aria-pressed="false" aria-label="Modo limpio: ocultar los menús" title="Modo limpio: ocultar o mostrar los menús (H)"><svg viewBox="0 0 16 16"><path d="M1.5 8s2.3-4.5 6.5-4.5S14.5 8 14.5 8 12.2 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg></button>
+  <span id="limpioPub" class="limpio-pub" hidden></span>
+</header>
+<div id="placeLabel" class="ui" hidden></div>
+<div id="pbar" class="ui" aria-label="Praderas" hidden></div>
+<div id="addPop" class="ui pop" role="menu" hidden></div>
+<ul id="limpioBots" class="ui limpio-bots" aria-label="Estado de los bots" aria-live="polite" hidden></ul>
+<aside id="roster" class="ui card" hidden aria-label="Bots"></aside>
+<aside id="panel" class="ui card" hidden></aside>
+<section id="drawer" class="ui card" hidden aria-live="polite"></section>
+<div id="hint" class="ui">Arrastra para girar e inclinar · Mayús + arrastrar para desplazar · rueda o desliza con dos dedos para acercar o alejar</div>
+<div id="log" class="ui" aria-live="polite"></div>
+<section id="editor" class="ui" hidden aria-label="Editor de plantillas"></section>
+<dialog id="resultViews" class="rv-dialog card" aria-labelledby="rvTitle"></dialog>
+<section id="publicaciones" class="ui card" hidden role="dialog" aria-modal="true" aria-labelledby="pubTitle"></section>
+<div id="drop" class="ui" hidden>Suelta el archivo sobre un bot</div>
+<script>
+// ---- host simulado
+const names = { samoyedo: ["Lia", "Mochi"], gata: ["Homura", "Luna"], robot: ["Tuerca", "Bolt"], zorro: ["Timón", "Canelo"], mapache: ["Kawaii", "Bruno"] };
+let bots = [
+  { schema: "pradera.bot/1", id: "lia", name: "Lia", kind: "samoyedo", model: { file: "samoyedo.glb", anims: [] }, engine: "claude", vars: {}, position: [-1.4, 1.2], template: { id: "correo-responder", version: 1 }, schedule: "*/15 * * * *" },
+  { schema: "pradera.bot/1", id: "hom", name: "Homura", kind: "gata", model: { file: "gata.glb", anims: [] }, engine: "claude", vars: {}, position: [1.5, 0.4], template: { id: "facturas-entrantes", version: 1 } },
+  { schema: "pradera.bot/1", id: "bolt", name: "Bolt", kind: "robot", model: { file: "robot.glb", anims: [] }, engine: "claude", vars: {}, position: [0.2, 2.4], template: { id: "webhook-a-tabla", version: 1 } },
+];
+// webhooks simulados: lo que el host real arma en FlowRunner.webhookInfo()
+const webhooks = () => ({ port: 5678, listening: true, hooks: Object.fromEntries(bots.filter(b => b.template?.id === "webhook-a-tabla").map(b => [b.id, [{ flow: "principal", name: "Webhook → guardar en una tabla", url: `http://127.0.0.1:5678/hook/${b.id}/principal` }]])) });
+let runsDb = {}; let secrets = {}, templates = [], running = [], lastRuns = { lia: { at: new Date(Date.now() - 6e5).toISOString(), ok: true } };
+let connections = [{ id: "claude", name: "Claude Code", type: "cli", cli: "claude", builtin: true }, { id: "codex", name: "Codex", type: "cli", cli: "codex", builtin: true }, { id: "kiro", name: "Kiro", type: "cli", cli: "kiro", builtin: true }];
+const send = m => window.postMessage(m, "*");
+// cuentas simuladas (el host real las guarda en globalState + SecretStorage; aquí no hay secretos)
+let accounts = [{ id: "telegram-bot-de-avisos", name: "Bot de avisos", service: "telegram", fields: {}, secretsSet: { token: true }, ready: true }, { id: "google-planillas", name: "Planillas", service: "google", fields: { email: "bot@proy.iam.gserviceaccount.com" }, secretsSet: { key: false }, ready: false }];
+const sendTools = () => send({ type: "tools", mcp: [], connections: connections.map(c => ({ ...c, bin: c.cli, found: c.type !== "cloud" || !!c.hasKey })), skills: [], presets: [], accounts, databases: [{ id: "pradera", name: "Base de Pradera", type: "sqlite", file: "C:/x/datos.sqlite", builtin: true, ok: true, tables: [] }], channels: { whatsappReady: false, emailReady: false, linkedinReady: false } });
+const state = () => send({ type: "state", fabrica: Object.fromEntries(templates.filter(t => !t.id.startsWith("mia-")).map(t => [t.id, t.version])), bots, templates, modelBase: "../media/models", running, lastRuns, connections, secrets, webhooks: webhooks() });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// ---- temas simulados: lo que el host real arma con themeBundle() (src/themeHost.ts). Se elige con ?tema=&modo=&estacion=&vs=dark|light o desde el selector de la pradera.
+const qs = new URLSearchParams(location.search);
+// capturas y pruebas estables: ?quieto deja a los bots sin pasear; ?juntos los pone uno al lado del otro (etiquetas cercanas)
+if (qs.has("quieto")) bots.forEach(b => (b.idleAnim = "idle"));
+if (qs.get("pos")) qs.get("pos").split(";").forEach((p, i) => { if (bots[i]) bots[i].position = p.split(",").map(Number); });   // ?pos=x,z;x,z;x,z → posición de cada bot
+if (qs.has("juntos")) [[-0.9, 1.6], [0.3, 1.9], [1.5, 1.4]].forEach((p, i) => (bots[i].position = p));
+const themeCfg = { tema: qs.get("tema") ?? "anime", modo: qs.get("modo") ?? "claro", estacion: qs.get("estacion") ?? "ninguna" };
+let themeFiles = null;
+const loadThemes = async () => themeFiles ??= {
+  themes: await Promise.all(["anime", "neon-nocturno", "pixel-art", "plastilina"].map(f => fetch("../media/themes/" + f + ".json").then(r => r.json()))),
+  mods: await Promise.all(["primavera", "verano", "otono", "invierno"].map(f => fetch("../media/themes/mods/" + f + ".json").then(r => r.json()))),
+};
+const sendTheme = async () => { const f = await loadThemes(); send({ type: "theme", ...f, config: { ...themeCfg }, warnings: [] }); };
+// Tema del IDE simulado: el body recibe vscode-light / vscode-dark y las variables --vscode-* (como en un webview real)
+const VS = {
+  dark: { cls: "vscode-dark", vars: { "--vscode-editor-background": "#1e1e1e", "--vscode-editor-foreground": "#cccccc", "--vscode-foreground": "#cccccc", "--vscode-descriptionForeground": "#9d9d9d", "--vscode-sideBar-background": "#252526", "--vscode-editorWidget-background": "#252526", "--vscode-input-background": "#3c3c3c", "--vscode-button-background": "#0e639c", "--vscode-focusBorder": "#007fd4", "--vscode-testing-iconPassed": "#73c991", "--vscode-errorForeground": "#f48771", "--vscode-editorWarning-foreground": "#cca700", "--vscode-textPreformat-foreground": "#d7ba7d", "--vscode-textPreformat-background": "#0a0a0a66", "--vscode-textLink-foreground": "#3794ff", "--vscode-textBlockQuote-background": "#222222", "--vscode-keybindingLabel-background": "#8080802b", "--vscode-scrollbarSlider-background": "#79797966" } },
+  light: { cls: "vscode-light", vars: { "--vscode-editor-background": "#ffffff", "--vscode-editor-foreground": "#3b3b3b", "--vscode-foreground": "#3b3b3b", "--vscode-descriptionForeground": "#717171", "--vscode-sideBar-background": "#f8f8f8", "--vscode-editorWidget-background": "#f8f8f8", "--vscode-input-background": "#ffffff", "--vscode-button-background": "#005fb8", "--vscode-focusBorder": "#005fb8", "--vscode-testing-iconPassed": "#388a34", "--vscode-errorForeground": "#cd3131", "--vscode-editorWarning-foreground": "#bf8803", "--vscode-textPreformat-foreground": "#a31515", "--vscode-textPreformat-background": "#dcdcdc66", "--vscode-textLink-foreground": "#006ab1", "--vscode-textBlockQuote-background": "#f2f2f2", "--vscode-keybindingLabel-background": "#dddddd66", "--vscode-scrollbarSlider-background": "#64646466" } },
+};
+function vscodeTheme(kind) {
+  document.body.classList.remove("vscode-dark", "vscode-light");
+  for (const k of Object.keys(VS.dark.vars)) document.documentElement.style.removeProperty(k);
+  if (!VS[kind]) return;
+  document.body.classList.add(VS[kind].cls);
+  for (const [k, v] of Object.entries(VS[kind].vars)) document.documentElement.style.setProperty(k, v);
+}
+if (qs.get("vs")) vscodeTheme(qs.get("vs"));
+if (qs.has("sim")) addEventListener("DOMContentLoaded", () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:99;font:11px sans-serif;background:#000b;color:#fff;padding:4px 8px;border-radius:8px;display:flex;gap:6px;align-items:center"; d.innerHTML = "Simular tema de VS Code: " + ["light", "dark", "ninguno"].map(k => '<button data-k="' + k + '">' + k + "</button>").join(""); d.onclick = e => { const k = e.target.dataset?.k; if (k) vscodeTheme(k); }; document.body.append(d); });
+async function run(id, file) {
+  const b = bots.find(x => x.id === id), t = templates.find(x => x.id === b?.template?.id); if (!t || running.includes(id)) return;
+  running.push(id); send({ type: "event", event: { type: "run:start", botId: id, templateId: t.id, total: t.steps.length, trigger: file ? "drop" : "manual", file } });
+  for (let i = 0; i < t.steps.length; i++) { send({ type: "event", event: { type: "run:step", botId: id, index: i, total: t.steps.length, step: t.steps[i], status: "start" } }); await wait(i === 0 ? 3500 : 1800); }
+  running = running.filter(x => x !== id); lastRuns[id] = { at: new Date().toISOString(), ok: true };
+  const sample = { web: "Detergente Líquido Ultra Power 3 L\nPrecio: $ 8.990\nDisponible", ai: '[\n {"producto": "Detergente Ultra Power 3 L", "precio": "$ 8.990"}\n]', logic: "[]", notify: "Sin novedades", email: "[]" };
+  runsDb[id] = [{ id: Math.random().toString(36).slice(2), botId: id, template: t.id, templateName: t.name, version: t.version, trigger: file ? "drop" : "manual", file, at: new Date(Date.now() - 9000).toISOString(), ms: 9000, ok: true,
+    steps: t.steps.map((s, i) => ({ id: s.id, title: s.title, kind: s.kind, op: s.op ?? s.trigger, status: "ok", ms: i ? 1800 : 3, saveAs: s.saveAs, output: i ? sample[s.kind] : undefined })) }, ...(runsDb[id] ?? [])];
+  send({ type: "runs", id, runs: runsDb[id] });
+  send({ type: "event", event: { type: "run:end", botId: id, ok: true } }); state();
+}
+window.__cierraCuadro = () => { const f = window.__keyPend.shift(); if (f) f(); };
+window.__host = { run, state, get bots() { return bots; }, themeCfg, sendTheme, vscodeTheme, setTheme: p => { Object.assign(themeCfg, p); return sendTheme(); } };
+window.__PRADERA_V = "prueba";      // la versión con que se «generó» el panel: el host simulado responde el latido con la misma
+// estado del webview simulado (vscode.getState / setState): sobrevive a recargar la página (sessionStorage) y deja un registro de todo lo que se guardó
+window.__estados = [];
+window.__keyPend = [];
+window.acquireVsCodeApi = () => ({ getState: () => { try { return JSON.parse(sessionStorage.getItem("__vs") || "null") ?? undefined; } catch { return undefined; } },
+  setState: s => { const j = JSON.stringify(s); window.__estados.push(j); try { sessionStorage.setItem("__vs", j); } catch {} },
+  postMessage: async m => {
+  (window.__msgs = window.__msgs || []).push(m);
+  const fin = (ok = true, error) => { if (m.op) send({ type: "op:fin", op: m.op, ok, error }); };
+  if (m.type === "conn:add") {                       // el host real crea la conexión y avisa; aquí igual (sin red)
+    if (window.__rechazaAdd) return void send({ type: "conn:createFailed", error: window.__rechazaAdd });
+    const id = (m.conn.name || "conn").toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + connections.length;
+    connections = [...connections, { ...m.conn, id, builtin: false, hasKey: false }]; sendTools(); send({ type: "conn:created", id }); return;
+  }
+  if (m.type === "conn:keySave") {                   // la prueba puede enchufar el anfitrión REAL (window.__hostKey) y mirar qué recibe
+    const r = window.__hostKey ? await window.__hostKey(m.id, m.key) : { ok: !!m.key, error: "vacía" };
+    connections = connections.map(c => (c.id === m.id ? { ...c, hasKey: !!r.hasKey } : c)); sendTools();
+    send({ type: "conn:keyDone", id: m.id, ok: r.ok, hasKey: !!r.hasKey, ...(r.ok ? {} : { error: r.error }) }); return fin();
+  }
+  if (m.type === "conn:key") { window.__keyPend.push(() => fin()); return; }   // el cuadro de arriba de la ventana: queda abierto hasta que la prueba lo cierre (window.__cierraCuadro())
+  if (m.type === "conn:test") { connections = connections.map(c => (c.id === m.id ? { ...c, prueba: { estado: "conectada", at: new Date().toISOString(), via: "mensaje" } } : c)); sendTools(); return fin(); }
+  if (m.type === "template:categoria") { templates = templates.map(t => { if (t.id !== m.id) return t; const { categoria, subcategoria, ...r } = t; return m.categoria ? { ...r, categoria: m.categoria, ...(m.subcategoria ? { subcategoria: m.subcategoria } : {}) } : r; }); return void state(); }
+  if (m.type === "ping") return void send({ type: "pong", v: "prueba" });
+  if (m.type === "version") return void send({ type: "version", actual: "prueba", nueva: false });      // el foco de la ventana pregunta la versión (0.22.2)      // lo que el editor le manda al host (las pruebas lo leen)
+  if (m.type === "ready") {
+    send({ type: "code:status", approved: [], interpreters: { js: { found: true, version: "preview" }, ts: { found: true, version: "preview" }, python: { found: false, hint: "(preview) No encontré Python 3 en este equipo." }, powershell: { found: true, version: "7" }, bash: { found: true }, cmd: { found: true } } });
+    templates = await Promise.all(["correo-responder", "facturas-entrantes", "analizar-archivo", "vigia-web", "precios-anomalos", "noticias-ia-linkedin", "webhook-a-tabla", "rss-a-aviso", "telegram-avisos", "sheets-registro"].map(f => fetch(`../templates/${f}.flow.json`).then(r => r.json())));
+    sendTheme();
+    state();
+    send({ type: "tools", mcp: [{ name: "navegador", transport: "stdio", target: "npx -y @playwright/mcp@latest", state: "ok", tools: [{ name: "browser_navigate", description: "Abre una URL" }, { name: "browser_click", description: "Click en un elemento" }] }],
+      connections: connections.map((c, i) => ({ ...c, bin: c.cli, found: i < 2, version: i < 2 ? "2.1.0" : undefined })), skills: [{ id: "correo", name: "Correo", description: "Leer la bandeja y preparar respuestas", source: "pradera" }, { id: "web", name: "Web y scraping", description: "Sacar datos de páginas web", source: "pradera" }],
+      databases: [{ id: "pradera", name: "Base de Pradera", type: "sqlite", file: "C:/x/datos.sqlite", builtin: true, ok: true, tables: ["fuentes", "noticias", "publicaciones"] }], channels: { whatsappReady: false, emailReady: false, linkedinReady: false }, accounts: accounts,
+      presets: [{ name: "archivos", label: "Archivos", description: "Lee y escribe archivos en las carpetas que le permitas.", config: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] } }, { name: "memoria", label: "Memoria (grafo)", description: "Grafo de conocimiento persistente.", config: { command: "npx", args: ["-y", "@modelcontextprotocol/server-memory"] } }] });
+  }
+  if (m.type === "bot:add") { const used = new Set(bots.map(b => b.name)); bots = [...bots, { schema: "pradera.bot/1", id: Math.random().toString(36).slice(2, 8), name: names[m.kind].find(n => !used.has(n)) ?? (() => { let i = 2; while (used.has(names[m.kind][0] + " " + i)) i++; return names[m.kind][0] + " " + i; })(), kind: m.kind, model: { file: m.kind + ".glb", anims: [] }, engine: "claude", vars: {}, position: m.position }]; state(); return fin(); }
+  if (m.type === "account:add") { accounts = [...accounts, { id: m.service + "-" + m.name.toLowerCase().replace(/W+/g, "-"), name: m.name, service: m.service, fields: m.fields ?? {}, secretsSet: {}, ready: false }]; sendTools(); send({ type: "toast", message: "(preview) cuenta creada; el IDE pediría la clave en un cuadro seguro" }); }
+  if (m.type === "account:remove") { accounts = accounts.filter(a => a.id !== m.id); sendTools(); }
+  if (m.type === "account:test") send({ type: "toast", message: "(preview) Conectada: el bot es @mi_bot", level: "info" });
+  if (m.type === "account:secret") send({ type: "toast", message: "(preview) el IDE pide la clave aquí" });
+  if (m.type === "theme:set") { Object.assign(themeCfg, m.patch); sendTheme(); }
+  if (m.type === "bot:update") { bots = bots.map(b => b.id === m.bot.id ? { ...b, ...m.bot } : b); state(); }
+  if (m.type === "bot:remove") { bots = bots.filter(b => b.id !== m.id); state(); }
+  if (m.type === "bot:run") run(m.id);
+  if (m.type === "template:save") { const t = m.template; if (!t.id || !t.steps?.length) return send({ type: "template:saved", id: t.id, ok: false, error: "(preview) plantilla incompleta" }); templates = [...templates.filter(x => x.id !== t.id), t]; state(); send({ type: "template:saved", id: t.id, ok: true }); }
+  if (m.type === "template:test") {
+    const fl = (m.template.flows?.length ? m.template.flows : [{ id: "principal", steps: m.template.steps }]).find(f => !m.flow || f.id === m.flow) ?? { steps: m.template.steps };
+    const prods = [{ nombre: "Detergente Líquido Ultra Power Doypack 3 L", precio: 8990, moneda: "CLP", disponible: true, marca: "Ultra Power", sku: "00779129000702", url: "https://tienda.cl/p/1" }, { nombre: "Suavizante Floral 1 L", precio: 0, moneda: "CLP", disponible: true, marca: "Soft", sku: "123", url: "https://tienda.cl/p/2" }];
+    const out = s => s.kind === "trigger" ? undefined : s.kind === "web" && s.op === "products" ? prods : s.kind === "web" ? "Detergente Líquido Ultra Power 3 L\nPrecio: $ 8.990" : s.kind === "ai" ? prods : s.kind === "logic" && s.op === "filter" ? [prods[1]] : s.kind === "logic" && s.op === "if" ? 'sigue en "Alertar"' : "ok";
+    const steps = []; for (const s of fl.steps) { const w = !!s.writes; const o = w ? undefined : out(s); steps.push({ id: s.id, title: s.title, kind: s.kind, op: s.op ?? s.trigger, status: "ok", ms: 420, saveAs: s.saveAs, skipped: w || undefined, output: o === undefined ? undefined : typeof o === "string" ? o : JSON.stringify(o, null, 1) }); if (s.id === m.upTo) break; }
+    setTimeout(() => send({ type: "template:tested", ok: true, flow: m.flow, steps }), 900);
+  }
+  if (m.type === "runs:get") send({ type: "runs", id: m.id, runs: runsDb[m.id] ?? [] });
+  if (m.type === "runs:clear") { runsDb[m.id] = []; send({ type: "runs", id: m.id, runs: [] }); }
+  if (m.type === "bot:secret") { secrets[m.id] = [...new Set([...(secrets[m.id] ?? []), m.name])]; state(); }
+  if (m.type === "bot:drop") run(m.id, m.name);
+  if (m.type === "agent:open" || m.type === "template:open") send({ type: "toast", message: "(preview) " + m.type });
+} });
+</script>
+<script type="module" src="../dist/webview.js"></script>
+</body></html>

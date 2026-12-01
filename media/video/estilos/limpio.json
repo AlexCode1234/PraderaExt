@@ -1,0 +1,89 @@
+{
+  "id": "limpio",
+  "nombre": "Limpio (diorama de cartulina)",
+  "descripcion": "Diorama 2.5D de cartulina en 3 franjas fijas: escena con rayas de un color por capítulo, piso de madera y subtítulos en tarjetas de papel sobre madera oscura. Una idea por escena con un objeto-metáfora grande, cartel de capítulo, contador que sube y monitos de cartulina. Para explicar una idea paso a paso.",
+  "usos": [
+    "narrativo",
+    "dato",
+    "marca"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "formatoNativo": "gancho",
+  "miniaturaT": 1.6,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#f3e9d4",
+    "texto": "#2b2230",
+    "acento": "#d77556",
+    "acento2": "#e8bd48",
+    "tenue": "#754828",
+    "borde": "#2b2230",
+    "tarjeta": "#fbf4e4"
+  },
+  "fuentes": {
+    "display": "Archivo Black",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 700,
+    "mono": 700
+  },
+  "fondo": {
+    "tipo": "diorama",
+    "colores": [
+      "#f3e9d4",
+      "#ebdec3"
+    ],
+    "piso": "#6f4526",
+    "madera": "#472813"
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.04
+    },
+    {
+      "tipo": "vineta",
+      "cantidad": 0.22
+    }
+  ],
+  "caja": {
+    "papel": true,
+    "radio": 14,
+    "borde": 0,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "pop",
+    "ease": "outBack",
+    "stagger": 0.07,
+    "energia": "media"
+  },
+  "transicion": {
+    "tipo": "corte",
+    "dur": 0.2
+  },
+  "audio": {
+    "genero": "lofi",
+    "energia": "media",
+    "kit": "suave"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "subtitulos": "tarjetas",
+  "datosMuestra": {
+    "frase": "Una idea por *escena*"
+  },
+  "version": 1
+}

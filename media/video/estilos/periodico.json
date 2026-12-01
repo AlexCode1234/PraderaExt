@@ -1,0 +1,89 @@
+{
+  "id": "periodico",
+  "nombre": "Periódico",
+  "descripcion": "Papel color hueso, filetes de columna y tipografía con serifa: cita, titulares y datos con aire de diario impreso.",
+  "usos": [
+    "noticia",
+    "dato",
+    "narrativo",
+    "marca"
+  ],
+  "redes": [
+    "reels",
+    "linkedin",
+    "shorts"
+  ],
+  "formatoNativo": "testimonio",
+  "miniaturaT": 3.6,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#efe7d4",
+    "texto": "#1a1a1a",
+    "acento": "#9b1c1c",
+    "acento2": "#2b4a6f",
+    "tenue": "#d9cdb3",
+    "borde": "#1a1a1a",
+    "tarjeta": "#f8f2e3"
+  },
+  "fuentes": {
+    "display": "Instrument Serif",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "columnas",
+    "color": "tenue",
+    "alpha": 1,
+    "paso": 270,
+    "grosor": 2
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.05
+    },
+    {
+      "tipo": "vineta",
+      "cantidad": 0.2
+    }
+  ],
+  "caja": {
+    "borde": 3,
+    "radio": 0,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "mascara",
+    "stagger": 0.08,
+    "energia": "baja"
+  },
+  "transicion": {
+    "tipo": "cortina",
+    "dur": 0.35
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "baja",
+    "kit": "noticia"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": false,
+  "datosMuestra": {
+    "cita": "Con la plantilla armé mi informe en minutos y ya no copio datos a mano.",
+    "autor": "Persona de ejemplo",
+    "cargo": "Cargo de ejemplo · Empresa ficticia",
+    "resultado": "6 h → 20 min",
+    "estrellas": 5
+  },
+  "version": 1
+}

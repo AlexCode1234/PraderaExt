@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pradera · guion</title>
+<!--
+  ESCENA «guion»: reproduce un guion de escenas (JSON) con un estilo, en 9:16, 1:1, 4:5 o 16:9. Todo en Canvas 2D y determinista por cuadro.
+
+  Parámetros (window.PRADERA_PARAMS), ya resueltos por el host (src/runner/guion.ts → compilarGuion):
+    guion    { version, aspecto, red, estilo, zonas?, subtitulos:{modo,posicion}, marca:{firma?,logo?}, audio:{musica?,sfx}, total,
+               escenas:[{ formato, datos, dur, ini, estilo?, trans:{tipo,dur,dir?}|null, frases?:[{texto,at,dur,palabras:[{palabra,at,dur}]}],
+                          planos?:[{de,a,encuadre,camara,angulo}] (sub-planos: cortes de plano DENTRO de la escena), mundo?:{tipo,…} (pradera-mundos.js) }],
+               mascota?:{cuerpo,color,…,tamano} (títere que atraviesa todas las escenas) }
+    estilos  { <id>: definición del estilo (media/video/estilos/<id>.json) } con todos los que usa el guion
+  El host además deja window.PRADERA_FONTS (fuentes empaquetadas en base64), window.PRADERA_ZONAS (zonas seguras) y window.PRADERA_IMAGENES (imágenes
+  del usuario como data:). Esta página no tiene red.
+
+  Línea de tiempo: la escena j se ve desde `ini - din` (din = duración de la transición que la trae) hasta `ini + dur`; durante la transición se dibujan A y B.
+  Sonido (window.pradera.audio): los eventos de cada formato atados a sus animaciones, traducidos por el kit del estilo, más el sonido de cada transición.
+-->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="../pradera-video.js"></script>
+<script src="../pradera-capt.js"></script>
+<script src="../pradera-layout.js"></script>
+<script src="../pradera-anim.js"></script>
+<script src="../pradera-estilos.js"></script>
+<script src="../pradera-formatos.js"></script>
+<script src="../pradera-graficos.js"></script>
+<script src="../pradera-direccion.js"></script>
+<script src="../pradera-movimiento.js"></script>
+<script src="../pradera-atmosfera.js"></script>
+<script src="../pradera-personajes.js"></script>
+<script src="../pradera-mundos.js"></script>
+<script src="../pradera-composicion.js"></script>
+<script src="../pradera-capa3d.js"></script>
+<script src="../pradera-simulacion.js"></script>
+<script src="../pradera-analisis.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  "use strict";
+  var PV = window.PraderaVideo, A = PV.anim, E = PV.env(), prm = E.params;
+  var PD = window.PraderaDireccion, ST = { g: null, imgs: {}, raw: {}, clips: {}, estilos: {}, scenes: [], gu: null, L: null, k: 1, total: 0, envList: [], ajustes: [] };
+
+  function loadImage(src) {
+    return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error("No pude leer una imagen del guion (¿formato no válido?).")); }; im.src = src; });
+  }
+  function offscreen(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+  /** Prepara todo para dibujar `gu` en un lienzo de cw x ch píxeles. Se puede llamar varias veces (las pruebas cargan muchos guiones en una sola página). */
+  function cargar(gu, estilos, canvas) {
+    var g = canvas.getContext("2d", { willReadFrequently: true }), L = PV.layout(gu.aspecto, gu.red, { zonas: gu.zonas });
+    var k = canvas.width / L.W;
+    if (Math.abs(canvas.height / L.H - k) > 0.01) throw new Error("El tamaño del video (" + canvas.width + "x" + canvas.height + ") no corresponde a la relación " + gu.aspecto + ".");
+    ST.g = g; ST.canvas = canvas; ST.gu = gu; ST.L = L; ST.k = k; PV.k = k; ST.estilos = {}; ST.scenes = [];
+    if (PV.simulacion) PV.simulacion.escenas = [];       // las escenas «simulacion» de ESTE guion (cada una se registra al crearse)
+    var dir = gu.direccion || null, imgsFondo = gu.imagenesFondo || [];
+    ST.ajustes = (dir && dir.ajustes ? dir.ajustes.slice() : []);
+    ST.imgs = Object.assign({}, ST.raw);
+    var paletaImg = null;
+    if (dir && dir.paletaDesde === "imagen" && !dir.paleta && imgsFondo.length && ST.raw[imgsFondo[0]]) {
+      var im0 = ST.raw[imgsFondo[0]], pw = 96, ph = Math.max(8, Math.round(96 * im0.height / im0.width)), pc = offscreen(pw, ph), pg = pc.getContext("2d", { willReadFrequently: true });
+      pg.drawImage(im0, 0, 0, pw, ph); paletaImg = PD.paletaDePixeles(pg.getImageData(0, 0, pw, ph).data, pw, ph);
+      ST.paletaImagen = paletaImg;
+    }
+    var luz = dir && dir.luz ? { velo: dir.luz.velo, tinte: dir.luz.tinte, desenfoque: dir.luz.desenfoqueFondo } : null;
+    if (luz && (luz.velo && luz.velo !== "ninguno" || luz.tinte || luz.desenfoque)) imgsFondo.forEach(function (key) { if (ST.raw[key] && !ST.clips[key]) ST.imgs[key] = PD.tratarImagen(ST.raw[key], luz, 0); });       // un clip animado se dibuja tal cual (no se trata cuadro a cuadro)
+    Object.keys(estilos).forEach(function (id) {
+      var def = estilos[id];
+      if (dir) {
+        var r = PD.estiloConDireccion(def, dir, paletaImg); def = r.def;
+        r.ajustes.forEach(function (a) { if (ST.ajustes.indexOf(a) < 0 && !(dir.ajustes && dir.ajustes.indexOf(a) >= 0)) ST.ajustes.push(a); });
+        if (def.fondo && def.fondo.tipo === "imagen") def.fondo.canvas = ST.imgs[def.fondo.ruta] || null;
+      }
+      ST.estilos[id] = PV.estilo(def);
+    });
+    if (!ST.estilos[gu.estilo]) throw new Error('Falta el estilo "' + gu.estilo + '".');
+    ST.cA = offscreen(canvas.width, canvas.height); ST.cB = offscreen(canvas.width, canvas.height); ST.gA = ST.cA.getContext("2d", { willReadFrequently: true }); ST.gB = ST.cB.getContext("2d", { willReadFrequently: true });
+    ST.cT = null; ST.gT = null; ST.escMascota = null;       // lienzo auxiliar para las capas con desenfoque (se crea la primera vez que hace falta)
+    var sub = gu.subtitulos || { modo: "off" }, mg = margenSub(L);
+    var vozIdx = 0;
+    ST.chars = PV.preparaPersonajes ? PV.preparaPersonajes(gu.historia, ST.raw) : {};
+    gu.escenas.forEach(function (e, j) {
+      var S = ST.estilos[e.estilo || gu.estilo], prev = gu.escenas[j - 1], din = prev && prev.trans ? prev.trans.dur : 0;
+      var sg = Object.assign({}, L.seguro), caps = sub.modo !== "off" && e.frases && e.frases.length && e.formato !== "subtitulo" && !e.sinSub;
+      // Franja reservada para los subtítulos: TODOS los formatos componen su contenido por encima de ella (con subtítulo en caja es más alta: hasta 2 líneas grandes)
+      var strip = caps ? mg : mg - (L.H > L.W ? SUBIR_SUB : 0);       // sin subtítulo solo cuenta la marca de abajo
+      if (caps && (sub.posicion || "seguro-inferior") !== "centro") sg.h -= sub.estilo === "cinetico" ? altoCinetico(L) : sub.estilo === "tarjetas" ? altoTarjetas(L) : sub.estilo ? Math.round(Math.round(L.H * (L.H >= L.W ? 0.052 : 0.056)) * 2.3 + 80) : 190;
+      sg.h -= strip;
+      var fm = e.mundo && PV.mundos ? PV.mundos.franja(e.mundo, L) : 0;
+      if (fm) { var holgura = Math.round((PD.ZOOM_SEGURO - 1) * Math.max(0, L.H / 2 - sg.y - fm)); sg.y += fm + holgura; sg.h -= fm + holgura; }       // el marcador del mundo va arriba: el contenido se compone debajo, con holgura para el zoom de la cámara (PD.ZOOM_SEGURO)
+      var Ls = Object.assign({}, L, { seguro: sg });
+      var len = e.dur + din, fn = PV.formatos[e.formato];
+      if (!fn) throw new Error('Formato desconocido: "' + e.formato + '".');
+      var eh = e.h ? (din ? shiftH(e.h, din) : e.h) : null;
+      if (eh) { eh.hab.forEach(function (hb) { hb.env = ST.envList[hb.vozIdx] || null; }); vozIdx += eh.hab.length; }
+      var vk = e.voz ? vozIdx++ : -1, vloc = e.voz ? (e.vozAt - (e.ini - din)) : 0, env = vk >= 0 ? ST.envList[vk] || null : null;
+      var atmCfg = (gu.atmosfera || e.atmosfera) ? Object.assign({}, gu.atmosfera || {}, e.atmosfera || {}) : null, golpesLoc = (e.golpes || []).map(function (q) { return { de: q.de + din, a: q.a + din, que: q.que }; });
+      var obj = fn(g, e.datos, S, Ls, len, { img: function (key) { return ST.imgs[key] || null; }, amp: function (tl) { return env ? PD.ampEn(env, tl - vloc) : 0; }, direccion: dir, semilla: dir && dir.semilla !== undefined ? S.semilla : 0, h: eh, historia: gu.historia || null, chars: ST.chars, golpes: golpesLoc, atm: atmCfg, total: gu.total, fps: E.fps, din: din, camara: e.camara || null, logo: gu.marca && gu.marca.logo ? ST.imgs[gu.marca.logo] || null : null });
+      ST.scenes.push({ claves: clavesDe(e), capas: usaCapas(e), amp: function (tl) { return env ? PD.ampEn(env, tl - vloc) : 0; }, semilla: S.semilla || 0, e: e, S: S, L: Ls, obj: obj, ini: e.ini, din: din, start: e.ini - din, len: len, caps: caps, atm: atmCfg, gimp: (e.golpes || []).map(function (q) { return { de: e.ini + q.de, a: e.ini + q.a, que: q.que }; }) });
+    });
+    ST.total = gu.total;
+    ST.claves = []; ST.scenes.forEach(function (s) { s.claves.forEach(function (t) { ST.claves.push(t); }); });
+        ST.scenes.forEach(function (s) { if (s.capas || camaraPlana(s.e)) medirEscena(s); });       // también la cámara plana (acercar, izquierda…) necesita saber dónde cae el texto para no sacarlo del cuadro
+    // Con personajes 3D el primer dibujo de WebGL de la página sale distinto de los demás: se hace uno de calentamiento (se descarta) para que el cuadro 0 sea igual en cada render.
+    if (gu.historia && gu.historia.personajes.some(function (p) { return p.tipo === "3d"; })) { PV.recording = false; frame(0, 0); frame(0, 0); }
+    return ST.total;
+  }
+
+  /** La línea de tiempo de una historia cuenta desde el inicio de la escena (ini); la escena se dibuja desde que entra su transición (ini − din). Se corre todo din para que lo que se ve coincida con la voz y la escena no termine din antes. */
+  function shiftH(h, d) {
+    var c = JSON.parse(JSON.stringify(h)), sh = function (v) { return v + d; };
+    c.dur = h.dur + d;
+    Object.keys(c.tray).forEach(function (q) { c.tray[q].forEach(function (s) { if (s.modo === "fija" && s.t0 === 0 && s.t1 === 0) return; s.t0 = sh(s.t0); s.t1 = sh(s.t1); }); });
+    Object.keys(c.vis).forEach(function (q) { c.vis[q] = c.vis[q].map(function (v) { return [v[0] === 0 ? 0 : sh(v[0]), sh(v[1])]; }); });
+    Object.keys(c.exp).forEach(function (q) { c.exp[q].forEach(function (x) { x.t = sh(x.t); }); });
+    Object.keys(c.mira).forEach(function (q) { c.mira[q].forEach(function (x) { if (x.t > 0) x.t = sh(x.t); }); });
+    Object.keys(c.plano || {}).forEach(function (q) { c.plano[q].forEach(function (x) { x.t = sh(x.t); }); });
+    c.ges.forEach(function (x) { x.t0 = sh(x.t0); x.t1 = sh(x.t1); if (x.contacto !== undefined) x.contacto = sh(x.contacto); });
+    c.hab.forEach(function (x) { x.t0 = sh(x.t0); x.t1 = sh(x.t1); });
+    c.cam.forEach(function (x, i) { x.t0 = i === 0 ? 0 : sh(x.t0); x.t1 = sh(x.t1); });
+    c.tit.forEach(function (x) { x.t0 = sh(x.t0); x.t1 = sh(x.t1); });
+    c.sfx.forEach(function (x) { x.t = sh(x.t); });
+    return c;
+  }
+
+  /** Movimientos de cámara con capas (paralaje, foco, empuje-dato…) y encuadre: el resto sigue con la transformación plana de siempre (PD.camara). */
+  /** Cámara plana con movimiento (acercar, alejar, izquierda, derecha, arriba, abajo, órbita, sacudida) en un formato que se dibuja con el flujo normal. */
+  function camaraPlana(e) { return !!e.camara && e.camara !== "ninguna" && !usaCapas(e) && e.formato !== "capa3d" && e.formato !== "simulacion"; }
+  function usaCapas(e) { if (e.formato === "capa3d" || e.formato === "simulacion") return false; return (!!e.planos && e.planos.length > 1) || (!!e.camara && PD.CAMARAS_NUEVAS.indexOf(e.camara) >= 0) || (!!e.encuadre && e.encuadre !== "general"); }
+  /** Segundos del video en que suena la palabra clave de cada frase (subtítulo cinético): ahí salta la mascota y suena el golpe. */
+  function clavesDe(e) {
+    var sub = ST.gu.subtitulos || {}; if (sub.modo === "off" || !e.frases) return [];
+    return e.frases.filter(function (f) { return f.clave !== undefined && f.clave >= 0 && f.palabras[f.clave]; }).map(function (f) { return e.ini + f.at + f.palabras[f.clave].at; });
+  }
+  /** Franja de abajo que reserva el subtítulo cinético: dos renglones chicos y la palabra clave grande. */
+  function altoCinetico(L) { var sz = tamCinetico(L); return Math.round(sz * 1.18 * 2 + sz * 1.9 * 1.08 + 70); }
+  function tamCinetico(L) { return Math.round(L.H * (L.H >= L.W ? 0.044 : 0.05)); }
+  /** Franja que reserva el subtítulo en tarjetas: 2 renglones de tarjetitas (máx. 3 por renglón). */
+  function altoTarjetas(L) { var sz = tamTarjetas(L); return Math.round(sz * 1.3 * 2 + sz * 0.3 + 70); }
+  function tamTarjetas(L) { return Math.round(L.H * (L.H >= L.W ? 0.045 : 0.052)); }
+
+  /**
+   * Mide el texto de la escena dibujándola sin cámara en 10 instantes (sin dejar rastro: el cuadro real se dibuja entero después): la unión de todo el texto ya asentado
+   * (para no sacarlo de la zona segura), el elemento destacado (el texto más alto: cifra, palabra clave o título) y por dónde se mueve (para «seguimiento»).
+   * Un formato puede declarar su propia caja con `obj.foco() → {x, y, w, h}`. Sin texto no hay caja ni foco: se usa el centro óptico.
+   */
+  function medirEscena(s) {
+    if (s.e.formato === "historia") return;       // sus personajes 3D no admiten un dibujo de prueba (el primer dibujo de WebGL sale distinto)
+    var g = ST.g, rec = PV.recording, N = 10, mu = [], caja = null, foco = null, ruta = [], alto = null;
+    PV.recording = true;
+    for (var i = 0; i < N; i++) {
+      var u = 0.06 + 0.9 * i / (N - 1);
+      PV.rects.length = 0; if (PV.cajas) PV.cajas.length = 0;
+      g.save(); g.setTransform(ST.k, 0, 0, ST.k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+      try { s.obj.draw(g, s.len * u); } catch (err) { PV.rects.length = 0; }
+      g.restore();
+      mu.push({ u: u, r: PV.rects.filter(function (r) { return r.a > 0.5 && r.t && r.w >= 6 && r.h >= 6; }) });
+    }
+    PV.rects.length = 0; if (PV.cajas) PV.cajas.length = 0; PV.recording = rec;
+    mu[mu.length - 1].r.forEach(function (r) { if (!alto || r.h > alto.h) alto = r; });
+    if (typeof s.obj.foco === "function") foco = s.obj.foco();
+    else if (alto) foco = { x: alto.x, y: alto.y, w: alto.w, h: alto.h };
+    mu.forEach(function (m) {
+      if (m.u >= 0.45) m.r.forEach(function (r) { caja = caja ? { x0: Math.min(caja.x0, r.x), y0: Math.min(caja.y0, r.y), x1: Math.max(caja.x1, r.x + r.w), y1: Math.max(caja.y1, r.y + r.h) } : { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }; });
+      if (!alto) return;
+      var q = null; m.r.forEach(function (r) { if (r.t === alto.t && (!q || r.h > q.h)) q = r; });
+      if (q) ruta.push({ u: m.u, x: Math.round((q.x + q.w / 2) * 10) / 10, y: Math.round((q.y + q.h / 2) * 10) / 10 });
+    });
+    s.caja = caja; s.foco = foco; s.ruta = ruta.length > 1 ? ruta : null;
+  }
+
+  function aplicarCam(g, c, L) { g.translate(L.W / 2 + c.x * L.W, L.H / 2 + c.y * L.H); if (c.rot) g.rotate(c.rot); g.scale(c.z, c.z); g.translate(-L.W / 2, -L.H / 2); }
+  /** Dibuja una capa con su cámara; si pide desenfoque, la dibuja aparte y la pega con blur (un solo filtro por capa, no uno por trazo). */
+  function capa(g, c, desenfoque, dibujar) {
+    var L = ST.L;
+    if (!(desenfoque > 0.4)) { g.save(); aplicarCam(g, c, L); dibujar(g); g.restore(); return; }
+    if (!ST.cT) { ST.cT = offscreen(ST.canvas.width, ST.canvas.height); ST.gT = ST.cT.getContext("2d", { willReadFrequently: true }); }
+    var T = ST.gT; T.setTransform(1, 0, 0, 1, 0, 0); T.globalAlpha = 1; T.clearRect(0, 0, ST.cT.width, ST.cT.height); T.setTransform(ST.k, 0, 0, ST.k, 0, 0);
+    T.save(); aplicarCam(T, c, L); dibujar(T); T.restore();
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = "blur(" + (desenfoque * ST.k).toFixed(2) + "px)"; g.drawImage(ST.cT, 0, 0); g.filter = "none"; g.restore();
+  }
+
+  function drawScene(g, s, t) {
+    var L = ST.L, tl = t - s.start;
+    if (s.e.formato === "capa3d" || s.e.formato === "simulacion") { s.obj.draw(g, tl); return; }       // la capa 3D tiene su propia cámara (datos.camara3d o la «camara» de la escena traducida) y llena todo el cuadro; la simulación también (su cuadro sale de la caja)
+    var cam = s.e.camara ? PD.camara(s.e.camara, tl / Math.max(0.5, s.len), tl, s.semilla) : null;
+    var imp = s.gimp.length ? PV.mov.impacto(s.gimp, t, E.fps) : 0;       // golpe de cámara: arranca en el cuadro exacto del golpe
+    var mu = s.e.mundo && PV.mundos ? s.e.mundo : null, tm = tl - s.din;       // el mundo cuenta desde el inicio de la escena (no desde que entra su transición)
+    if (mu) imp = Math.max(imp, PV.mundos.impacto(mu, tm, s.e.dur));
+    if (s.capas) { drawCapas(g, s, t, tl, imp); if (mu) cierreMundo(g, s, mu, tm); return; }
+    if (cam && s.caja) cam = PD.limitarATexto(cam, s.caja, s.L.seguro, L.W, L.H);       // el texto de la escena nunca sale del cuadro con la cámara (el zoom y el desplazamiento se limitan, igual que en las cámaras con capas)
+    if (imp > 0) cam = { z: (cam ? cam.z : 1) * (1 + imp), x: cam ? cam.x : 0, y: cam ? cam.y : 0, rot: cam ? cam.rot : 0 };
+    g.save();
+    if (cam) aplicarCam(g, cam, L);
+    s.S.fondo(g, t, L); if (mu) PV.mundos.fondo(g, mu, s.S, L, tm, s.e.dur, { fps: E.fps }); s.obj.draw(g, tl);
+    var pr = ST.gu.presentador;
+    if (pr && s.e.voz && s.e.formato !== "avatar") PV.presentador(g, pr, s.S, L, tl, s.amp(tl), ST.imgs[pr.imagen] || null, { modo: "capa", entrada: clamp01((tl - 0.1) / 0.4) });
+    g.restore();
+    if (s.atm) PV.atm.capa(g, L.W, L.H, s.e.formato === "paisaje" ? Object.assign({}, s.atm, { luna: false }) : s.atm, t, ST.total);       // el paisaje de pixeles ya dibuja su sol o su luna       // clima, hora del día y luna sobre el cuadro (el bucle exacto sale de aquí)
+    if (mu) cierreMundo(g, s, mu, tm);
+  }
+  /** HUD del mundo (fijo a la pantalla, sobre el contenido) y su tratamiento de color. */
+  function cierreMundo(g, s, mu, tm) { PV.mundos.sobre(g, mu, s.S, ST.L, tm, s.e.dur, { fps: E.fps }); PV.mundos.grado(g, mu, s.S, s.L, tm, s.e.dur, { fps: E.fps }); }
+
+  /** Cámara con tres capas: fondo del estilo, contenido (formato + presentador) y atmósfera. Cada una con su transformación, su zoom y su desenfoque. */
+  function drawCapas(g, s, t, tl, imp) {
+    var L = ST.L, ctxc = { W: L.W, H: L.H, foco: s.foco, ruta: s.ruta, caja: s.caja, seguro: s.L.seguro }, mu = s.e.mundo && PV.mundos ? s.e.mundo : null;
+    // con sub-planos la cámara corta de plano cada ~2–3 s (la escena cuenta desde ini; durante la transición de entrada sigue el primer plano); sin cámara del Director, el texto no usa el margen de zoom (la hoja la mide igual que sin cámara)
+    var cs = s.e.planos && s.e.planos.length > 1 ? PD.camaraPlano(s.e.planos, Math.max(0, tl - s.din), tl, s.semilla, (s.e.camara && s.e.camara !== "ninguna") || (s.e.encuadre && s.e.encuadre !== "general") ? ctxc : Object.assign({ zoomSeguro: 1 }, ctxc)) : PD.camaraEscena({ camara: s.e.camara, encuadre: s.e.encuadre }, tl / Math.max(0.5, s.len), tl, s.semilla, ctxc);
+    if (imp > 0) ["fondo", "medio", "frente"].forEach(function (k) { cs[k] = { z: cs[k].z * (1 + imp), x: cs[k].x, y: cs[k].y, rot: cs[k].rot }; });
+    capa(g, cs.fondo, cs.blur.fondo, function (h) { s.S.fondo(h, t, L); if (mu) PV.mundos.fondo(h, mu, s.S, L, tl - s.din, s.e.dur, { fps: E.fps }); });
+    capa(g, cs.medio, cs.blur.medio, function (h) {
+      s.obj.draw(h, tl);
+      var pr = ST.gu.presentador;
+      if (pr && s.e.voz && s.e.formato !== "avatar") PV.presentador(h, pr, s.S, L, tl, s.amp(tl), ST.imgs[pr.imagen] || null, { modo: "capa", entrada: clamp01((tl - 0.1) / 0.4) });
+    });
+    if (s.atm) capa(g, cs.frente, 0, function (h) { PV.atm.capa(h, L.W, L.H, s.e.formato === "paisaje" ? Object.assign({}, s.atm, { luna: false }) : s.atm, t, ST.total); });
+  }
+
+  function captions(g, s, t) {
+    var sub = ST.gu.subtitulos, S = s.S, L = ST.L, e = s.e, tl = t - e.ini, adel = sub.adelanto || 0;
+    var f = null; for (var i = 0; i < e.frases.length; i++) if (tl >= e.frases[i].at - adel && tl < e.frases[i].at + e.frases[i].dur + 0.05) f = e.frases[i];
+    if (!f) return;
+    if (sub.estilo === "cinetico") { capsCinetico(g, s, f, tl - f.at, adel); return; }
+    if (sub.estilo === "tarjetas") { capsTarjetas(g, s, f, tl - f.at, adel); return; }
+    if (sub.estilo) { capsEstilo(g, s, f, tl - (f.at - adel), sub.estilo); return; }
+    var sg = L.seguro, center = (sub.posicion || "seguro-inferior") === "centro", cy = center ? sg.y + sg.h / 2 : sg.y + sg.h - margenSub(L) - 95;
+    var p = clamp01((tl - f.at) / 0.12);
+    if (sub.modo === "palabra") {
+      var w = f.palabras[0]; f.palabras.forEach(function (q) { if (tl - f.at >= q.at) w = q; });
+      var txt = PraderaCapt.limpiar(w.palabra).toUpperCase();
+      g.save(); g.globalAlpha *= p;
+      S.txt(g, txt, { x: sg.x + sg.w / 2, y: cy + 40, size: 120, role: "display", align: "center", color: S.color("texto"), stroke: { w: 14, color: S.color("fondo") }, maxW: sg.w });
+      g.restore();
+    } else {
+      var lay = S.flujo(g, f.texto, { maxW: sg.w - 80, maxH: 170, max: 62, min: 36, role: "sans", weight: 700, lh: 1.15, upper: false });
+      var h = lay.h + 36, bx = sg.x + (sg.w - (lay.w + 80)) / 2, by = cy - h / 2 + 8;
+      g.save(); g.globalAlpha *= p;
+      S.caja(g, { x: bx, y: by, w: lay.w + 80, h: h }, { fill: S.color("fondo", 0.82), radio: Math.min(S.caja.radio, 28), borde: S.caja.borde ? 4 : 0, sombra: false });
+      var dx = (sg.w - 80 - lay.w) / 2;      // el flujo centra cada línea dentro de maxW; la caja mide solo lo que ocupa el texto
+      lay.words.forEach(function (q) { S.txt(g, q.t, { x: bx + 40 + q.x - dx, y: by + 18 + q.y, size: lay.size, role: "sans", weight: 700, color: S.color("texto") }); });
+      g.restore();
+    }
+  }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  /** Subtítulo grande de 2 a 4 palabras con la palabra clave resaltada: caja, contorno o sombra dura. q = segundos desde que aparece. */
+  function capsEstilo(g, s, f, q, estilo) {
+    var S = s.S, L = ST.L, sg = L.seguro, vert = L.H >= L.W, size = Math.round(L.H * (vert ? 0.052 : 0.056)), maxW = sg.w - 60, strip = margenSub(L);
+    var words = String(f.texto).split(" ").filter(Boolean), k = f.clave === undefined ? -1 : f.clave, str = words.map(function (w, i) { return i === k ? "*" + w + "*" : w; }).join(" ");
+    var lay = S.flujo(g, str, { maxW: maxW, maxH: size * 2.3, max: size, min: Math.round(size * 0.6), role: "sans", weight: 800, lh: 1.14, upper: true });
+    var left = sg.x + (sg.w - maxW) / 2, top = sg.y + sg.h - strip - 26 - lay.h, p = clamp01(q / 0.12), pop = 0.9 + 0.1 * PV.ease.outBack(p), cx = sg.x + sg.w / 2, cy = top + lay.h / 2;
+    var sobre = function (c) { return S.contraste("texto", c) >= S.contraste("fondo", c) ? S.color("texto") : S.color("fondo"); };
+    g.save(); g.globalAlpha *= p; g.translate(cx, cy); g.scale(pop, pop); g.translate(-cx, -cy);
+    if (estilo === "caja") S.caja(g, { x: left + (maxW - lay.w) / 2 - 28, y: top - 18, w: lay.w + 56, h: lay.h + 36 }, { fill: S.color("fondo", 0.92), radio: 22, borde: 0, sombra: false });
+    lay.words.forEach(function (w) {
+      var x = left + w.x, y = top + w.y, base = { x: x, y: y, size: lay.size, role: "sans", weight: 800, upper: true };
+      if (w.hi && estilo === "caja") { g.fillStyle = S.color("acento"); PV.rrect(g, x - 12, y - lay.size * 0.84, w.w + 24, lay.size * 1.02, 10); g.fill(); S.txt(g, w.t, Object.assign(base, { color: sobre("acento") })); }
+      else if (estilo === "contorno") S.txt(g, w.t, Object.assign(base, { color: w.hi ? S.color("acento") : S.color("texto"), stroke: { w: lay.size * 0.2, color: S.color("fondo") } }));
+      else if (estilo === "sombra") S.txt(g, w.t, Object.assign(base, { color: w.hi ? S.color("acento") : S.color("texto"), shadow: { dx: lay.size * 0.07, dy: lay.size * 0.07, color: "#000000" } }));
+      else S.txt(g, w.t, Object.assign(base, { color: w.hi ? S.color("acento") : S.color("texto") }));
+    });
+    g.restore();
+  }
+
+  /**
+   * Tipografía cinética: cada palabra entra EN SU INSTANTE de la voz (los mismos tiempos que el .srt: PraderaCapt.frases) con un pop corto; la palabra
+   * clave de la frase va GRANDE, tipo sticker (relleno de acento, contorno blanco grueso y sombra dura), y entra con un golpe de escala con rebote.
+   * Renglones: lo que va antes de la clave, la CLAVE y lo que va después, abajo y centrado en la zona segura. q = segundos desde que empieza la frase.
+   */
+  function capsCinetico(g, s, f, q, adel) {
+    var S = s.S, L = ST.L, sg = L.seguro, strip = margenSub(L), sz = tamCinetico(L), big = Math.round(sz * 1.9), maxW = sg.w - 40;
+    var ws = f.palabras.map(function (w) { return PraderaCapt.limpiar(w.palabra).toUpperCase(); }), k = f.clave === undefined ? -1 : f.clave;
+    var antes = k >= 0 ? ws.slice(0, k) : ws, despues = k >= 0 ? ws.slice(k + 1) : [], fo = S.color("fondo"), tx = S.color("texto"), ac = S.color("acento");
+    var vis = function (i) { return q >= f.palabras[i].at - adel; };
+    var renglon = function (lista, i0, y) {
+      if (!lista.length) return;
+      var lay = S.flujo(g, lista.join(" "), { maxW: maxW, maxH: sz * 1.2, max: sz, min: Math.round(sz * 0.62), role: "sans", weight: 800, lh: 1.12, upper: true }), left = sg.x + (sg.w - maxW) / 2;
+      lay.words.forEach(function (w, n) {
+        var i = i0 + n; if (i >= f.palabras.length || !vis(i)) return;
+        var e = clamp01((q - (f.palabras[i].at - adel)) / 0.14), sc = 0.7 + 0.3 * PV.ease.outBack(e), x = left + w.x, cx = x + w.w / 2, cy = y - lay.size * 0.35;
+        g.save(); g.globalAlpha *= Math.min(1, e * 3); g.translate(cx, cy); g.scale(sc, sc); g.translate(-cx, -cy);
+        S.txt(g, w.t, { x: x, y: y, size: lay.size, role: "sans", weight: 800, color: tx, stroke: { w: lay.size * 0.22, color: fo } });
+        g.restore();
+      });
+    };
+    var centro = (ST.gu.subtitulos.posicion || "seguro-inferior") === "centro", baseY = centro ? sg.y + (sg.h + altoCinetico(L)) / 2 - 60 : sg.y + sg.h - strip - 30, yClave = (despues.length ? baseY - sz * 1.18 : baseY) - big * 0.14, yAntes = yClave - big * 1.02;       // la clave sube un poco: su contorno, el giro y el rebote no tocan el borde de la zona segura
+    if (k < 0) { renglon(antes, 0, baseY); return; }
+    renglon(antes, 0, yAntes);
+    renglon(despues, k + 1, baseY);
+    if (!vis(k)) return;
+    // la clave: un tamaño que cabe aun en el rebote (sobrepasa ~10 %), golpe de escala y un giro chico
+    var qk = q - (f.palabras[k].at - adel), w0 = S.medir(g, ws[k], big, "display"), fit = Math.min(1, (maxW - big * 0.3) / (w0 * 1.1)), size = Math.max(Math.round(sz * 0.9), Math.floor(big * fit));
+    var sc = qk < 0 ? 0 : PV.ease.spring(qk, 0.42, 17), rot = -0.05 + 0.02 * clamp01(qk / 0.4), cx = sg.x + sg.w / 2, cy = yClave - size * 0.36;
+    g.save(); g.globalAlpha *= clamp01(qk / 0.05); g.translate(cx, cy); g.rotate(rot); g.scale(Math.max(0.05, sc), Math.max(0.05, sc)); g.translate(-cx, -cy);
+    S.txt(g, ws[k], { x: cx + size * 0.07, y: yClave + size * 0.07, size: size, role: "display", align: "center", color: "#111111", stroke: { w: size * 0.3, color: "#111111" }, crit: false });
+    S.txt(g, ws[k], { x: cx, y: yClave, size: size, role: "display", align: "center", color: ac, stroke: { w: size * 0.24, color: "#ffffff" } });
+    g.restore();
+  }
+
+  /**
+   * Subtítulos en TARJETAS (estilo «limpio»): cada palabra entra EN SU INSTANTE de la voz (los tiempos del .srt: PraderaCapt.frases) en su tarjetita de papel
+   * (color «tarjeta», texto casi negro), girada ±2-4° (fijo por palabra) y con sombra; la palabra clave va en tarjeta de acento con texto claro. Máx. 3 por renglón
+   * y 2 renglones, abajo y centrado en la zona segura. Pop de ~6 cuadros: escala 0,6 → 1,05 → 1 (back.out(1,6)). q = segundos desde que empieza la frase.
+   */
+  function capsTarjetas(g, s, f, q, adel) {
+    var S = s.S, L = ST.L, sg = L.seguro, strip = margenSub(L), sz0 = tamTarjetas(L), maxW = sg.w - 40;
+    // el texto de la VOZ tal cual (2026-11-28: antes todo pasaba a minúsculas y quedaban «ia», «cxmt», «4f2», «hbm»): siglas, nombres propios y cifras conservan su forma
+    var ws = f.palabras.map(function (w) { return PraderaCapt.limpiar(w.palabra); }), k = f.clave === undefined ? -1 : f.clave, n = Math.min(ws.length, 6);
+    var filas = n <= 3 ? [[0, n]] : [[0, Math.ceil(n / 2)], [Math.ceil(n / 2), n]];
+    var med = function (i, sz) { return S.medir(g, ws[i], sz, "sans", 800) + sz * 0.64; }, gap = function (sz) { return sz * 0.22; };
+    var ancho = function (fl, sz) { var a = 0; for (var i = fl[0]; i < fl[1]; i++) a += med(i, sz) + (i > fl[0] ? gap(sz) : 0); return a; };
+    var sz = sz0; filas.forEach(function (fl) { var a = ancho(fl, sz); if (a > maxW) sz = Math.floor(sz * maxW / a); });
+    var hC = sz * 1.3, fondoC = S.color("tarjeta"), clave = S.color("acento");
+    var sobre = function (c) { return S.contraste("borde", c) >= S.contraste("texto", c) ? (S.contraste("borde", c) >= S.contraste("fondo", c) ? S.color("borde") : S.color("fondo")) : (S.contraste("texto", c) >= S.contraste("fondo", c) ? S.color("texto") : S.color("fondo")); };
+    var centro = (ST.gu.subtitulos.posicion || "seguro-inferior") === "centro", bottom = centro ? sg.y + (sg.h + altoTarjetas(L)) / 2 - 40 : sg.y + sg.h - strip - 28, y0 = bottom - filas.length * hC - (filas.length - 1) * sz * 0.3;
+    var bease = function (e) { var c1 = 1.6, x = e - 1; return 1 + (c1 + 1) * x * x * x + c1 * x * x; };
+    filas.forEach(function (fl, r) {
+      var x = sg.x + (sg.w - ancho(fl, sz)) / 2, y = y0 + r * (hC + sz * 0.3);
+      for (var i = fl[0]; i < fl[1]; i++) {
+        var wc = med(i, sz), q0 = q - (f.palabras[i].at - adel);
+        if (q0 >= 0) {
+          var e = clamp01(q0 / 0.2), sc = 0.6 + 0.4 * bease(e), rot = (PV.hash2(i, Math.round(f.at * 100), 9) < 0.5 ? -1 : 1) * (0.035 + 0.035 * PV.hash2(i, Math.round(f.at * 100), 11)), cx = x + wc / 2, cy = y + hC / 2, hi = i === k;
+          g.save(); g.globalAlpha *= Math.min(1, e * 4); g.translate(cx, cy); g.rotate(rot); g.scale(sc, sc); g.translate(-cx, -cy);
+          g.shadowColor = "rgba(0,0,0,0.38)"; g.shadowBlur = sz * 0.16; g.shadowOffsetX = sz * 0.03; g.shadowOffsetY = sz * 0.09;
+          g.fillStyle = hi ? clave : fondoC; PV.rrect(g, x, y, wc, hC, sz * 0.16); g.fill();
+          g.shadowColor = "rgba(0,0,0,0)"; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0;
+          S.txt(g, ws[i], { x: cx, y: y + hC * 0.7, size: sz, role: "sans", weight: 800, align: "center", color: hi && S.contraste("tarjeta", "acento") >= 3 ? fondoC : sobre(hi ? clave : fondoC) });       // la clave: texto del color de la tarjeta (crema sobre coral) si se lee (texto grande ≥ 3:1)
+          g.restore();
+        }
+        x += wc + gap(sz);
+      }
+    });
+  }
+
+  /**
+   * Margen bajo el subtítulo (desde el borde inferior de la zona segura). En vertical el subtítulo sube SUBIR_SUB px: la interfaz de TikTok/Reels/Shorts (nombre,
+   * descripción, música) tapa el último cuarto del alto. La marca va arriba en vertical (no en la zona de la interfaz) y abajo (64 px) en horizontal.
+   */
+  var SUBIR_SUB = 120;
+  function margenSub(L) { var m = ST.gu && ST.gu.marca || {}, vert = L.H > L.W; return vert ? SUBIR_SUB + (m.firma && !m.logo ? 64 : 0) : (m.firma || m.logo ? 64 : 0); }
+  /** Capa de marca discreta (vertical): el sello arriba a la izquierda, bajo la barra de la red y sobre el cartel de la escena; no va sobre la tarjeta de cierre. */
+  function marcaArriba(g, s) {
+    var m = ST.gu.marca || {}, L = ST.L; if (!m.logo || !ST.imgs[m.logo] || L.H <= L.W || (s && s.e && s.e.formato === "cta")) return false;
+    var im = ST.imgs[m.logo], h = Math.round(L.H * 0.034), w = Math.min(L.W * 0.34, im.width * h / im.height), x = Math.max(L.margen ? L.margen.left : 64, 64), y = Math.round(L.H * 0.085);       // ~163 px en 9:16: bajo la barra superior de TikTok (140 px) y sobre el cartel de capítulo de la escena (desde ~0,13 H)
+    g.save(); g.globalAlpha *= 0.92; g.drawImage(im, x, y, w, h); g.restore();
+    if (PV.recording) PV.rects.push({ x: x, y: y, w: w, h: h, t: "", a: 1, marca: true });
+    return true;
+  }
+  function strip(g, S, fr, s) {
+    var m = ST.gu.marca || {}; if (!m.firma && !m.logo) return;
+    if (marcaArriba(g, s)) return;
+    if (ST.L.H > ST.L.W && m.logo) return;
+    var sg = ST.L.seguro, y = sg.y + sg.h;
+    if (m.logo && ST.imgs[m.logo]) { var im = ST.imgs[m.logo], h = 48, w = im.width * h / im.height; g.drawImage(im, sg.x, y - h - 4, Math.min(w, 220), h); }
+    if (m.firma) S.txt(g, m.firma, { x: sg.x + sg.w, y: y - 14, size: 34, role: "sans", weight: 600, align: "right", color: S.color("texto", 0.75), maxW: sg.w * 0.7 });
+  }
+
+  /** Mascota: fija a la pantalla, se dibuja sobre la escena (o la transición) y bajo el subtítulo: así atraviesa los cortes. */
+  function mascota(g, t, j) {
+    var m = ST.gu.mascota; if (!m || !PV.mascota) return;
+    var s = ST.scenes[j];
+    if (!ST.escMascota) ST.escMascota = ST.scenes.map(function (x) { return { start: x.start, ini: x.ini, len: x.len, sg: x.L.seguro }; });
+    PV.mascota(g, m, ST.L, t, { escenas: ST.escMascota, j: j, claves: ST.claves, amp: s.amp(t - s.start), fps: E.fps, abajo: (ST.gu.marca && (ST.gu.marca.firma || ST.gu.marca.logo)) ? 64 : 0 });
+  }
+  /** Clips animados (video local): el lienzo de la imagen de la escena toma el cuadro que toca; pasada la última, queda detenido en el último cuadro. */
+  function avanzarClips(sc, t) {
+    var key = sc.e && sc.e.datos && sc.e.datos.imagen, c = typeof key === "string" ? ST.clips[key] : null;
+    if (!c) return;
+    var k = Math.max(0, Math.min(c.frames.length - 1, Math.floor(Math.max(0, t - sc.start) * c.fps + 1e-6)));
+    if (k === c.actual) return;
+    c.g.drawImage(c.frames[k], 0, 0, c.canvas.width, c.canvas.height); c.actual = k;
+  }
+  function frame(t, i, o) {
+    var g = ST.g, L = ST.L, sc = ST.scenes; if (!g) throw new Error("El guion no está cargado."); PV.capIdx = PV.capEnd = -1;
+    g.setTransform(ST.k, 0, 0, ST.k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    var j = 0; for (var q = 0; q < sc.length; q++) if (t >= sc[q].ini - 1e-9) j = q;
+    var s = sc[j], nx = sc[j + 1];
+    avanzarClips(s, t); if (nx) avanzarClips(nx, t);
+    if (PV.recording) { PV.rects.length = 0; PV.regSim = null; }
+    if (nx && nx.din > 0 && t >= nx.start) {
+      var p = (t - nx.start) / nx.din, tr = s.e.trans;
+      ST.gA.setTransform(ST.k, 0, 0, ST.k, 0, 0); ST.gB.setTransform(ST.k, 0, 0, ST.k, 0, 0);
+      ST.gA.clearRect(0, 0, L.W, L.H); ST.gB.clearRect(0, 0, L.W, L.H);
+      drawScene(ST.gA, s, t); drawScene(ST.gB, nx, t);
+      A.transicion(tr.tipo, g, ST.cA, ST.cB, p, L.W, L.H, { dir: tr.dir, color: s.S.color("acento") });
+    } else drawScene(g, s, t);
+    mascota(g, t, j);
+    PV.capIdx = PV.rects.length;
+    if (!(o && o.sinSubtitulos) && ST.gu.subtitulos && ST.gu.subtitulos.modo !== "off" && s.caps) captions(g, s, t);       // durante una transición solo se dibuja el subtítulo de UNA escena (la saliente hasta que entra la otra)
+    PV.capEnd = PV.rects.length;
+    strip(g, s.S, i, s);
+    s.S.post(g, t, L, i === undefined ? Math.round(t * E.fps) : i);
+  }
+
+  function audio() {
+    var gu = ST.gu, sfx = [];
+    if (gu.audio && gu.audio.sfx !== "off") {
+      ST.scenes.forEach(function (s, j) {
+        (s.obj.ev || []).forEach(function (ev) { var k = s.S.sonido(ev.kind); if (k) sfx.push({ at: s.start + ev.at, type: k.type, gain: k.gain * (ev.gain === undefined ? 1 : ev.gain) }); });
+        if (gu.subtitulos && (gu.subtitulos.estilo === "cinetico" || gu.subtitulos.estilo === "tarjetas") && s.caps) { var kg = s.S.sonido("golpe"); if (kg) s.claves.forEach(function (tc) { sfx.push({ at: tc, type: kg.type, gain: kg.gain * 0.55 }); }); }       // la palabra clave entra con golpe
+        var nx = ST.scenes[j + 1], tr = s.e.trans;
+        if (nx && tr) { var kind = A.KIND["t:" + tr.tipo], k2 = kind && s.S.sonido(kind); if (k2) sfx.push({ at: nx.start, type: k2.type, gain: k2.gain }); }
+      });
+    }
+    sfx.sort(function (a, b) { return a.at - b.at; });
+    var out = { sfx: sfx.filter(function (f) { return f.at >= 0 && f.at < ST.total; }) };
+    if (gu.audio && gu.audio.musica) out.music = gu.audio.musica;
+    return out;
+  }
+
+  /** Simulaciones: antes de dibujar el instante t, cada escena «simulacion» visible pide su cuadro a la caja (asíncrono); el dibujo sigue siendo síncrono. */
+  function haySim() { return ST.scenes.some(function (s) { return s.e.formato === "simulacion"; }); }
+  async function asegurarSim(t) {
+    for (var q = 0; q < ST.scenes.length; q++) { var s = ST.scenes[q]; if (s.e.formato === "simulacion" && t >= s.start - 1e-9 && t <= s.start + s.len + 1e-6) await s.obj.asegurar(t - s.start); }
+  }
+
+  window.__praderaGuion = {
+    cargar: cargar, frame: frame, audio: audio,
+    /** Simulaciones: abrir sus cajas (antes de cargar) y hacer su prueba y sus cuadros de muestra (después de cargar). */
+    abrirSim: async function (gu) { if (PV.simulacion) await PV.simulacion.abrir(gu); },
+    precalentarSim: async function () { if (PV.simulacion) await PV.simulacion.precalentar(); },
+    /** Como muestra, pero antes pide a la caja de cada simulación visible el cuadro exacto de t (la hoja y el análisis usan muestra y los cuadros de muestra). */
+    muestraAsync: async function (t) { if (haySim()) await asegurarSim(t); return window.__praderaGuion.muestra(t); },
+    /** Dibuja el cuadro de t y devuelve los rectángulos de texto (coordenadas lógicas) y el estado de las fuentes. */
+    muestra: function (t) { PV.recording = true; PV.rects.length = 0; if (PV.cajas) PV.cajas.length = 0; frame(t, Math.round(t * E.fps)); PV.recording = false; return PV.rects.map(function (r, i) { return PV.capIdx >= 0 && i >= PV.capIdx && i < PV.capEnd ? Object.assign({}, r, { c: 1 }) : r; }); },
+    /** Estado interno de la escena que se ve en t (zona activa de una lámina, divisor del comparador, franjas…) y los golpes por cuadro. */
+    info: function (t) { var j = 0; for (var q = 0; q < ST.scenes.length; q++) if (t >= ST.scenes[q].ini - 1e-9) j = q; var s = ST.scenes[j]; return Object.assign({ escena: j, formato: s.e.formato }, s.obj.info ? s.obj.info(t - s.start) : {}); },
+    /** Autocrítica: métricas sobre los cuadros reales (video quieto, texto cortado o fuera de la zona segura, bajo contraste, personajes superpuestos o cortados). */
+    analizar: function (o) { return PV.analisis.analizar(ST.canvas, Object.assign({ fps: ST.gu.fps || 30, altoMedido: PV.analisis.altoSinSubtitulo(ST.gu, ({ "16:9": 1080, "1:1": 1080, "4:5": 1350 })[ST.gu.aspecto] || 1920) }, o || {})); },
+    hoja: function (o) { return PV.analisis.hoja(ST.canvas, Object.assign({ fps: ST.gu.fps || 30 }, o || {})); },
+    /** Un trozo del estado de la atmósfera en t (hora, clima, multiplicador de color) para revisar el clima y el bucle. */
+    atmosfera: function (t) { var s = ST.scenes[0]; return s && s.atm ? PV.atm.estado(s.atm, t, ST.total) : null; },
+    layout: function () { return ST.L; },
+    total: function () { return ST.total; },
+    ajustes: function () { return ST.ajustes.slice(); },
+    paletaImagen: function () { return ST.paletaImagen || null; },
+    /** Envolvente de amplitud de un audio (base64) con el mismo código del render; devuelve {paso, v}. */
+    envolventeDeAudio: async function (b64) { return envDe(b64); },
+    preparar3d: async function (m, o) { if (PV.preparar3d) await PV.preparar3d(m || {}); if (o && o.capa3d && PV.capa3d) await PV.capa3d.cargar(); },
+    cargarEnvolventes: function (list) { ST.envList = list || []; },
+    escenas: function () { return ST.scenes.map(function (s) { return { camara: s.e.camara || null, encuadre: s.e.encuadre || null, formato: s.e.formato, ini: s.ini, dur: s.e.dur, len: s.len, start: s.start, golpes: s.e.golpes || [], planos: s.e.planos || null, mundo: s.e.mundo ? s.e.mundo.tipo : null }; }); },
+    /**
+     * Dibuja SOLO el contenido de la escena que se ve en t: sin cámara (ni sub-planos ni golpe), con el fondo del estilo y del mundo CONGELADOS en el inicio de la
+     * escena, sin atmósfera, mascota, presentador ni subtítulos. Lo usa la regla «movimiento-real»: lo que cambia aquí es lo que de verdad se mueve.
+     */
+    frameContenido: function (t) {
+      var g = ST.g, L = ST.L, sc = ST.scenes, j = 0; for (var q = 0; q < sc.length; q++) if (t >= sc[q].ini - 1e-9) j = q;
+      var s = sc[j], tl = t - s.start, rec = PV.recording; PV.recording = false;
+      avanzarClips(s, t);       // un clip animado (video local o Remotion) es contenido que se mueve: la medición lo ve en su cuadro, no congelado en el primero
+      g.setTransform(ST.k, 0, 0, ST.k, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.filter = "none";
+      g.fillStyle = s.S.color("fondo"); g.fillRect(0, 0, L.W, L.H);
+      try {
+        if (s.e.formato === "capa3d" || s.e.formato === "simulacion") s.obj.draw(g, tl);
+        else { s.S.fondo(g, s.ini, L); if (s.e.mundo && PV.mundos) PV.mundos.fondo(g, s.e.mundo, s.S, L, 0, s.e.dur, { fps: E.fps }); s.obj.draw(g, tl); }
+      } finally { PV.recording = rec; g.setTransform(ST.k, 0, 0, ST.k, 0, 0); g.globalAlpha = 1; }
+    },
+    /** Dibuja t sin los subtítulos (la medición de tomas sostenidas mira la imagen, no el texto que cambia con la voz). */
+    frameSinSubtitulos: function (t) { frame(t, Math.round(t * E.fps), { sinSubtitulos: true }); },
+    cargarImagenes: async function (map, clips) {
+      for (var key in map) { ST.raw[key] = await loadImage(map[key]); ST.imgs[key] = ST.raw[key]; }
+      // clips: {imagen: {fps, frames:[data:]}} → un lienzo por imagen que se actualiza en cada cuadro (ver avanzarClips); arranca en el cuadro 0
+      ST.clips = {};
+      for (var ck in (clips || {})) {
+        var cl = clips[ck], fr = [];
+        for (var q = 0; q < cl.frames.length; q++) fr.push(await loadImage(cl.frames[q]));
+        if (!fr.length) continue;
+        var cv = offscreen(fr[0].width, fr[0].height), cg = cv.getContext("2d");
+        cg.drawImage(fr[0], 0, 0); ST.clips[ck] = { fps: cl.fps || 24, frames: fr, canvas: cv, g: cg, actual: 0 };
+        ST.raw[ck] = cv; ST.imgs[ck] = cv;
+      }
+    },
+  };
+
+  async function envDe(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var buf = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.buffer), ch = []; for (var c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+    return PD.envolvente(ch, buf.sampleRate);
+  }
+
+  window.pradera = {
+    duration: prm.guion ? prm.guion.total : 0,
+    setup: async function () {
+      await PV.fuentes.cargar();
+      var keys = window.PRADERA_VOZ_KEYS || [], files = window.__praderaAudioFiles || {}, lista = [];
+      for (var vk = 0; vk < keys.length; vk++) lista.push(files[keys[vk]] ? await envDe(files[keys[vk]]) : null);
+      ST.envList = lista;
+      await window.__praderaGuion.cargarImagenes(window.PRADERA_IMAGENES || {}, window.PRADERA_CLIPS || {});
+      await window.__praderaGuion.preparar3d(window.PRADERA_MODELOS || {}, { capa3d: !!window.PRADERA_CAPA3D });
+      var c = document.getElementById("stage");
+      if (prm.guion) { await window.__praderaGuion.abrirSim(prm.guion); cargar(prm.guion, prm.estilos || {}, c); this.duration = ST.total; await window.__praderaGuion.precalentarSim(); }
+    },
+    frame: function (t, i) { if (ST.g && haySim()) return asegurarSim(t).then(function () { frame(t, i); }); frame(t, i); },
+    audio: function () { return audio(); },
+  };
+})();
+</script>
+</body>
+</html>

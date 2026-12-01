@@ -1,0 +1,369 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "noticia-ia-dirigida",
+  "name": "Noticia de IA → video dirigido por la IA y LinkedIn",
+  "version": 1,
+  "description": "Lee SOLA tus canales RSS (no tienes que escribir la noticia) y la IA DIRIGE el video de cero. Como «Noticia de IA → imagen, video narrado y LinkedIn», pero la IA DIRIGE el video de cero: elige la paleta, la tipografía, el ritmo, el estilo de casa, los formatos (lámina con cámara virtual, pantalla dividida, comparador, terminal, tabla de barras…), la cámara, los golpes y la luz según la noticia. Si Imagen local está configurada pide de 1 a 3 imágenes con descripción cinematográfica (se generan en tu equipo, de a una, ~1 minuto cada una); si no, compensa con piezas hechas por código, nunca puras escenas de texto. Dibuja su plan, lo mide y se corrige una vez; tras renderizar deja una hoja de contacto con la autocrítica del video. Cada video sale distinto. Nada sale a LinkedIn sin tu aprobación.",
+  "categoria": "Video",
+  "subcategoria": "Noticias",
+  "vars": {
+    "FUENTES": {
+      "description": "De dónde toma las noticias: canales RSS de IA, uno por línea o separados por coma",
+      "default": "https://www.xataka.com/tag/inteligencia-artificial/rss2.xml, https://techcrunch.com/category/artificial-intelligence/feed/, https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+      "tipo": "texto-largo",
+      "etiqueta": "Canales RSS",
+      "grupo": "Fuentes"
+    },
+    "TONO": {
+      "description": "Cómo quieres que suene la publicación",
+      "default": "cercano y directo, con una pizca de humor, en español de Chile, sin burlarse de nadie",
+      "etiqueta": "Tono",
+      "grupo": "Fuentes"
+    },
+    "VOZ": {
+      "description": "Quién narra: elige tu conexión de voz (por ejemplo ElevenLabs). Si no eliges ninguna, narra la voz del equipo, gratis y sin internet.",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "voz",
+      "etiqueta": "Voz de la narración",
+      "grupo": "Voz y música",
+      "vacio": "La voz del equipo"
+    },
+    "PUBLICAR": {
+      "description": "Cómo publicar: api (sube el video por la API de LinkedIn) · navegador (abre el compositor y tú pulsas Publicar) · imagen (texto + imagen por la API)",
+      "default": "api",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "api",
+          "etiqueta": "Por la API de LinkedIn (sube el video)"
+        },
+        {
+          "valor": "navegador",
+          "etiqueta": "Abrir el compositor de LinkedIn (tú pulsas Publicar)"
+        },
+        {
+          "valor": "imagen",
+          "etiqueta": "Texto + imagen por la API"
+        }
+      ],
+      "etiqueta": "Cómo publicar",
+      "grupo": "Publicación"
+    },
+    "PERFIL": {
+      "description": "Carpeta del perfil donde ya iniciaste sesión en LinkedIn (solo si publicas con el navegador)",
+      "default": "~/Pradera/perfiles/linkedin",
+      "tipo": "carpeta",
+      "etiqueta": "Perfil de navegador de LinkedIn",
+      "grupo": "Publicación"
+    },
+    "VOZ_ID": {
+      "description": "Qué voz usa: una de las voces de la conexión elegida arriba. Si no eliges ninguna, usa la voz que esa conexión trae por defecto.",
+      "default": "",
+      "tipo": "voz",
+      "de": "VOZ",
+      "etiqueta": "Qué voz usa",
+      "grupo": "Voz y música",
+      "vacio": "La de la conexión"
+    },
+    "PRESENTADOR": {
+      "description": "Opcional: la imagen de un presentador que aparece animado por el audio en las escenas narradas. Vacío = sin presentador",
+      "default": "",
+      "tipo": "archivo",
+      "etiqueta": "Imagen del presentador",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano (cámbialo a un horario cuando te guste)",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "logic",
+      "title": "Canales a filas",
+      "op": "split",
+      "value": "{{vars.FUENTES}}",
+      "field": "url",
+      "saveAs": "fuentes"
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "Desde ayer",
+      "op": "date",
+      "action": "add",
+      "days": -1,
+      "saveAs": "desde"
+    },
+    {
+      "id": "s3",
+      "kind": "logic",
+      "title": "Por cada canal",
+      "op": "each",
+      "rows": "{{steps.fuentes}}",
+      "saveAs": "fuente",
+      "onError": "skip",
+      "ms": 1000,
+      "max": 20
+    },
+    {
+      "id": "s4",
+      "kind": "web",
+      "title": "Leer noticias",
+      "anim": "walk",
+      "op": "articles",
+      "url": "{{steps.fuente.url}}",
+      "limit": 15,
+      "saveAs": "noticias",
+      "retries": 1
+    },
+    {
+      "id": "s5",
+      "kind": "logic",
+      "title": "Fin del ciclo",
+      "op": "endEach",
+      "value": "{{steps.noticias}}",
+      "saveAs": "todas"
+    },
+    {
+      "id": "s6",
+      "kind": "logic",
+      "title": "Solo las recientes",
+      "op": "filter",
+      "rows": "{{steps.todas}}",
+      "field": "fecha",
+      "cmp": ">=",
+      "value": "{{steps.desde}}",
+      "saveAs": "recientes"
+    },
+    {
+      "id": "s7",
+      "kind": "logic",
+      "title": "Quedarse con lo necesario",
+      "op": "fields",
+      "rows": "{{steps.recientes}}",
+      "keep": [
+        "titulo",
+        "url",
+        "fecha",
+        "resumen",
+        "fuente"
+      ],
+      "saveAs": "lista"
+    },
+    {
+      "id": "s8",
+      "kind": "var",
+      "title": "Ya publicadas",
+      "op": "get",
+      "key": "publicadas",
+      "default": [],
+      "saveAs": "publicadas"
+    },
+    {
+      "id": "s9",
+      "kind": "ai",
+      "title": "Elegir la noticia",
+      "anim": "work",
+      "memory": {
+        "name": "noticia-ia-eleccion",
+        "mode": "new"
+      },
+      "saveAs": "elegida",
+      "prompt": "De esta lista de noticias elige UNA que trate de inteligencia artificial (modelos, agentes, herramientas, empresas o regulación de IA), la más interesante para profesionales de tecnología. No elijas ninguna cuyo enlace esté en la lista de ya publicadas. Devuelve SOLO un objeto JSON con las claves titulo, url, fuente y resumen, copiadas tal cual de la lista (no inventes ni cambies datos). Si no hay ninguna que sirva devuelve {}.\n\nYa publicadas:\n{{steps.publicadas}}\n\nNoticias:\n{{steps.lista}}"
+    },
+    {
+      "id": "s10",
+      "kind": "logic",
+      "title": "¿Hay noticia?",
+      "op": "if",
+      "expr": "{{steps.elegida.url}}",
+      "then": "s11",
+      "else": "s22"
+    },
+    {
+      "id": "s11",
+      "kind": "ai",
+      "title": "Redactar la publicación",
+      "anim": "work",
+      "memory": {
+        "name": "noticia-ia-posts",
+        "mode": "use",
+        "window": 6
+      },
+      "saveAs": "texto",
+      "prompt": "Escribe una publicación para LinkedIn sobre esta noticia de IA. Tono: {{vars.TONO}}. Máximo 900 caracteres, 2 o 3 párrafos cortos. Cuenta el hecho con exactitud usando solo lo que dice el resumen (no inventes cifras, citas ni fechas). Cierra con una pregunta y termina con el enlace de la noticia y 3 hashtags. No repitas frases de tus publicaciones anteriores. Devuelve solo el texto.\n\nTítulo: {{steps.elegida.titulo}}\nResumen: {{steps.elegida.resumen}}\nFuente: {{steps.elegida.fuente}}\nEnlace: {{steps.elegida.url}}"
+    },
+    {
+      "id": "s12",
+      "kind": "director",
+      "title": "Dirigir el video",
+      "anim": "work",
+      "op": "video",
+      "datos": "Título: {{steps.elegida.titulo}}\nResumen: {{steps.elegida.resumen}}\nFuente: {{steps.elegida.fuente}}",
+      "objetivo": "informar",
+      "duracion": 30,
+      "aspecto": "4:5",
+      "tono": "{{vars.TONO}}",
+      "presentador": "{{vars.PRESENTADOR}}",
+      "maxImagenes": 3,
+      "saveAs": "dir",
+      "imagenesLocales": "auto",
+      "revisar": "si"
+    },
+    {
+      "id": "s13a",
+      "kind": "logic",
+      "title": "Por cada imagen pedida (de a una)",
+      "op": "each",
+      "rows": "{{steps.dir.imagenes}}",
+      "saveAs": "pedida",
+      "onError": "skip",
+      "ms": 1000,
+      "max": 3
+    },
+    {
+      "id": "s13b",
+      "kind": "localimage",
+      "title": "Generar la imagen en este equipo",
+      "anim": "work",
+      "prompt": "{{steps.pedida.prompt}}",
+      "preset": "4:5",
+      "path": "~/Pradera/noticias/{{date}}-escena-{{steps.pedida.escena}}.png",
+      "saveAs": "imagen",
+      "writes": true
+    },
+    {
+      "id": "s13c",
+      "kind": "logic",
+      "title": "Fin del ciclo de imágenes",
+      "op": "endEach",
+      "value": "{{steps.imagen}}",
+      "saveAs": "imgs"
+    },
+    {
+      "id": "s14",
+      "kind": "video",
+      "title": "Armar el video dirigido",
+      "anim": "work",
+      "scene": "guion",
+      "narrar": "si",
+      "narrarCon": "{{vars.VOZ}}",
+      "narrarVoz": "{{vars.VOZ_ID}}",
+      "guion": "{{steps.dir.guion}}",
+      "imagenes": "{{steps.imgs}}",
+      "path": "~/Pradera/noticias/{{date}}-noticia.mp4",
+      "saveAs": "video",
+      "writes": true,
+      "hoja": "si"
+    },
+    {
+      "id": "s15",
+      "kind": "logic",
+      "title": "¿Publico esto?",
+      "op": "approve",
+      "anim": "wave",
+      "timeout": 1800,
+      "message": "Noticia: {{steps.elegida.titulo}}\n{{steps.elegida.url}}\n\nVideo: {{steps.video}}\nHoja de contacto del video: {{steps.videoHoja.hoja}}\n{{steps.videoHoja.resumen}}\n\nTexto de la publicación:\n{{steps.texto}}\n\nRevisa el video y el texto antes de aprobar. Modo: {{vars.PUBLICAR}}. Si rechazas, no se publica nada y los archivos quedan guardados.",
+      "then": "s16",
+      "else": "s21"
+    },
+    {
+      "id": "s16",
+      "kind": "logic",
+      "title": "¿API, navegador o imagen?",
+      "op": "switch",
+      "value": "{{vars.PUBLICAR}}",
+      "cases": [
+        {
+          "label": "Imagen por la API",
+          "equals": "imagen",
+          "to": "s18"
+        },
+        {
+          "label": "Navegador (compositor)",
+          "equals": "navegador",
+          "to": "s17"
+        }
+      ],
+      "default": "s17a"
+    },
+    {
+      "id": "s17a",
+      "kind": "notify",
+      "title": "Publicar el video en LinkedIn (API)",
+      "anim": "celebrate",
+      "channel": "linkedin",
+      "message": "{{steps.texto}}",
+      "video": "{{steps.video}}",
+      "videoTitle": "{{steps.dir.titulo}}",
+      "writes": true,
+      "saveAs": "publicado",
+      "next": "s19"
+    },
+    {
+      "id": "s17",
+      "kind": "web",
+      "title": "Abrir LinkedIn con el video y el texto",
+      "anim": "work",
+      "op": "compose",
+      "red": "linkedin",
+      "perfil": "{{vars.PERFIL}}",
+      "archivo": "{{steps.video}}",
+      "texto": "{{steps.texto}}",
+      "publicar": "",
+      "visible": "si",
+      "saveAs": "linkedin",
+      "writes": true,
+      "next": "s19"
+    },
+    {
+      "id": "s18",
+      "kind": "notify",
+      "title": "Publicar texto e imagen en LinkedIn",
+      "anim": "celebrate",
+      "channel": "linkedin",
+      "message": "{{steps.texto}}",
+      "image": "{{steps.imagen.archivo}}",
+      "writes": true,
+      "saveAs": "publicado"
+    },
+    {
+      "id": "s19",
+      "kind": "var",
+      "title": "Anotar la noticia como publicada",
+      "op": "push",
+      "key": "publicadas",
+      "value": "{{steps.elegida.url}}",
+      "unique": true,
+      "max": 300
+    },
+    {
+      "id": "s20",
+      "kind": "notify",
+      "title": "Listo",
+      "anim": "celebrate",
+      "message": "Noticia lista: {{steps.elegida.titulo}}. Video: {{steps.video}}",
+      "next": null
+    },
+    {
+      "id": "s21",
+      "kind": "notify",
+      "title": "No se publicó",
+      "anim": "idle",
+      "message": "No se publicó nada. Quedaron guardados el video ({{steps.video}}) y la imagen ({{steps.imagen.archivo}}).",
+      "next": null
+    },
+    {
+      "id": "s22",
+      "kind": "notify",
+      "title": "Sin noticias de IA nuevas",
+      "anim": "sleep",
+      "message": "Revisé los canales y no hay una noticia de IA nueva para publicar."
+    }
+  ]
+}

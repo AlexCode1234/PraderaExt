@@ -1,0 +1,94 @@
+{
+  "id": "carrusel-puntos",
+  "nombre": "Carrusel de puntos",
+  "descripcion": "Tarjetas numeradas que cambian con deslizamiento suave y puntos de paginación. Diseño propio, sin imitar ninguna red.",
+  "usos": [
+    "marca",
+    "explicativo",
+    "dato"
+  ],
+  "redes": [
+    "linkedin",
+    "reels"
+  ],
+  "formatoNativo": "carrusel",
+  "miniaturaT": 2.0,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#eef2ff",
+    "texto": "#111827",
+    "acento": "#4f46e5",
+    "acento2": "#06b6d4",
+    "tenue": "#c7d2fe",
+    "borde": "#111827",
+    "tarjeta": "#ffffff"
+  },
+  "fuentes": {
+    "display": "Space Grotesk",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 700,
+    "sans": 500,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "degradado",
+    "colores": [
+      "#eef2ff",
+      "#dbe4ff"
+    ],
+    "angulo": 60
+  },
+  "textura": [],
+  "caja": {
+    "borde": 0,
+    "radio": 36,
+    "sombra": {
+      "dx": 0,
+      "dy": 10,
+      "color": "rgba(17,24,39,0.12)"
+    }
+  },
+  "movimiento": {
+    "entrada": "deslizar",
+    "stagger": 0.08,
+    "energia": "baja"
+  },
+  "transicion": {
+    "tipo": "deslizar",
+    "dur": 0.35
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "baja",
+    "kit": "suave"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": false,
+  "datosMuestra": {
+    "titulo": "3 hábitos que ordenan tu semana",
+    "puntos": [
+      {
+        "titulo": "Planifica el lunes",
+        "texto": "Diez minutos para decidir lo importante."
+      },
+      {
+        "titulo": "Automatiza lo repetido",
+        "texto": "Si lo haces dos veces, hazlo flujo."
+      },
+      {
+        "titulo": "Cierra el viernes",
+        "texto": "Revisa qué funcionó y qué no."
+      }
+    ],
+    "numerar": true
+  },
+  "version": 1
+}

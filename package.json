@@ -1,0 +1,596 @@
+{
+  "name": "pradera",
+  "displayName": "Pradera — bots 3D que automatizan",
+  "description": "Una pradera 3D estilo anime dentro del IDE: perritos, gatos y robots ejecutan flujos por pasos (MCP, Excel, PDF, Word, web, correo, IA) por horario, carpeta, arrastre o a mano.",
+  "version": "0.37.7",
+  "publisher": "pradera",
+  "icon": "media/icon.png",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "mcp",
+    "agents",
+    "automation",
+    "3d",
+    "kiro"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onWebviewPanel:pradera",
+    "onWebviewPanel:pradera.agent"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "pradera.redes.probar",
+        "title": "Pradera: Comprobar cuentas de publicación por API"
+      },
+      {
+        "command": "pradera.musica.importar",
+        "title": "Pradera: importar carpeta de música"
+      },
+      {
+        "command": "pradera.musica.agregar",
+        "title": "Pradera: agregar pista con licencia"
+      },
+      {
+        "command": "pradera.musica.revisar",
+        "title": "Pradera: revisar biblioteca de música"
+      },
+      {
+        "command": "pradera.juez.activar",
+        "title": "Pradera: Activar publicación tras dictamen para un bot"
+      },
+      {
+        "command": "pradera.juez.reeditar",
+        "title": "Pradera: Revisar y enviar una edición visual corregida"
+      },
+      {
+        "command": "pradera.open",
+        "title": "Pradera: Abrir la pradera",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "pradera.addBot",
+        "title": "Pradera: Agregar bot"
+      },
+      {
+        "command": "pradera.agent",
+        "title": "Pradera: Chatear con el agente",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "pradera.importBot",
+        "title": "Pradera: Importar (.bot.json / .flow.json / bundle)"
+      },
+      {
+        "command": "pradera.biblioteca.importar",
+        "title": "Pradera: Importar plantilla de video a la biblioteca (.json)"
+      },
+      {
+        "command": "pradera.biblioteca.exportar",
+        "title": "Pradera: Exportar plantilla de video de la biblioteca (.json)"
+      },
+      {
+        "command": "pradera.importTemplate",
+        "title": "Pradera: Importar plantilla (.flow.json)"
+      },
+      {
+        "command": "pradera.exportAll",
+        "title": "Pradera: Exportar bots y plantillas"
+      },
+      {
+        "command": "pradera.goal.start",
+        "title": "Pradera: Darle un objetivo a un bot"
+      },
+      {
+        "command": "pradera.goal.newBot",
+        "title": "Pradera: Nuevo bot con objetivo"
+      },
+      {
+        "command": "pradera.goal.stop",
+        "title": "Pradera: Detener el objetivo de un bot"
+      },
+      {
+        "command": "pradera.runBot",
+        "title": "Pradera: Ejecutar bot ahora"
+      },
+      {
+        "command": "pradera.publicaciones.archivar",
+        "title": "Pradera: archivar publicaciones y partir de cero"
+      },
+      {
+        "command": "pradera.runBotWithFile",
+        "title": "Pradera: Ejecutar bot con un archivo"
+      },
+      {
+        "command": "pradera.detectEngines",
+        "title": "Pradera: Probar conexiones de IA y MCP"
+      },
+      {
+        "command": "pradera.openSkills",
+        "title": "Pradera: Abrir carpeta de skills del agente"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "pradera",
+          "title": "Pradera",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "pradera": [
+        {
+          "id": "pradera.bots",
+          "name": "Bots",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "pradera.open",
+          "when": "view == pradera.bots",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pradera.agent",
+          "when": "view == pradera.bots",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "pradera.runBot",
+          "when": "view == pradera.bots && viewItem == bot"
+        },
+        {
+          "command": "pradera.runBotWithFile",
+          "when": "view == pradera.bots && viewItem == bot"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "pradera.runBotWithFile",
+          "group": "pradera"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Pradera",
+      "properties": {
+        "pradera.ordenes.activas": {
+          "type": "boolean",
+          "default": true,
+          "description": "Corre las órdenes que se dejan en <almacenamiento de Pradera>/ordenes/<id>.json ({bot, flujo?, motivo?}) como «Ejecutar bot ahora»: mismas guardas y mismo modo de publicación. El resultado queda en ordenes/resultados/<id>.json."
+        },
+        "pradera.publicaciones.respaldoVideos": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Carpeta absoluta para conservar videos publicados por bot y día (hora de Chile), con su texto y destino."
+        },
+        "pradera.engines.claude": {
+          "type": "string",
+          "default": "claude",
+          "description": "Ejecutable del CLI de Claude"
+        },
+        "pradera.engines.codex": {
+          "type": "string",
+          "default": "codex",
+          "description": "Ejecutable del CLI de Codex"
+        },
+        "pradera.engines.kiro": {
+          "type": "string",
+          "default": "kiro-cli",
+          "description": "Ejecutable del CLI de Kiro"
+        },
+        "pradera.mcpServers": {
+          "type": "object",
+          "default": {},
+          "description": "Servidores MCP disponibles para los pasos (stdio o http). Mismo formato que Kiro/Claude Desktop."
+        },
+        "pradera.localImage.exe": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta completa de `sd-cli` (stable-diffusion.cpp) para la tarjeta «Imagen local». Pradera NO lo instala ni lo descarga: mira `docs/generacion-local.md`. Ejemplo: `~/ia-local/sd/sd-cli.exe`."
+        },
+        "pradera.localImage.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del modelo de difusión (`.gguf`), por ejemplo `flux-2-klein-4b-Q4_0.gguf` (FLUX.2 klein 4B, Apache 2.0)."
+        },
+        "pradera.localImage.llm": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del modelo de texto (`.gguf`), por ejemplo `Qwen3-4B-Q4_K_M.gguf` (Qwen3-4B, Apache 2.0)."
+        },
+        "pradera.localImage.vae": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del VAE (`.safetensors`), por ejemplo `flux2-vae.safetensors`."
+        },
+        "pradera.localImage.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "--offload-to-cpu",
+            "--vae-tiling"
+          ],
+          "markdownDescription": "Opciones extra para `sd-cli`, una por elemento (se pasan sin shell). El valor por defecto cabe en una GPU de 8 GB. No repitas las que Pradera ya pone (`-p`, `-o`, `-W`, `-H`, `-s`, `--steps`, `--cfg-scale`, `--diffusion-model`, `--llm`, `--vae`)."
+        },
+        "pradera.localImage.timeoutSeconds": {
+          "type": "number",
+          "default": 600,
+          "minimum": 10,
+          "maximum": 3600,
+          "description": "Tiempo máximo de una generación, en segundos. Pasado ese tiempo se cierra sd-cli y todo lo que lanzó."
+        },
+        "pradera.higgsfield.maxClips": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "description": "Tope de clips de Higgsfield (de pago) por corrida. Superado el tope la tarjeta no llama a la API y la plantilla sigue con su motor. 0 = ninguno."
+        },
+        "pradera.higgsfield.maxUsd": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "description": "Tope de gasto ESTIMADO de Higgsfield por corrida, en USD. Superado el tope la tarjeta no llama a la API."
+        },
+        "pradera.higgsfield.maxUsdDia": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "description": "Tope DIARIO de gasto estimado de Higgsfield, en USD, por cuenta (se reinicia cada día y queda guardado en disco). Superado, la tarjeta no llama a la API y avisa."
+        },
+        "pradera.higgsfield.creditosPorCorrida": {
+          "type": "number",
+          "default": 8,
+          "minimum": 0,
+          "description": "Tope de CRÉDITOS de Higgsfield (herramienta de terminal) por corrida: imágenes y clips generados con IA dentro de un video o por las tarjetas «Imagen generada» y «Clip generado». Antes de cada generación se mide el costo; si pasa el tope NO se genera, la corrida sigue sin ese material y queda dicho cuánto costaba y cuánto quedaba. 0 = nada se genera."
+        },
+        "pradera.higgsfield.creditosPorDia": {
+          "type": "number",
+          "default": 30,
+          "minimum": 0,
+          "description": "Tope DIARIO de créditos de Higgsfield (herramienta de terminal), sumando todas las corridas del día (se reinicia cada día y queda guardado en disco). Superado, no se genera y se avisa."
+        },
+        "pradera.higgsfield.usdPorClip": {
+          "type": "number",
+          "default": 0.67,
+          "minimum": 0.01,
+          "description": "Costo estimado en USD de un clip de 5 s (el de 10 s cuenta el doble). Es una estimación para el gasto y los topes: el cobro real lo fija Higgsfield en su consola."
+        },
+        "pradera.remotion.estudio": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Carpeta del **estudio Remotion** (Remotion + el kit de Pradera en `src/pradera/kit.tsx` de ese estudio) para la técnica «remotion» de la producción: tipografía cinética, UI y datos renderizados con React. Pradera NO lo instala: vacío = técnica apagada. Ejemplo: `~/ia-local/remotion-estudio`. Licencia de Remotion: gratis para individuos y equipos de hasta 3 personas."
+        },
+        "pradera.remotion.timeoutSeconds": {
+          "type": "number",
+          "default": 360,
+          "minimum": 30,
+          "maximum": 1800,
+          "description": "Tiempo máximo del render Remotion de UNA escena, en segundos (se renderiza de a una)."
+        },
+        "pradera.localVideo.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del modelo de video Wan 2.2 TI2V 5B (`Wan2.2-TI2V-5B-Q5_K_M.gguf`, Apache 2.0) para la tarjeta «Video local». Vacío = se busca en `~/ia-local/modelos`. Usa el `sd-cli` de `pradera.localImage.exe`."
+        },
+        "pradera.localVideo.t5": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del codificador de texto umt5 (`umt5-xxl-encoder-Q5_K_M.gguf`). Vacío = auto-detección en `~/ia-local/modelos`."
+        },
+        "pradera.localVideo.vae": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del VAE de Wan 2.2 (`Wan2.2_VAE.safetensors`). Solo se usa si no hay TAE (el VAE completo tarda ~6 minutos más en decodificar en 8 GB). Vacío = auto-detección."
+        },
+        "pradera.localVideo.tae": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Ruta del decodificador rápido (`taew2_2.safetensors`, 23 MB). Si está, se usa en vez del VAE. Vacío = auto-detección."
+        },
+        "pradera.localVideo.extraArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "--offload-to-cpu",
+            "--diffusion-fa"
+          ],
+          "markdownDescription": "Opciones extra para `sd-cli` en el video local, una por elemento (sin shell). No repitas las que Pradera ya pone (`-M`, `-i`, `-p`, `-n`, `-o`, `-W`, `-H`, `-s`, `--steps`, `--cfg-scale`, `--video-frames`, `--fps`, modelos)."
+        },
+        "pradera.localVideo.timeoutSeconds": {
+          "type": "number",
+          "default": 1500,
+          "minimum": 60,
+          "maximum": 3600,
+          "description": "Tiempo máximo de un clip, en segundos (3,4 s tardan ~3 minutos en una GPU de 8 GB). Pasado ese tiempo se cierra sd-cli y todo lo que lanzó."
+        },
+        "pradera.cli.maxVivos": {
+          "type": "number",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 16,
+          "description": "Procesos vivos de Claude Code a la vez (uno por conversación o bot activo). Cada uno ocupa memoria (el registro de Pradera anota cuánta); más una reserva ya arrancada para el próximo chat. Claude Code tarda ~6 s en arrancar: un proceso vivo evita pagarlo en cada mensaje."
+        },
+        "pradera.cli.reserva": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mantener un proceso de Claude Code ya arrancado y sin conversación para el próximo chat (se repone al usarlo). Desactívalo si prefieres no tener un proceso de más en memoria."
+        },
+        "pradera.cli.inactividadMin": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 240,
+          "description": "Minutos sin usar tras los que se cierra un proceso vivo (y la reserva)."
+        },
+        "pradera.goal.maxMinutes": {
+          "type": "number",
+          "default": 720,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Modo Objetivo: tiempo total por defecto (en minutos) que un bot puede trabajar en una meta antes de quedar en pausa; 0 = sin límite. Cada objetivo lo puede cambiar en su panel. No cuenta lo que espera a la persona."
+        },
+        "pradera.browser.openRequests": {
+          "type": "boolean",
+          "default": true,
+          "description": "Abre en tu navegador habitual las solicitudes de lectura del objetivo. El complemento puede leer los sitios a los que le diste permiso."
+        },
+        "pradera.goal.useMcp": {
+          "type": "boolean",
+          "default": true,
+          "description": "Modo Objetivo: dejar que la IA vea las herramientas de los servidores MCP ya configurados (conecta cada servidor en cada vuelta). Desde la 0.21 viene activado."
+        },
+        "pradera.goal.revisionCodigo": {
+          "type": "string",
+          "enum": [
+            "humano",
+            "juez"
+          ],
+          "default": "humano",
+          "description": "Modo Objetivo: quién aprueba el código que escribe el bot. «humano» (por defecto): tú, siempre. «juez»: otra IA lo revisa antes; lo dudoso, lo que toca la red y lo que no es JavaScript lo decides tú. Ningún código corre sin aprobación. Cada objetivo lo puede cambiar."
+        },
+        "pradera.goal.juez.connection": {
+          "type": "string",
+          "default": "",
+          "description": "Modo Objetivo: id de la conexión de IA que hace de juez (conviene una distinta a la del bot que escribe el código)."
+        },
+        "pradera.goal.juez.model": {
+          "type": "string",
+          "default": "",
+          "description": "Modo Objetivo: modelo del juez (vacío = el de la conexión)."
+        },
+        "pradera.publicaciones.destinosApagados": {
+          "type": "array",
+          "uniqueItems": true,
+          "default": [],
+          "items": {
+            "type": "string",
+            "enum": [
+              "linkedin",
+              "instagram",
+              "tiktok",
+              "threads",
+              "youtube",
+              "facebook"
+            ]
+          },
+          "markdownDescription": "Redes apagadas para **todos** los bots: sus tarjetas de destino se omiten y el resto del flujo sigue. Cada bot puede apagar además las suyas en «Destinos activos». Rige desde el siguiente envío, sin recargar."
+        },
+        "pradera.trace.level": {
+          "type": "string",
+          "enum": [
+            "completo",
+            "basico",
+            "apagado"
+          ],
+          "enumDescriptions": [
+            "Guarda en el historial las entradas de cada tarjeta, los prompts de la IA, las herramientas usadas, los tokens y los tiempos.",
+            "Guarda solo estado, tiempos y salidas: sin entradas ni prompts de la IA.",
+            "No guarda el historial de ejecuciones."
+          ],
+          "default": "completo",
+          "description": "Cuánto detalle queda del historial de cada ejecución (Inspector de ejecuciones). Los datos quedan solo en este equipo."
+        },
+        "pradera.pauseWhenFocused": {
+          "type": "boolean",
+          "default": false,
+          "description": "Pausar la ejecución programada mientras el IDE tiene foco."
+        },
+        "pradera.webhook.port": {
+          "type": "integer",
+          "default": 5678,
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Puerto local (solo 127.0.0.1) donde los bots reciben webhooks. El servidor se levanta solo si algún bot despierto tiene un flujo con disparador Webhook. 0 = uno libre cualquiera."
+        },
+        "pradera.agent.connection": {
+          "type": "string",
+          "default": "claude",
+          "description": "Conexión de IA que usa el chat del agente (id de una conexión: claude, codex, kiro o una cloud creada en Tools y MCP)."
+        },
+        "pradera.tema": {
+          "type": "string",
+          "default": "anime",
+          "enum": [
+            "anime",
+            "neon-nocturno",
+            "pixel-art",
+            "plastilina"
+          ],
+          "enumDescriptions": [
+            "Anime pradera: el estilo de siempre (toon de 3 tonos, cielo pastel).",
+            "Neón nocturno: mundo de noche con brillo e interfaz de terminal.",
+            "Pixel-art 8-bit: mundo a baja resolución con paleta cerrada e interfaz 8-bit.",
+            "Plastilina: materiales mate, sombras blandas, pasteles saturados e interfaz clay."
+          ],
+          "description": "Estilo visual de la pradera, de la interfaz y de los videos. Se cambia en vivo también desde el botón de tema de la barra."
+        },
+        "pradera.modo": {
+          "type": "string",
+          "default": "claro",
+          "enum": [
+            "claro",
+            "oscuro",
+            "nativo"
+          ],
+          "enumDescriptions": [
+            "Interfaz clara.",
+            "Interfaz oscura.",
+            "Sigue el tema de color activo de VS Code y cambia con él."
+          ],
+          "description": "Variante de la interfaz del tema."
+        },
+        "pradera.estacion": {
+          "type": "string",
+          "default": "ninguna",
+          "enum": [
+            "ninguna",
+            "primavera",
+            "verano",
+            "otoño",
+            "invierno"
+          ],
+          "description": "Estación del año sobre cualquier tema: recolorea follaje, suelo y cielo y agrega partículas (pétalos, hojas, nieve). No cambia los modelos."
+        }
+      }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "*.bot.json",
+        "url": "./schemas/bot.schema.json"
+      },
+      {
+        "fileMatch": "*.flow.json",
+        "url": "./schemas/flow.schema.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test:publicaciones": "node test/unitarios-publicaciones.mjs",
+    "test:seguridad-compartir": "node test/unitarios-seguridad-compartir.mjs",
+    "test:plantilla-bot": "node test/unitarios-plantilla-bot.mjs",
+    "test:biblioteca-musica": "node test/unitarios-biblioteca-musica.mjs",
+    "test:higgsfield": "node test/unitarios-higgsfield.mjs",
+    "test:higgs-cli": "node test/unitarios-higgs-cli.mjs",
+    "test:editorial-generado": "node test/unitarios-editorial-generado.mjs",
+    "test:video-temporal": "node test/unitarios-video-temporal.mjs",
+    "test:aviso-ayuda": "node test/unitarios-aviso-ayuda.mjs",
+    "test:marcas-pantalla": "node test/unitarios-marcas-pantalla.mjs",
+    "test:marcas-copiar-bot": "node test/unitarios-marcas-copiar-bot.mjs",
+    "test:ronda3": "node test/unitarios-ronda3.mjs",
+    "test:praderas-marca": "node test/unitarios-praderas-marca.mjs",
+    "test:guion": "node test/unitarios-guion.mjs",
+    "test:camara": "node test/unitarios-camara.mjs",
+    "test:datos-faltantes": "node test/unitarios-datos-faltantes.mjs",
+    "test:investigar": "node test/unitarios-investigar.mjs",
+    "test:paralelo": "node test/unitarios-paralelo.mjs",
+    "test:localvideo": "node test/unitarios-localvideo.mjs",
+    "test:director-escalera": "node test/unitarios-director-escalera.mjs",
+    "test:director-roles": "node test/unitarios-director-roles.mjs",
+    "test:tripulacion": "node test/unitarios-tripulacion.mjs",
+    "test:director-sonido": "node test/unitarios-director-sonido.mjs",
+    "test:skills-director": "node test/unitarios-skills-director.mjs",
+    "test:biblioteca-video": "node test/unitarios-biblioteca-video.mjs",
+    "package": "npx @vscode/vsce package --no-dependencies",
+    "catalogo": "node scripts/gen-miniaturas.mjs",
+    "test": "node test/correr.mjs",
+    "test:serie": "node test/compilar.mjs && node test/.out/harness.cjs",
+    "test:conexiones-locales": "node test/unitarios-conexiones-locales.mjs",
+    "test:rapido": "node test/correr.mjs",
+    "test:cambios": "node test/correr.mjs --cambios",
+    "test:lista": "node test/correr.mjs --lista",
+    "test:audio-preferencias": "node test/unitarios-audio-preferencias.mjs",
+    "test:direccion-tecnica": "node test/unitarios-direccion-tecnica.mjs",
+    "test:capa-3d": "node test/unitarios-capa-3d.mjs",
+    "test:simulacion": "node test/unitarios-simulacion.mjs",
+    "test:kit-animacion": "node test/unitarios-kit-animacion.mjs",
+    "test:collage": "node test/unitarios-collage.mjs",
+    "test:skills-animador": "node test/unitarios-skills-animador.mjs",
+    "test:skills-oficio": "node test/unitarios-skills-oficio.mjs",
+    "test:estilo-limpio": "node test/unitarios-estilo-limpio.mjs",
+    "test:ritmo-reel": "node test/unitarios-ritmo-reel.mjs",
+    "test:animador": "node test/unitarios-animador.mjs",
+    "test:produccion": "node test/unitarios-produccion.mjs",
+    "test:ciclo-juez": "node test/unitarios-ciclo-juez.mjs",
+    "test:cadencia": "node test/unitarios-cadencia.mjs",
+    "test:publicaciones-unificada": "node test/unitarios-publicaciones-unificada.mjs",
+    "test:webtoon": "node test/unitarios-webtoon.mjs",
+    "test:remotion": "node test/unitarios-remotion.mjs",
+    "test:loudnorm": "node test/unitarios-loudnorm.mjs",
+    "test:composicion": "node test/unitarios-composicion.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/spa": "^1.0.0",
+    "@types/pg": "^8.23.1",
+    "cheerio": "^1.0.0",
+    "docx": "^9.0.2",
+    "exceljs": "^4.4.0",
+    "fast-glob": "^3.3.2",
+    "fast-xml-parser": "^4.5.7",
+    "imapflow": "^1.0.164",
+    "jszip": "^3.10.1",
+    "mailparser": "^3.7.1",
+    "mammoth": "^1.8.0",
+    "mp4-muxer": "^5.2.2",
+    "mysql2": "^3.24.6",
+    "node-cron": "^3.0.3",
+    "nodemailer": "^6.9.15",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
+    "puppeteer-core": "^24.43.1",
+    "sql.js": "^1.12.0",
+    "tesseract.js": "5.1.1",
+    "three": "^0.170.0",
+    "unpdf": "^1.9.1",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.4.5",
+    "@types/node": "^20.14.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^6.4.16",
+    "@types/sql.js": "^1.4.9",
+    "@types/three": "^0.170.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlexCode1234/PraderaExt.git"
+  },
+  "author": {
+    "name": "Ivan Rojas"
+  },
+  "bugs": {
+    "url": "https://github.com/AlexCode1234/PraderaExt/issues"
+  },
+  "homepage": "https://github.com/AlexCode1234/PraderaExt#readme"
+}

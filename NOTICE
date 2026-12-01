@@ -1,0 +1,7 @@
+Pradera
+Copyright 2026 Ivan Rojas
+
+Este producto incluye software y datos de terceros, cada uno bajo su propia licencia;
+la lista completa con origen y licencias está en THIRD_PARTY_NOTICES.md.
+Incluye componentes Apache-2.0 (Tesseract y sus datos de idioma, pdf.js, puppeteer-core)
+cuyos avisos se conservan en media/ocr/NOTICE.md y media/ocr/LICENSE-Apache-2.0.txt.

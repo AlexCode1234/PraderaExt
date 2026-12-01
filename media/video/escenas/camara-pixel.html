@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pradera · cámara sobre pixel-art</title>
+<!--
+  PLANTILLA "camara-pixel": un mismo dibujo pixel-art por capas, primero quieto y luego filmado con una cámara virtual.
+  Estructura: pantalla dividida (dibujo quieto vs con cámara) → un plano titulado por movimiento → cierre en pantalla dividida.
+
+  Parámetros (window.PRADERA_PARAMS), todos opcionales:
+    titulo       texto del gancho en la pantalla dividida inicial
+    cierre       texto de la pantalla dividida final        ·  pie: bajada en cursiva del cierre
+    movimientos  [{ "move": "pullBack"|"pushIn"|"dollyZoom"|"craneUp"|"pan"|"hold", "titulo": "…", "subtitulo": "…", "amount": 1 }]
+    paleta       "atardecer" | "noche" | "amanecer", o un objeto con los colores a reemplazar
+    semilla      número: cambia colinas, árboles, nubes y parpadeos (misma semilla = mismos píxeles)
+    segundos     duración total si la tarjeta no la fija (26)
+-->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="../pradera-video.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  "use strict";
+  var PV = window.PraderaVideo, D = PV.draw, E = PV.env(), prm = E.params;
+  var P = PV.palette(prm.paleta), seed = Number(prm.semilla) || 7;
+  var S = E.seconds || Number(prm.segundos) || 26;
+  var MOVES = Array.isArray(prm.movimientos) && prm.movimientos.length ? prm.movimientos : [
+    { move: "pullBack", titulo: "Pull back", subtitulo: "la cámara se aleja y aparece el mundo" },
+    { move: "dollyZoom", titulo: "Dolly zoom", subtitulo: "la cabaña quieta, el fondo se viene encima", amount: 0.6 },
+    { move: "craneUp", titulo: "Crane up", subtitulo: "sube y el valle se abre desde arriba" },
+  ];
+  var NAMES = { pullBack: "PULL BACK", pushIn: "PUSH IN", dollyZoom: "DOLLY ZOOM", craneUp: "CRANE UP", pan: "PAN", hold: "HOLD" };
+  var tIntro = PV.clamp(S * 0.12, 2.2, 3.2), tOutro = PV.clamp(S * 0.11, 2, 3), tShot = (S - tIntro - tOutro) / MOVES.length;
+  var stage, tl, g, W, H;
+
+  // perfiles del terreno (mundo de 486 x 864; en reposo se ve la ventana central de 270 x 480)
+  var FAR = { y: 404, amp: 34, freq: 0.011, seed: seed + 1 }, MID = { y: 441, amp: 15, freq: 0.016, seed: seed + 2 };
+  var BANK = { y: 501, amp: 5, freq: 0.02, seed: seed + 3 }, GROUND = { y: 541, amp: 7, freq: 0.012, seed: seed + 4 };
+  var FRONT = { y: 664, amp: 9, freq: 0.03, seed: seed + 5 }, FORE = { y: 742, amp: 12, freq: 0.04, seed: seed + 6 };
+  var CABIN_X = 232, SUN = [272, 388];
+
+  function build() {
+    var WW = stage.worldW, WH = stage.worldH, rnd;
+    stage.add({ name: "cielo", depth: Infinity, static: true, draw: function (c) { D.sky(c, WW, WH, { colors: P.sky, horizon: 452, top: 120 }); } });
+    stage.add({ name: "estrellas", depth: Infinity, draw: function (c, t) { D.stars(c, WW, WH, { seed: seed, t: t, count: 110, maxY: 330, color: P.star }); } });
+    stage.add({ name: "sol", depth: 30, static: true, draw: function (c) { D.sun(c, SUN[0], SUN[1], 36, { color: P.sun, color2: P.sun2, glow: P.sun2, glowSize: 1.9 }); } });
+    stage.add({ name: "nubes", depth: 14, draw: function (c, t) {
+      var r = PV.rng(seed * 3 + 2);
+      for (var i = 0; i < 7; i++) {
+        var w = 34 + r() * 60, x = ((r() * (WW + 160) + t * (1.2 + r() * 1.6)) % (WW + 160)) - 80, y = 236 + r() * 150;
+        D.cloud(c, x, y, w, { seed: seed + i, color: PV.mix(P.sky[4], P.sky[6], 0.35 + r() * 0.4), shade: PV.mix(P.sky[3], P.sky[4], 0.5) });
+      }
+      D.birds(c, 120 + (t * 7) % 260, 330, { t: t, seed: seed, color: P.dark, count: 5, speed: 0 });
+    } });
+    stage.add({ name: "montañas", depth: 8, static: true, draw: function (c) { D.hills(c, Object.assign({ color: P.far, rim: PV.mix(P.far, P.sky[5], 0.45), shade: PV.mix(P.far, P.mid, 0.6), shadeSize: 40 }, FAR)); } });
+    stage.add({ name: "faro", depth: 8, draw: function (c, t) { D.lighthouse(c, 408, D.ridge(408, FAR) + 3, 24, { t: t, color: PV.mix(P.ink, P.far, 0.25), stripe: PV.mix(P.rec, P.far, 0.35), dark: P.dark, light: P.light, beam: 48, speed: 1.1 }); } });
+    stage.add({ name: "lomas", depth: 4, static: true, draw: function (c) {
+      D.hills(c, Object.assign({ color: P.mid, rim: PV.mix(P.mid, P.sky[4], 0.4) }, MID));
+      rnd = PV.rng(seed * 11 + 4);
+      for (var i = 0; i < 46; i++) { var x = Math.floor(rnd() * WW); if (x > 118 && x < 206) continue; D.pine(c, x, D.ridge(x, MID) + 2, 7 + rnd() * 9, PV.mix(P.mid, P.dark, 0.45)); }
+    } });
+    stage.add({ name: "aldea", depth: 4, draw: function (c, t) {
+      var r = PV.rng(seed * 5 + 8);
+      for (var i = 0; i < 6; i++) { var x = 122 + i * 13 + Math.floor(r() * 4), w = 8 + Math.floor(r() * 4), h = 7 + Math.floor(r() * 7); D.house(c, x, D.ridge(x + 4, MID) + 3, w, h, { t: t, seed: seed, id: i, wall: PV.mix(P.mid, P.dark, 0.35), roof: P.dark, light: P.light }); }
+    } });
+    stage.add({ name: "río", depth: 2, draw: function (c, t) {
+      D.water(c, 0, 452, WW, 62, { t: t, seed: seed, colors: P.water, sunX: SUN[0] - 4, spread: 9, widen: 0.75 });
+      D.rect(c, 0, 514, WW, WH - 514, P.water[0]);
+    } });
+    stage.add({ name: "ribera", depth: 0.9, static: true, draw: function (c) {
+      D.hills(c, Object.assign({ color: P.grass[1], rim: P.grass[2], shade: P.grass[0], shadeSize: 34 }, BANK));
+      rnd = PV.rng(seed * 17 + 6);
+      for (var i = 0; i < 26; i++) { var x = Math.floor(rnd() * WW); D.pine(c, x, D.ridge(x, BANK) + 3, 12 + rnd() * 14, PV.mix(P.grass[0], P.dark, 0.5), P.grass[1]); }
+      D.speckle(c, 0, 506, WW, 30, { seed: seed + 2, count: 260, colors: [P.grass[2], P.grass[0]] });
+    } });
+    stage.add({ name: "pradera", depth: 0, static: true, draw: function (c) {
+      D.hills(c, Object.assign({ color: P.grass[1], rim: P.grass[2], rimSize: 2, shade: P.grass[0], shadeSize: 150 }, GROUND));
+      var gy = function (x) { return D.ridge(x, GROUND); };
+      D.speckle(c, 0, 546, WW, 300, { seed: seed + 3, count: 1500, colors: [P.grass[2], P.grass[1], PV.mix(P.grass[2], P.light, 0.4)], mask: function (x, y) { return y > gy(x) + 3; } });
+      // sendero que baja de la puerta
+      var by = gy(CABIN_X) + 5, path = PV.mix(P.grass[2], P.sky[5], 0.55), path2 = PV.mix(P.grass[1], P.sky[4], 0.35);
+      for (var y = by; y < WH; y++) {
+        var d = y - by, cx = CABIN_X + Math.sin(d * 0.022) * 22 + d * 0.06, w = 4 + d * 0.085;
+        for (var x = Math.round(cx - w); x < cx + w; x++) { var edge = Math.abs(x - cx) / w; if (edge < 0.62 || edge < 0.62 + PV.bayer(x, y) * 0.5) { c.fillStyle = PV.hash2(x, y, seed) > 0.8 ? path2 : path; c.fillRect(x, y, 1, 1); } }
+      }
+      // arboleda a la izquierda, árbol grande a la derecha y cerco
+      rnd = PV.rng(seed * 23 + 1);
+      for (var i = 0; i < 7; i++) { var px = 112 + i * 12 + Math.floor(rnd() * 6); D.pine(c, px, gy(px) + 4 + Math.floor(rnd() * 5), 30 + rnd() * 26, PV.mix(P.grass[0], P.dark, 0.55), PV.mix(P.grass[1], P.sun2, 0.25)); }
+      for (i = 0; i < 5; i++) { px = 20 + i * 15 + Math.floor(rnd() * 6); D.pine(c, px, gy(px) + 5, 24 + rnd() * 30, PV.mix(P.grass[0], P.dark, 0.55), PV.mix(P.grass[1], P.sun2, 0.25)); }
+      D.tree(c, 304, gy(304) + 6, 62, PV.mix(P.grass[0], P.dark, 0.35), PV.mix(P.grass[2], P.sun2, 0.3), PV.mix(P.wood, P.dark, 0.5));
+      for (x = 330; x < 470; x += 10) { var fy = gy(x) + 8; D.rect(c, x, fy - 7, 2, 8, PV.mix(P.wood, P.dark, 0.3)); D.rect(c, x, fy - 5, 10, 1, PV.mix(P.wood, P.sun2, 0.2)); D.rect(c, x, fy - 2, 10, 1, PV.mix(P.wood, P.dark, 0.2)); }
+    } });
+    stage.add({ name: "cabaña", depth: 0, draw: function (c, t) {
+      var by = D.ridge(CABIN_X, GROUND) + 6;
+      var k = D.cabin(c, CABIN_X, by, { s: 2, t: t, seed: seed, wall: P.wood, roof: P.roof, light: P.light, dark: P.dark, rim: PV.mix(P.roof, P.sun2, 0.55) });
+      D.smoke(c, k.chimney[0], k.chimney[1], { t: t, seed: seed, color: PV.mix(P.sky[5], P.ink, 0.5), rise: 70, count: 10, wind: 22 });
+    } });
+    stage.add({ name: "pasto", depth: -0.12, height: 1040, draw: function (c, t) {
+      D.hills(c, Object.assign({ color: P.grass[0] }, FRONT));
+      D.grass(c, { y: function (x) { return D.ridge(x, FRONT) + 2; }, t: t, seed: seed, colors: [P.grass[0], PV.mix(P.grass[0], P.grass[1], 0.5)], height: 11, flowers: [P.accent, P.ink, P.sun2] });
+      D.fireflies(c, 60, 560, 380, 110, { t: t, seed: seed, count: 16, color: P.light });
+    } });
+    stage.add({ name: "primer plano", depth: -0.22, height: 1040, draw: function (c, t) {
+      var col = PV.mix(P.grass[0], P.dark, 0.3);
+      D.hills(c, Object.assign({ color: col }, FORE));
+      D.grass(c, { y: function (x) { return D.ridge(x, FORE) + 2; }, t: t, seed: seed + 9, colors: [col], height: 20 });
+    } });
+  }
+
+  function vignette(rect, a) {
+    var gr = g.createLinearGradient(0, rect.y + rect.h * 0.5, 0, rect.y + rect.h);
+    gr.addColorStop(0, PV.css(P.dark, 0)); gr.addColorStop(1, PV.css(P.dark, a));
+    g.fillStyle = gr; g.fillRect(rect.x, rect.y + rect.h * 0.5, rect.w, rect.h * 0.5);
+  }
+
+  /** Pantalla dividida: arriba el dibujo con la cámara clavada; abajo el mismo dibujo filmado. */
+  function split(t, local, dur, closing) {
+    var e = PV.ease.inOut(PV.clamp(local / dur)), u = W / 1080;
+    var still = stage.camera({ y: 512, dolly: 1.22 });
+    var moving = closing
+      ? stage.camera({ x: stage.cx + PV.lerp(26, -8, e), y: 512, dolly: PV.lerp(1.0, 2.0, e), zoom: PV.lerp(0.84, 1.62, e) })
+      : stage.camera({ x: stage.cx + PV.lerp(-44, 30, e), y: PV.lerp(520, 500, e), dolly: PV.lerp(1.55, 0.72, e) });
+    var bandH = (closing ? 300 : 250) * u;
+    var r = PV.hud.split(g, W, H, {
+      t: t, bottomInset: bandH / 2 - 20 * u, divider: P.dark, rec: P.rec, ink: P.ink, labels: ["NO CAMERA", "REC · CAMERA"],
+      top: function (rc) { stage.render(t, still, rc); },
+      bottom: function (rc) { stage.render(t, moving, rc); PV.hud.viewfinder(g, { x: rc.x, y: rc.y + bandH / 2 - 20 * u, w: rc.w, h: rc.h - bandH / 2 + 20 * u }, { t: t, fps: E.fps, rec: false, timecode: false, color: P.ink, margin: 34, cross: true }); },
+    });
+    // banda central con el texto
+    var txt = closing ? (prm.cierre || "Dibujado en código") : (prm.titulo || "Mismo dibujo, ahora con cámara");
+    var by = r.top.h - bandH / 2 + 5 * u, open = PV.ease.outCubic(PV.span(local, closing ? 0.05 : -0.5, closing ? 0.4 : 0));
+    g.fillStyle = PV.css(P.dark, 0.9); g.fillRect(0, by + bandH * (1 - open) / 2, W, bandH * open);
+    g.fillStyle = P.accent; g.fillRect(0, by + bandH * (1 - open) / 2, W, 6 * u * open); g.fillRect(0, by + bandH - bandH * (1 - open) / 2 - 6 * u * open, W, 6 * u * open);
+    PV.hud.title(g, { x: 0, y: by, w: W, h: bandH }, { title: txt, subtitle: closing ? (prm.pie || "sin modelo de video") : "", local: closing ? local : local + 0.9, dur: dur + 9, y: 0.5, anchor: "middle", align: "center", size: closing ? 108 : 96, subSize: 54, color: P.ink, accent: P.accent, maxLines: 2, delay: 0.2 });
+  }
+
+  window.pradera = {
+    duration: S,
+    setup: function () {
+      var c = document.getElementById("stage");
+      W = c.width; H = c.height; g = c.getContext("2d");
+      stage = new PV.PixelStage({ canvas: c, viewW: 270, viewH: 480, worldW: 486, worldH: 864, background: P.dark });
+      build();
+      tl = PV.timeline(MOVES.map(function (m) {
+        return { dur: tShot, move: m.move || "hold", amount: m.amount, dir: m.dir, ease: m.ease, title: m.titulo || NAMES[m.move] || m.move, subtitle: m.subtitulo || "" };
+      }), { base: stage.camera({ y: 502 }) });
+    },
+    /** Marcas de sonido: un barrido en cada cambio de movimiento, un "pop" cuando entra cada título y un golpe al cierre. */
+    audio: function () {
+      var sfx = [{ at: 0.25, type: "pop", gain: 0.35 }];
+      for (var i = 0; i < MOVES.length; i++) {
+        var cut = tIntro + i * tShot;
+        sfx.push({ at: Math.max(0, cut - 0.14), type: "whoosh", gain: 0.5 }, { at: cut + 0.3, type: "pop", gain: 0.35 });
+      }
+      sfx.push({ at: Math.max(0, S - tOutro - 0.9), type: "rise", gain: 0.3 }, { at: S - tOutro, type: "hit", gain: 0.5 });
+      return { sfx: sfx };
+    },
+    frame: function (t) {
+      g.fillStyle = P.dark; g.fillRect(0, 0, W, H);
+      if (t < tIntro) return split(t, t, tIntro, false);
+      if (t >= S - tOutro) return split(t, t - (S - tOutro), tOutro, true);
+      var s = tl.at(t - tIntro), full = { x: 0, y: 0, w: W, h: H }, n = s.index + 1;
+      stage.render(t, s.cam, full);
+      vignette(full, 0.5);
+      PV.hud.viewfinder(g, full, { t: t, fps: E.fps, color: P.ink, recColor: P.rec, accent: P.accent, labelInk: P.dark, label: "MOVE " + (n < 10 ? "0" : "") + n, info: (NAMES[s.shot.move] || "CAM") + " · " + E.fps + " FPS" });
+      PV.hud.title(g, full, { title: s.shot.title, subtitle: s.shot.subtitle, local: s.local, dur: s.shot.dur, y: 0.715, color: P.ink, accent: P.accent, size: 176 });
+      var flash = 1 - PV.span(s.local, 0, 0.14);
+      if (flash > 0) { g.fillStyle = PV.css(P.ink, flash * 0.55); g.fillRect(0, 0, W, H); }
+    },
+  };
+})();
+</script>
+</body>
+</html>

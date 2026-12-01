@@ -1,0 +1,105 @@
+{
+  "id": "dato-grande",
+  "nombre": "Dato grande",
+  "descripcion": "Un número que cuenta hasta su valor, barras que crecen y un titular. Para métricas y reportes.",
+  "usos": [
+    "dato",
+    "noticia",
+    "marca"
+  ],
+  "redes": [
+    "linkedin",
+    "reels",
+    "shorts"
+  ],
+  "formatoNativo": "dato",
+  "miniaturaT": 2.4,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#071a2b",
+    "texto": "#f2f7fb",
+    "acento": "#2dd4bf",
+    "acento2": "#f59e0b",
+    "tenue": "#16405e",
+    "borde": "#000000",
+    "tarjeta": "#0f2d46"
+  },
+  "fuentes": {
+    "display": "Space Grotesk",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 700,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "rejilla",
+    "color": "tenue",
+    "alpha": 0.55,
+    "paso": 90
+  },
+  "textura": [
+    {
+      "tipo": "vineta",
+      "cantidad": 0.3
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 20,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "deslizar",
+    "stagger": 0.08,
+    "energia": "baja"
+  },
+  "transicion": {
+    "tipo": "fundido",
+    "dur": 0.4
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "baja",
+    "kit": "suave"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": false,
+  "datosMuestra": {
+    "titular": "Pedidos atendidos este mes",
+    "valor": 1280,
+    "unidad": "pedidos",
+    "serie": [
+      {
+        "etiqueta": "Jun",
+        "valor": 6
+      },
+      {
+        "etiqueta": "Jul",
+        "valor": 8
+      },
+      {
+        "etiqueta": "Ago",
+        "valor": 7
+      },
+      {
+        "etiqueta": "Sep",
+        "valor": 11
+      },
+      {
+        "etiqueta": "Oct",
+        "valor": 13
+      }
+    ],
+    "etiqueta": "un 18 % más que el mes anterior",
+    "pie": "Datos de ejemplo"
+  },
+  "version": 1
+}

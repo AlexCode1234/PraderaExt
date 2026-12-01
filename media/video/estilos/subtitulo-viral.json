@@ -1,0 +1,87 @@
+{
+  "id": "subtitulo-viral",
+  "nombre": "Subtítulo viral",
+  "descripcion": "Una a tres palabras enormes a la vez; la que se dice va resaltada. Para narración, consejos y noticias con voz.",
+  "usos": [
+    "narrativo",
+    "noticia",
+    "marca"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "formatoNativo": "subtitulo",
+  "miniaturaT": 3.0,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#0b0b12",
+    "texto": "#ffffff",
+    "acento": "#ffe600",
+    "acento2": "#ff2d95",
+    "tenue": "#23232e",
+    "borde": "#000000",
+    "tarjeta": "#1a1a24"
+  },
+  "fuentes": {
+    "display": "Anton",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "degradado",
+    "colores": [
+      "#1b1030",
+      "#07070c"
+    ],
+    "angulo": 90
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.05
+    },
+    {
+      "tipo": "vineta",
+      "cantidad": 0.45
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 14,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "pop",
+    "stagger": 0.06,
+    "energia": "alta"
+  },
+  "transicion": {
+    "tipo": "corte",
+    "dur": 0.2
+  },
+  "audio": {
+    "genero": "lofi",
+    "energia": "media",
+    "kit": "medio"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "texto": "Lo *importante* no es la velocidad sino la dirección que eliges",
+    "palabrasPorGrupo": 2,
+    "resalte": "caja"
+  },
+  "version": 1
+}

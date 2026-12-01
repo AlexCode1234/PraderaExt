@@ -1,0 +1,104 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-anuncio-testimonio",
+  "name": "Anuncio con testimonio",
+  "version": 1,
+  "description": "Un anuncio vertical con el testimonio de un cliente (cita, nombre y cargo), en estilo periódico y con música lo-fi, y un cierre con botón. Usa SOLO testimonios reales que te autorizaron publicar: los textos de ejemplo son ficticios. Necesita Chrome o Edge.",
+  "categoria": "Video",
+  "subcategoria": "Anuncios",
+  "vars": {
+    "CITA": {
+      "description": "Lo que dijo tu cliente (hasta 140 caracteres). Obligatorio: texto real y autorizado",
+      "default": "Con la plantilla armé mi informe en minutos y ya no copio datos a mano.",
+      "tipo": "texto-largo",
+      "etiqueta": "Lo que dijo tu cliente"
+    },
+    "AUTOR": {
+      "description": "Nombre de quien lo dijo (con su permiso)",
+      "default": "Persona de ejemplo"
+    },
+    "CARGO": {
+      "description": "Cargo o rol (opcional)",
+      "default": "Cargo de ejemplo · Empresa ficticia"
+    },
+    "RESULTADO": {
+      "description": "Cifra o logro destacado (opcional)",
+      "default": "6 h → 20 min"
+    },
+    "FRASE": {
+      "description": "Gancho inicial",
+      "default": "Lo que dicen *quienes ya lo usan*"
+    },
+    "ACCION": {
+      "description": "Texto del botón final",
+      "default": "Ver cómo funciona",
+      "etiqueta": "Botón final"
+    },
+    "DONDE": {
+      "description": "Dónde encontrarte",
+      "default": "tutienda.cl",
+      "etiqueta": "Dónde encontrarte"
+    },
+    "VARIANTE": {
+      "description": "6, 15 o 30 segundos",
+      "default": "15",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "6",
+          "etiqueta": "6 segundos"
+        },
+        {
+          "valor": "15",
+          "etiqueta": "15 segundos"
+        },
+        {
+          "valor": "30",
+          "etiqueta": "30 segundos"
+        }
+      ],
+      "etiqueta": "Duración del anuncio"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "video",
+      "title": "Renderizar el anuncio",
+      "anim": "work",
+      "scene": "guion",
+      "formato": "anuncio-testimonio",
+      "estilo": "periodico",
+      "aspecto": "9:16",
+      "musica": "lofi",
+      "params": {
+        "variante": "{{vars.VARIANTE}}",
+        "datos": {
+          "frase": "{{vars.FRASE}}",
+          "cita": "{{vars.CITA}}",
+          "autor": "{{vars.AUTOR}}",
+          "cargo": "{{vars.CARGO}}",
+          "resultado": "{{vars.RESULTADO}}",
+          "accion": "{{vars.ACCION}}",
+          "donde": "{{vars.DONDE}}"
+        }
+      },
+      "path": "~/Pradera/videos/{{date}}-testimonio.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Anuncio listo: {{steps.video}}"
+    }
+  ]
+}

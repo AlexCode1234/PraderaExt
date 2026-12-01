@@ -1,0 +1,109 @@
+{
+  "id": "vhs-retro",
+  "nombre": "VHS retro",
+  "descripcion": "Cinta VHS de los 80: seguimiento que tiembla, estela de color, líneas y ruido sobre un violeta con magenta y cian.",
+  "usos": [
+    "anuncio",
+    "marca",
+    "narrativo"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "formatoNativo": "lanzamiento",
+  "miniaturaT": 3.2,
+  "costo": "alto",
+  "paleta": {
+    "fondo": "#150a2e",
+    "texto": "#f5f0ff",
+    "acento": "#ff4fa3",
+    "acento2": "#35e0ff",
+    "tenue": "#3a1a6b",
+    "borde": "#35e0ff",
+    "tarjeta": "#241247"
+  },
+  "fuentes": {
+    "display": "Archivo Black",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "rejilla",
+    "color": "tenue",
+    "alpha": 0.7,
+    "paso": 96,
+    "grosor": 2
+  },
+  "textura": [
+    {
+      "tipo": "vhs",
+      "cantidad": 1
+    },
+    {
+      "tipo": "lineas",
+      "cantidad": 0.22
+    },
+    {
+      "tipo": "vineta",
+      "cantidad": 0.5
+    },
+    {
+      "tipo": "grano",
+      "cantidad": 0.05
+    }
+  ],
+  "caja": {
+    "borde": 3,
+    "radio": 6,
+    "sombra": {
+      "dx": 8,
+      "dy": 8,
+      "color": "#ff4fa3"
+    }
+  },
+  "textoSombra": {
+    "dx": 5,
+    "dy": 5,
+    "color": "#35e0ff"
+  },
+  "movimiento": {
+    "entrada": "deslizar",
+    "stagger": 0.09,
+    "energia": "media"
+  },
+  "transicion": {
+    "tipo": "flash",
+    "dur": 0.3
+  },
+  "audio": {
+    "genero": "chiptune",
+    "energia": "media",
+    "kit": "medio"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "producto": "Línea *Aurora*",
+    "eslogan": "Llega algo nuevo",
+    "atributos": [
+      "Diseño renovado",
+      "Más rápido",
+      "Precio de lanzamiento"
+    ],
+    "fecha": "Desde el 15 de marzo",
+    "cuenta": 3
+  },
+  "version": 1
+}

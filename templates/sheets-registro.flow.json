@@ -1,0 +1,106 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "sheets-registro",
+  "name": "Webhook → agregar fila en Google Sheets",
+  "version": 1,
+  "description": "Otro programa (un formulario, tu sistema de ventas, n8n…) le envía al bot un objeto JSON con un POST; el bot lo anota como una fila nueva al final de tu planilla de Google (cada dato va a la columna que se llama igual; si la hoja está vacía crea la cabecera) y te avisa. Antes crea la cuenta de Google en Tools y MCP → Cuentas y comparte la planilla, como Editor, con el correo de la cuenta de servicio. Si falla, te avisa el error.",
+  "categoria": "Datos",
+  "subcategoria": "Planillas",
+  "vars": {
+    "PLANILLA": {
+      "required": true,
+      "description": "Dirección o id de la planilla de Google (compartida con la cuenta de servicio)",
+      "etiqueta": "Planilla de Google"
+    },
+    "PESTANA": {
+      "description": "Pestaña donde se anota",
+      "default": "Registro",
+      "etiqueta": "Pestaña"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Llega un webhook",
+      "trigger": "webhook"
+    },
+    {
+      "id": "s1",
+      "kind": "conn",
+      "title": "Agregar la fila a la hoja",
+      "anim": "work",
+      "op": "sheets.append",
+      "account": "",
+      "sheet": "{{vars.PLANILLA}}",
+      "range": "{{vars.PESTANA}}",
+      "rows": "{{trigger.body}}",
+      "writes": true,
+      "saveAs": "agregado"
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Anoté {{steps.agregado.agregadas}} fila(s) en la hoja «{{vars.PESTANA}}»"
+    }
+  ],
+  "flows": [
+    {
+      "id": "principal",
+      "name": "Anotar en la hoja",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Llega un webhook",
+          "trigger": "webhook"
+        },
+        {
+          "id": "s1",
+          "kind": "conn",
+          "title": "Agregar la fila a la hoja",
+          "anim": "work",
+          "op": "sheets.append",
+          "account": "",
+          "sheet": "{{vars.PLANILLA}}",
+          "range": "{{vars.PESTANA}}",
+          "rows": "{{trigger.body}}",
+          "writes": true,
+          "saveAs": "agregado"
+        },
+        {
+          "id": "s2",
+          "kind": "notify",
+          "title": "Avisar",
+          "anim": "celebrate",
+          "message": "Anoté {{steps.agregado.agregadas}} fila(s) en la hoja «{{vars.PESTANA}}»"
+        }
+      ]
+    },
+    {
+      "id": "si-falla",
+      "name": "Si algo falla",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Falló un flujo",
+          "trigger": "error"
+        },
+        {
+          "id": "s1",
+          "kind": "notify",
+          "title": "Avisar el error",
+          "anim": "wave",
+          "level": "error",
+          "message": "«{{trigger.flow}}» falló en la tarjeta «{{trigger.step}}»: {{trigger.error}}"
+        }
+      ]
+    }
+  ],
+  "onError": {
+    "flow": "si-falla"
+  }
+}

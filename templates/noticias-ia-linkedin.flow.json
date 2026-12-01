@@ -1,0 +1,218 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "noticias-ia-linkedin",
+  "name": "Noticias de IA → LinkedIn",
+  "version": 1,
+  "description": "Cada mañana recorre tus fuentes, guarda las noticias en la base de datos, se queda con las de IA de hoy, elige una al azar, la redacta con humor, le genera una imagen y la publica en LinkedIn.",
+  "categoria": "Redes",
+  "subcategoria": "LinkedIn",
+  "vars": {
+    "FUENTES": {
+      "description": "Sitios o canales RSS a revisar, separados por coma o uno por línea",
+      "default": "https://huggingface.co/blog/feed.xml, https://simonwillison.net/atom/everything/",
+      "tipo": "texto-largo",
+      "etiqueta": "Sitios o canales RSS",
+      "grupo": "Fuentes"
+    },
+    "TONO": {
+      "description": "Cómo quieres que suene la publicación",
+      "default": "humor liviano y cercano, en español de Chile, sin burlarse de nadie",
+      "etiqueta": "Tono"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Todos los días 09:00",
+      "trigger": "cron",
+      "cron": "0 9 * * *"
+    },
+    {
+      "id": "s1",
+      "kind": "logic",
+      "title": "Fuentes escritas a filas",
+      "op": "split",
+      "value": "{{vars.FUENTES}}",
+      "field": "url",
+      "saveAs": "nuevas_fuentes"
+    },
+    {
+      "id": "s2",
+      "kind": "db",
+      "title": "Guardar fuentes en la base",
+      "anim": "work",
+      "op": "insert",
+      "connection": "pradera",
+      "table": "fuentes",
+      "rows": "{{steps.nuevas_fuentes}}",
+      "key": "url",
+      "mode": "ignore",
+      "writes": true
+    },
+    {
+      "id": "s3",
+      "kind": "db",
+      "title": "Leer fuentes de la base",
+      "anim": "walk",
+      "op": "select",
+      "connection": "pradera",
+      "table": "fuentes",
+      "limit": 100,
+      "saveAs": "fuentes"
+    },
+    {
+      "id": "s4",
+      "kind": "logic",
+      "title": "Por cada fuente",
+      "op": "each",
+      "rows": "{{steps.fuentes}}",
+      "saveAs": "fuente",
+      "onError": "skip",
+      "ms": 1500,
+      "max": 50
+    },
+    {
+      "id": "s5",
+      "kind": "web",
+      "title": "Sacar noticias",
+      "anim": "walk",
+      "op": "articles",
+      "url": "{{steps.fuente.url}}",
+      "limit": 30,
+      "saveAs": "noticias",
+      "retries": 1
+    },
+    {
+      "id": "s6",
+      "kind": "db",
+      "title": "Guardar noticias",
+      "anim": "work",
+      "op": "insert",
+      "connection": "pradera",
+      "table": "noticias",
+      "rows": "{{steps.noticias}}",
+      "key": "url",
+      "mode": "ignore",
+      "extra": {
+        "fecha_ingesta": "{{date}}"
+      },
+      "writes": true
+    },
+    {
+      "id": "s7",
+      "kind": "logic",
+      "title": "Fin del ciclo",
+      "op": "endEach",
+      "value": "{{steps.noticias}}",
+      "saveAs": "todas"
+    },
+    {
+      "id": "s8",
+      "kind": "logic",
+      "title": "Solo las de hoy",
+      "op": "filter",
+      "rows": "{{steps.todas}}",
+      "field": "fecha",
+      "cmp": ">=",
+      "value": "{{date}}",
+      "saveAs": "de_hoy"
+    },
+    {
+      "id": "s9",
+      "kind": "ai",
+      "title": "¿Cuáles son de IA?",
+      "anim": "work",
+      "memory": {
+        "name": "noticias-ia",
+        "mode": "new"
+      },
+      "saveAs": "ia_hoy",
+      "prompt": "De esta lista de noticias devuelve SOLO un JSON array con las que tratan de inteligencia artificial (modelos nuevos, agentes, skills, MCP, herramientas o avances de IA en general). Conserva cada objeto tal cual, con sus campos titulo, url, fecha, resumen y fuente. Si ninguna es de IA devuelve [].\n\n{{steps.de_hoy}}"
+    },
+    {
+      "id": "s10",
+      "kind": "logic",
+      "title": "¿Hay alguna?",
+      "op": "if",
+      "expr": "{{steps.ia_hoy}}",
+      "then": "s11",
+      "else": "s17"
+    },
+    {
+      "id": "s11",
+      "kind": "logic",
+      "title": "Elegir una al azar",
+      "op": "pick",
+      "rows": "{{steps.ia_hoy}}",
+      "how": "random",
+      "saveAs": "elegida"
+    },
+    {
+      "id": "s12",
+      "kind": "ai",
+      "title": "Redactar con humor",
+      "anim": "work",
+      "memory": {
+        "name": "noticias-ia-posts",
+        "mode": "use",
+        "window": 6
+      },
+      "saveAs": "texto",
+      "prompt": "Escribe una publicación para LinkedIn sobre esta noticia de IA. Tono: {{vars.TONO}}. Máximo 900 caracteres, 2 o 3 párrafos cortos, cuenta el hecho con exactitud (no inventes datos), cierra con una pregunta y termina con el enlace de la noticia y 3 hashtags. No repitas chistes de tus publicaciones anteriores. Devuelve solo el texto.\n\nTítulo: {{steps.elegida.titulo}}\nResumen: {{steps.elegida.resumen}}\nFuente: {{steps.elegida.fuente}}\nEnlace: {{steps.elegida.url}}"
+    },
+    {
+      "id": "s13",
+      "kind": "llm",
+      "title": "Idear la imagen",
+      "anim": "work",
+      "saveAs": "idea_imagen",
+      "prompt": "Describe en inglés, en una sola frase de máximo 60 palabras, una ilustración divertida y limpia (estilo flat, colores pastel, sin texto ni logos ni personas reales) que represente esta noticia: {{steps.elegida.titulo}}. Devuelve solo la frase."
+    },
+    {
+      "id": "s14",
+      "kind": "image",
+      "title": "Generar la imagen",
+      "anim": "work",
+      "prompt": "{{steps.idea_imagen}}",
+      "size": "1536x1024",
+      "path": "~/Pradera/noticias/{{date}}.png",
+      "saveAs": "imagen",
+      "writes": true
+    },
+    {
+      "id": "s15",
+      "kind": "notify",
+      "title": "Publicar en LinkedIn",
+      "anim": "celebrate",
+      "channel": "linkedin",
+      "message": "{{steps.texto}}",
+      "image": "{{steps.imagen}}",
+      "writes": true,
+      "saveAs": "publicado"
+    },
+    {
+      "id": "s16",
+      "kind": "db",
+      "title": "Anotar lo publicado",
+      "op": "insert",
+      "connection": "pradera",
+      "table": "publicaciones",
+      "rows": "{{steps.elegida}}",
+      "extra": {
+        "publicada_el": "{{date}}"
+      },
+      "key": "url",
+      "mode": "ignore",
+      "writes": true,
+      "next": null
+    },
+    {
+      "id": "s17",
+      "kind": "notify",
+      "title": "Sin noticias de IA hoy",
+      "anim": "sleep",
+      "message": "Revisé {{steps.fuentes.length}} fuentes y hoy no hay noticias de IA nuevas"
+    }
+  ]
+}

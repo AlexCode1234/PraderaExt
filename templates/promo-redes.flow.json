@@ -1,0 +1,157 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "promo-redes",
+  "name": "Promo para redes (video + Facebook e Instagram, con tu aprobación)",
+  "version": 1,
+  "description": "Tú escribes el tema de la promoción en la entrada TEMA (no lee ningún RSS por su cuenta). Le das un tema y tus imágenes: la IA escribe el guion, ElevenLabs lo narra, Pradera dibuja el video vertical con tus imágenes y capturas, la IA (o tu texto fijo) escribe el texto de la publicación y, ANTES de tocar nada, te muestra todo para que apruebes. Si apruebas, abre el compositor de Facebook y el de Instagram en un navegador donde TÚ ya iniciaste sesión, sube el video, escribe el texto y SE DETIENE: el botón Publicar lo pulsas tú. Pradera nunca escribe usuarios ni contraseñas ni salta verificaciones. Necesita una conexión «ElevenLabs» (Tools y MCP) y Chrome o Edge. Los selectores de Facebook e Instagram son una base que hay que ajustar: no se probaron contra los sitios reales.",
+  "categoria": "Redes",
+  "subcategoria": "Promoción",
+  "vars": {
+    "TEMA": {
+      "required": true,
+      "description": "De qué trata la promoción (producto, servicio, novedad). Solo lo que sea verdad",
+      "tipo": "texto-largo",
+      "etiqueta": "De qué trata la promoción"
+    },
+    "IMAGEN": {
+      "description": "Ruta de una imagen tuya para la primera escena (png, jpg o webp)",
+      "tipo": "archivo",
+      "etiqueta": "Imagen tuya",
+      "grupo": "Fuentes"
+    },
+    "CAPTURA": {
+      "description": "Ruta de una captura de pantalla tuya para las escenas del medio",
+      "tipo": "archivo",
+      "etiqueta": "Captura de pantalla tuya",
+      "grupo": "Fuentes"
+    },
+    "TEXTO_FIJO": {
+      "description": "Opcional: si lo escribes, es el texto de la publicación tal cual (la IA no lo cambia)",
+      "default": "",
+      "tipo": "texto-largo",
+      "etiqueta": "Texto fijo de la publicación",
+      "grupo": "Fuentes"
+    },
+    "TONO": {
+      "description": "Cómo debe sonar",
+      "default": "directo y cercano, en español de Chile",
+      "etiqueta": "Tono",
+      "grupo": "Fuentes"
+    },
+    "CONEXION_ELEVEN": {
+      "description": "Tu conexión ElevenLabs para la voz y la música; si no eliges ninguna, usa la primera que tengas",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "eleven",
+      "etiqueta": "Conexión ElevenLabs (voz y música)",
+      "grupo": "Voz y música",
+      "vacio": "La primera de ElevenLabs"
+    },
+    "PERFIL": {
+      "description": "Carpeta del perfil de navegador donde ya iniciaste sesión (una por red: se agrega /facebook e /instagram)",
+      "default": "~/Pradera/perfiles/redes",
+      "tipo": "carpeta",
+      "etiqueta": "Perfil de navegador",
+      "grupo": "Publicación"
+    },
+    "URL_FACEBOOK": {
+      "description": "Página donde se crea una publicación en Facebook",
+      "default": "https://www.facebook.com/",
+      "tipo": "url",
+      "etiqueta": "Dirección de Facebook",
+      "grupo": "Avanzado"
+    },
+    "URL_INSTAGRAM": {
+      "description": "Página donde se crea una publicación en Instagram",
+      "default": "https://www.instagram.com/",
+      "tipo": "url",
+      "etiqueta": "Dirección de Instagram",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "llm",
+      "title": "Escribir el guion",
+      "anim": "work",
+      "saveAs": "guion",
+      "prompt": "Escribe el guion de un video corto vertical para redes sobre: {{vars.TEMA}}. Tono: {{vars.TONO}}.\nDevuelve SOLO un JSON (sin texto antes ni después, sin ```) con esta forma exacta, reemplazando lo que está entre < >:\n{\"estilo\":\"dato-grande\",\"aspecto\":\"9:16\",\"red\":\"reels\",\"subtitulos\":{\"modo\":\"frase\"},\"escenas\":[{\"formato\":\"imagen-fondo\",\"voz\":\"<frase 1: el gancho>\",\"datos\":{\"imagen\":\"{{vars.IMAGEN}}\",\"texto\":\"<frase 1, con UNA palabra entre *asteriscos*>\"}},{\"formato\":\"captura\",\"voz\":\"<frase 2>\",\"datos\":{\"imagen\":\"{{vars.CAPTURA}}\",\"titulo\":\"<frase 2, con UNA palabra entre *asteriscos*>\"}},{\"formato\":\"captura\",\"voz\":\"<frase 3>\",\"datos\":{\"imagen\":\"{{vars.CAPTURA}}\",\"titulo\":\"<frase 3, con UNA palabra entre *asteriscos*>\",\"marco\":\"tableta\"}},{\"formato\":\"cta\",\"voz\":\"<frase 4: el cierre>\",\"datos\":{\"texto\":\"<el cierre, con UNA palabra entre *asteriscos*>\",\"accion\":\"<2 o 3 palabras>\"}}]}\nReglas: cada frase de 4 a 9 palabras, escrita para decirse en voz alta, en español de Chile. No inventes cifras, precios, plazos ni promesas: usa solo lo que dice el tema. No uses emojis. Deja las rutas de las imágenes tal cual."
+    },
+    {
+      "id": "s2",
+      "kind": "video",
+      "title": "Narrar con ElevenLabs y dibujar el video",
+      "anim": "work",
+      "scene": "guion",
+      "guion": "{{steps.guion}}",
+      "narrar": "si",
+      "narrarCon": "{{vars.CONEXION_ELEVEN}}",
+      "path": "~/Pradera/videos/{{date}}-promo.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s3",
+      "kind": "llm",
+      "title": "Escribir el texto de la publicación",
+      "anim": "work",
+      "saveAs": "texto",
+      "prompt": "Escribe el texto de una publicación para Facebook e Instagram que acompaña un video sobre: {{vars.TEMA}}. Tono: {{vars.TONO}}.\nMáximo 350 caracteres, en español de Chile, 1 o 2 frases y a lo más 3 hashtags. No inventes cifras, precios, plazos ni promesas. No uses emojis.\nSi el siguiente texto NO está vacío, respóndelo tal cual, sin cambiar nada: {{vars.TEXTO_FIJO}}\nDevuelve SOLO el texto de la publicación."
+    },
+    {
+      "id": "s4",
+      "kind": "logic",
+      "op": "approve",
+      "title": "¿Abro el compositor con esto?",
+      "anim": "idle",
+      "timeout": 900,
+      "message": "Video: {{steps.video}}\n\nTexto de la publicación:\n{{steps.texto}}\n\nSi apruebas, se abre el compositor de Facebook y el de Instagram con el video y este texto. NO se publica nada: el botón Publicar lo pulsas tú. Si rechazas, el flujo termina aquí."
+    },
+    {
+      "id": "s5",
+      "kind": "web",
+      "op": "compose",
+      "title": "Preparar Facebook",
+      "anim": "work",
+      "url": "{{vars.URL_FACEBOOK}}",
+      "perfil": "{{vars.PERFIL}}/facebook",
+      "archivo": "{{steps.video}}",
+      "texto": "{{steps.texto}}",
+      "selectorArchivo": "input[type=file]",
+      "selectorTexto": "[contenteditable=true][role=textbox]",
+      "publicar": "",
+      "saveAs": "facebook",
+      "writes": true
+    },
+    {
+      "id": "s6",
+      "kind": "web",
+      "op": "compose",
+      "title": "Preparar Instagram",
+      "anim": "work",
+      "url": "{{vars.URL_INSTAGRAM}}",
+      "perfil": "{{vars.PERFIL}}/instagram",
+      "archivo": "{{steps.video}}",
+      "texto": "{{steps.texto}}",
+      "selectorArchivo": "input[type=file]",
+      "selectorTexto": "[contenteditable=true]",
+      "publicar": "",
+      "saveAs": "instagram",
+      "writes": true
+    },
+    {
+      "id": "s7",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Compositores listos con el video {{steps.video}}. Revisa y pulsa Publicar tú. Facebook: {{steps.facebook.nota}} Instagram: {{steps.instagram.nota}}"
+    }
+  ]
+}

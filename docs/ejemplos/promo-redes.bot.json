@@ -1,0 +1,17 @@
+{
+ "schema": "pradera.bot/1",
+ "id": "locutora-promo",
+ "name": "Locutora",
+ "kind": "gata",
+ "model": { "file": "gata.glb", "anims": ["idle", "walk", "work", "sleep", "celebrate", "wave"] },
+ "engine": "claude",
+ "vars": {
+  "TEMA": "Describe aquí la promoción (solo lo que sea verdad)",
+  "IMAGEN": "~/Pradera/imagenes/portada.png",
+  "CAPTURA": "~/Pradera/imagenes/captura.png",
+  "TEXTO_FIJO": "",
+  "CONEXION_ELEVEN": "",
+  "PERFIL": "~/Pradera/perfiles/redes"
+ },
+ "template": { "id": "promo-redes", "version": 1 }
+}

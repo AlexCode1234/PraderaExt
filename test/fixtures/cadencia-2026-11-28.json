@@ -1,0 +1,245 @@
+{
+ "nota": "Estado real de Pradera del 2026-11-28 (state.vscdb + publicaciones/cadencia.json), anonimizado: marca y cuentas con ids ficticios; sin textos, variables ni secretos.",
+ "gruposCuentas": [
+  {
+   "id": "marca-1",
+   "nombre": "Marca",
+   "cuentas": {
+    "linkedin": "linkedin:canal",
+    "instagram": "instagram-marca",
+    "threads": "threads-marca",
+    "tiktok": "tiktok-marca",
+    "youtube": "youtube-marca"
+   }
+  }
+ ],
+ "marcas": {
+  "cadenciaInicialHecha": true,
+  "cadenciaReparadaHecha": true
+ },
+ "bots": [
+  {
+   "id": "4fd89542",
+   "name": "Lia",
+   "template": {
+    "id": "historia-con-personajes",
+    "version": 1
+   },
+   "conHorario": false,
+   "tarjetaPara": [],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "de57b782",
+   "name": "Homura",
+   "template": {
+    "id": "video-diario-tecnologia",
+    "version": 26
+   },
+   "grupoCuentas": "marca-1",
+   "publicacion": "juez",
+   "conHorario": true,
+   "tarjetaPara": [
+    "linkedin",
+    "instagram",
+    "tiktok",
+    "threads",
+    "youtube"
+   ],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "preferidas": [
+       "20:30"
+      ],
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "395be3df",
+   "name": "Nieve",
+   "template": {
+    "id": "sonido-para-video",
+    "version": 1
+   },
+   "conHorario": true,
+   "tarjetaPara": [],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "a1fe93e2",
+   "name": "lunita",
+   "template": {
+    "id": "lunita-ia-explicada",
+    "version": 15
+   },
+   "grupoCuentas": "marca-1",
+   "conHorario": true,
+   "tarjetaPara": [
+    "linkedin"
+   ],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "preferidas": [
+       "08:30"
+      ],
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "b5f48b2b",
+   "name": "bruno",
+   "template": {
+    "id": "objetivo-b5f48b2b",
+    "version": 3
+   },
+   "conHorario": false,
+   "tarjetaPara": [],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "audio2911",
+   "name": "Homura - muestra de audio",
+   "template": {
+    "id": "homura-muestra-audio-20261120",
+    "version": 1
+   },
+   "conHorario": false,
+   "tarjetaPara": [],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "fb11491f",
+   "name": "Bruno",
+   "template": {
+    "id": "bruno-taller",
+    "version": 6
+   },
+   "grupoCuentas": "marca-1",
+   "publicacion": "juez",
+   "conHorario": true,
+   "tarjetaPara": [
+    "linkedin",
+    "instagram",
+    "tiktok",
+    "threads",
+    "youtube"
+   ],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  },
+  {
+   "id": "61c19220",
+   "name": "Canelo",
+   "template": {
+    "id": "canelo-arquitectura",
+    "version": 5
+   },
+   "grupoCuentas": "marca-1",
+   "publicacion": "juez",
+   "conHorario": true,
+   "tarjetaPara": [
+    "linkedin",
+    "instagram",
+    "tiktok",
+    "threads",
+    "youtube"
+   ],
+   "cadencia": {
+    "canales": {
+     "linkedin": {
+      "horas": [
+       "08:30",
+       "20:30"
+      ],
+      "modo": "revision",
+      "compartida": "linkedin-personal"
+     }
+    }
+   }
+  }
+ ],
+ "producciones": {
+  "4fd89542|prod|2026-11-28|1": {
+   "at": "2026-11-28T20:30:01.289Z",
+   "estado": "lanzada"
+  },
+  "b5f48b2b|prod|2026-11-28|1": {
+   "at": "2026-11-28T20:30:01.289Z",
+   "estado": "lanzada"
+  },
+  "audio2911|prod|2026-11-28|1": {
+   "at": "2026-11-28T20:30:01.289Z",
+   "estado": "lanzada"
+  }
+ }
+}

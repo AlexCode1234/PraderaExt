@@ -1,0 +1,889 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-diario-tecnologia",
+  "name": "Video diario de tecnología e IA",
+  "version": 2,
+  "description": "Todos los días a las 09:00 lee canales RSS de tecnología e IA, elige UNA noticia (variando de tema respecto de la última semana) y hace un video vertical con voz y subtítulos. Para que el público no se aburra, el CÓDIGO fija cada día cómo se ve (rotación por fecha, sin repetir lo de los últimos 14 días): tipo de pieza (noticia con imágenes y lámina · explicación con pantalla dividida y terminal · antes y después con comparador · historia corta con personajes animados · dato grande con atmósfera · pixel art), estilo de casa, paleta, ritmo, música y atmósfera. La IA dirige el guion escena a escena con ese plan como restricciones; el motor lo impone y deja el plan de dirección como texto junto al video. Imágenes locales (hasta 3, de a una) si Imagen local está configurada. Control de calidad automático con la hoja de contacto: si el video queda quieto, con texto cortado o personajes superpuestos, NO se publica ese día y te avisa con el motivo. Por defecto pide tu aprobación antes de publicar; si nadie responde en 6 horas, no publica.",
+  "vars": {
+    "FUENTES": {
+      "description": "De dónde toma las noticias: canales RSS de tecnología e IA, uno por línea o separados por coma (ya vienen varios que responden y traen noticias del día)",
+      "default": "https://www.xataka.com/tag/inteligencia-artificial/rss2.xml, https://www.genbeta.com/tag/inteligencia-artificial/rss2.xml, https://hipertextual.com/feed, https://techcrunch.com/category/artificial-intelligence/feed/, https://www.theverge.com/rss/ai-artificial-intelligence/index.xml, https://www.wired.com/feed/tag/ai/latest/rss",
+      "tipo": "texto-largo",
+      "etiqueta": "Canales RSS",
+      "grupo": "Fuentes"
+    },
+    "TONO": {
+      "description": "Enfoque del guion y del post: mecanismo, ejemplo y límites. La fuente va solo en el texto de la publicación.",
+      "default": "técnico y explicativo, preciso y accesible en español; explica cómo funciona, un ejemplo concreto y los límites, distinguiendo anuncios de mediciones",
+      "etiqueta": "Tono",
+      "grupo": "Fuentes"
+    },
+    "DURACION": {
+      "description": "Cuánto dura el video, aproximadamente, en segundos (de 30 a 45)",
+      "default": "38",
+      "tipo": "numero",
+      "etiqueta": "Duración (segundos)",
+      "grupo": "Fuentes"
+    },
+    "ASPECTO": {
+      "description": "La forma del video según dónde lo vas a publicar",
+      "default": "9:16",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "9:16",
+          "etiqueta": "Vertical 9:16 (reels, shorts)"
+        },
+        {
+          "valor": "1:1",
+          "etiqueta": "Cuadrado 1:1"
+        },
+        {
+          "valor": "4:5",
+          "etiqueta": "Retrato 4:5"
+        },
+        {
+          "valor": "16:9",
+          "etiqueta": "Horizontal 16:9"
+        }
+      ],
+      "etiqueta": "Formato del video",
+      "grupo": "Fuentes"
+    },
+    "VOZ": {
+      "description": "Quién narra: elige tu conexión de voz (por ejemplo ElevenLabs). Si no eliges ninguna, narra la voz del equipo, gratis y sin internet.",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "voz",
+      "etiqueta": "Voz de la narración",
+      "grupo": "Voz y música",
+      "vacio": "La voz del equipo"
+    },
+    "VOZ_ID": {
+      "description": "Elige una voz guardada por nombre o escribe su nombre o ID. Se conserva en la conexión para reutilizarla.",
+      "default": "",
+      "tipo": "voz",
+      "de": "VOZ",
+      "etiqueta": "Qué voz usa",
+      "grupo": "Voz y música",
+      "vacio": "La de la conexión"
+    },
+    "VOCES": {
+      "description": "Elige Valeria, Olivia u otras voces guardadas por nombre para los personajes. Los IDs se conservan para ejecutarlas.",
+      "default": "",
+      "etiqueta": "Voces de los personajes",
+      "grupo": "Voz y música",
+      "tipo": "voces",
+      "de": "VOZ"
+    },
+    "ELEVEN": {
+      "description": "ElevenLabs para componer música instrumental de calidad. Al elegirlo, cualquier error se muestra y el flujo se conserva: nunca se cambia en silencio al sintetizador local.",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "musica",
+      "mismaQue": "VOZ",
+      "etiqueta": "Música de fondo",
+      "grupo": "Voz y música",
+      "vacio": "Música generada por Pradera"
+    },
+    "EFECTOS": {
+      "description": "«Sí»: busca un efecto de sonido libre (Openverse, licencia comercial) y lo suena en cada cambio de escena, guardando su crédito. «No»: sin efectos de archivo",
+      "default": "no",
+      "tipo": "si-no",
+      "etiqueta": "Efectos de sonido",
+      "grupo": "Voz y música"
+    },
+    "PRESENTADOR": {
+      "description": "Opcional: la imagen de un presentador. Solo los días de «explicación» la usan; vacío = sin presentador",
+      "default": "",
+      "tipo": "archivo",
+      "etiqueta": "Imagen del presentador",
+      "grupo": "Avanzado"
+    },
+    "APROBAR": {
+      "description": "«Sí»: antes de publicar te pide aprobación (y si nadie responde, no publica). «No»: publica directo",
+      "default": "si",
+      "tipo": "si-no",
+      "etiqueta": "Pedir aprobación antes de publicar",
+      "grupo": "Publicación"
+    },
+    "PUBLICAR": {
+      "description": "Cómo publicar: api (sube el video por la API de LinkedIn) · navegador (abre el compositor de LinkedIn y tú pulsas Publicar) · ninguno (solo arma el video, el plan y la hoja)",
+      "default": "api",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "api",
+          "etiqueta": "Por la API de LinkedIn (sube el video)"
+        },
+        {
+          "valor": "navegador",
+          "etiqueta": "Abrir el compositor de LinkedIn (tú pulsas Publicar)"
+        },
+        {
+          "valor": "ninguno",
+          "etiqueta": "Solo armar el video, el plan y la hoja"
+        }
+      ],
+      "etiqueta": "Cómo publicar",
+      "grupo": "Publicación"
+    },
+    "PERFIL": {
+      "description": "Carpeta del perfil donde ya iniciaste sesión en LinkedIn (solo si publicas con el navegador)",
+      "default": "~/Pradera/perfiles/linkedin",
+      "tipo": "carpeta",
+      "etiqueta": "Perfil de navegador de LinkedIn",
+      "grupo": "Publicación"
+    },
+    "FECHA": {
+      "description": "Solo para pruebas: una fecha AAAA-MM-DD con la que se calcula el plan de rotación. Vacío = hoy",
+      "default": "",
+      "etiqueta": "Fecha de prueba",
+      "grupo": "Avanzado"
+    },
+    "ENFOQUE": {
+      "description": "Técnico prioriza explicaciones, imágenes de IA y comparaciones; creativo conserva historias y pixel art según el día.",
+      "default": "creativo",
+      "tipo": "opcion",
+      "etiqueta": "Enfoque del contenido",
+      "grupo": "Fuentes",
+      "opciones": [
+        {
+          "valor": "tecnico",
+          "etiqueta": "Técnico y explicativo"
+        },
+        {
+          "valor": "creativo",
+          "etiqueta": "Rotación creativa"
+        }
+      ]
+    }
+  },
+  "flows": [
+    {
+      "id": "principal",
+      "name": "Video diario",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Todos los días a las 09:00 (o a mano)",
+          "trigger": "cron",
+          "cron": "0 9 * * *"
+        },
+        {
+          "id": "h1",
+          "kind": "var",
+          "title": "Lo que ya se hizo",
+          "op": "get",
+          "key": "historial_video",
+          "default": [],
+          "saveAs": "historial"
+        },
+        {
+          "id": "h2",
+          "kind": "var",
+          "title": "Noticias ya publicadas",
+          "op": "get",
+          "key": "publicadas",
+          "default": [],
+          "saveAs": "publicadas"
+        },
+        {
+          "id": "h3",
+          "kind": "logic",
+          "title": "Plan del día (rotación por código)",
+          "op": "plan-dia",
+          "modo": "plan",
+          "fecha": "{{vars.FECHA}}",
+          "usados": "{{steps.historial}}",
+          "voces": "{{vars.VOCES}}",
+          "presentador": "{{vars.PRESENTADOR}}",
+          "duracion": "{{vars.DURACION}}",
+          "saveAs": "plan",
+          "enfoque": "{{vars.ENFOQUE}}"
+        },
+        {
+          "id": "n1",
+          "kind": "logic",
+          "title": "Canales a filas",
+          "op": "split",
+          "value": "{{vars.FUENTES}}",
+          "field": "url",
+          "saveAs": "fuentes"
+        },
+        {
+          "id": "n2",
+          "kind": "logic",
+          "title": "Desde ayer",
+          "op": "date",
+          "action": "add",
+          "days": -1,
+          "saveAs": "desde"
+        },
+        {
+          "id": "n3",
+          "kind": "logic",
+          "title": "Por cada canal",
+          "op": "each",
+          "rows": "{{steps.fuentes}}",
+          "saveAs": "fuente",
+          "onError": "skip",
+          "ms": 500,
+          "max": 12
+        },
+        {
+          "id": "n4",
+          "kind": "web",
+          "title": "Leer noticias",
+          "anim": "walk",
+          "op": "articles",
+          "url": "{{steps.fuente.url}}",
+          "limit": 15,
+          "saveAs": "noticias",
+          "retries": 1
+        },
+        {
+          "id": "n5",
+          "kind": "logic",
+          "title": "Fin del ciclo",
+          "op": "endEach",
+          "value": "{{steps.noticias}}",
+          "saveAs": "todas"
+        },
+        {
+          "id": "n6",
+          "kind": "db",
+          "title": "Guardar las noticias en la base local",
+          "op": "insert",
+          "table": "noticias_tech",
+          "rows": "{{steps.todas}}",
+          "key": "url",
+          "mode": "ignore",
+          "create": true,
+          "extra": {
+            "recogida": "{{date}}"
+          },
+          "writes": true
+        },
+        {
+          "id": "n7",
+          "kind": "db",
+          "title": "Solo las de las últimas 24 a 36 horas",
+          "op": "query",
+          "sql": "SELECT titulo, url, fecha, resumen, fuente FROM noticias_tech WHERE fecha >= ? ORDER BY fecha DESC LIMIT 80",
+          "params": [
+            "{{steps.desde}}"
+          ],
+          "saveAs": "recientes"
+        },
+        {
+          "id": "n8",
+          "kind": "logic",
+          "title": "Quitar las ya publicadas",
+          "op": "merge",
+          "rows": "{{steps.recientes}}",
+          "mode": "except",
+          "on": "url",
+          "saveAs": "candidatas",
+          "with": "{{steps.publicadas}}"
+        },
+        {
+          "id": "n9",
+          "kind": "logic",
+          "title": "Quedarse con lo necesario",
+          "op": "fields",
+          "rows": "{{steps.candidatas}}",
+          "keep": [
+            "titulo",
+            "url",
+            "fecha",
+            "resumen",
+            "fuente"
+          ],
+          "saveAs": "lista"
+        },
+        {
+          "id": "e1",
+          "kind": "ai",
+          "title": "Elegir UNA noticia (variando el tema)",
+          "anim": "work",
+          "memory": {
+            "name": "video-diario-eleccion",
+            "mode": "new"
+          },
+          "saveAs": "elegida",
+          "prompt": "De esta lista de noticias elige UNA de tecnología o inteligencia artificial (modelos, agentes, herramientas, empresas, hardware, regulación), la más interesante para profesionales. El video de hoy es de tipo «{{steps.plan.tipoNombre}}» ({{steps.plan.idea}}): prefiere una noticia que se preste a eso (un dato o cifra real para «dato grande»; un cambio de antes a ahora para «antes y después»; algo que se explique en pasos para «explicación»; algo con humor o personajes para «historia»). VARÍA EL TEMA: no elijas uno parecido a los de los últimos 7 días: {{steps.plan.temasRecientes}}. No inventes ni cambies datos. Devuelve SOLO un objeto JSON con las claves titulo, url, fuente, resumen (copiadas tal cual de la lista) y tema (2 a 4 palabras en minúsculas que resuman de qué trata, por ejemplo «agentes de código» o «chips de ia»). Si no hay ninguna que sirva devuelve {}.\n\nNoticias:\n{{steps.lista}}"
+        },
+        {
+          "id": "e2",
+          "kind": "logic",
+          "title": "¿Hay noticia?",
+          "op": "if",
+          "expr": "{{steps.elegida.url}}",
+          "then": "d1",
+          "else": "z1"
+        },
+        {
+          "id": "d1",
+          "kind": "logic",
+          "title": "¿Historia con personajes o video?",
+          "op": "switch",
+          "value": "{{steps.plan.operacion}}",
+          "cases": [
+            {
+              "label": "Historia con personajes",
+              "equals": "historia",
+              "to": "d3"
+            }
+          ],
+          "default": "d2"
+        },
+        {
+          "id": "d2",
+          "kind": "director",
+          "title": "Dirigir el video del día",
+          "anim": "work",
+          "op": "video",
+          "datos": "Título: {{steps.elegida.titulo}}\nResumen: {{steps.elegida.resumen}}\nFuente: {{steps.elegida.fuente}}\nEnlace: {{steps.elegida.url}}",
+          "objetivo": "informar",
+          "duracion": "{{vars.DURACION}}",
+          "aspecto": "{{vars.ASPECTO}}",
+          "tono": "{{vars.TONO}}",
+          "presentador": "{{steps.plan.presentadorImagen}}",
+          "maxImagenes": 3,
+          "imagenesLocales": "auto",
+          "revisar": "si",
+          "plan": "{{steps.plan}}",
+          "semilla": "{{steps.plan.semilla}}",
+          "saveAs": "dir",
+          "next": "i1"
+        },
+        {
+          "id": "d3",
+          "kind": "director",
+          "title": "Escribir la historia con personajes del día",
+          "anim": "work",
+          "op": "historia",
+          "premisa": "Explica técnicamente esta noticia con personajes originales: hecho, mecanismo, ejemplo concreto, límites y conclusión útil. Sin inventar cifras ni citas. No narres ni dibujes la fuente, su sitio o enlaces: la referencia solo va en el texto de la publicación.\nTítulo: {{steps.elegida.titulo}}\nResumen: {{steps.elegida.resumen}}",
+          "elenco": "{{steps.plan.elenco}}",
+          "tono": "{{vars.TONO}}",
+          "duracion": "{{vars.DURACION}}",
+          "aspecto": "{{vars.ASPECTO}}",
+          "maxImagenes": 3,
+          "imagenesLocales": "auto",
+          "plan": "{{steps.plan}}",
+          "semilla": "{{steps.plan.semilla}}",
+          "saveAs": "dir"
+        },
+        {
+          "id": "i1",
+          "kind": "logic",
+          "title": "Por cada imagen pedida (de a una)",
+          "op": "each",
+          "rows": "{{steps.dir.imagenes}}",
+          "saveAs": "pedida",
+          "onError": "skip",
+          "ms": 1000,
+          "max": 3
+        },
+        {
+          "id": "i2",
+          "kind": "localimage",
+          "title": "Generar la imagen en este equipo",
+          "anim": "work",
+          "prompt": "{{steps.pedida.prompt}}",
+          "preset": "{{vars.ASPECTO}}",
+          "path": "~/Pradera/video-diario/{{steps.plan.fecha}}-escena-{{steps.pedida.escena}}.png",
+          "saveAs": "imagen",
+          "writes": true
+        },
+        {
+          "id": "i3",
+          "kind": "logic",
+          "title": "Fin del ciclo de imágenes",
+          "op": "endEach",
+          "value": "{{steps.imagen}}",
+          "saveAs": "imgs"
+        },
+        {
+          "id": "m1",
+          "kind": "logic",
+          "title": "¿Hay conexión ElevenLabs para la música?",
+          "op": "if",
+          "expr": "{{vars.ELEVEN}}",
+          "then": "m2",
+          "else": "m3"
+        },
+        {
+          "id": "m2",
+          "kind": "eleven",
+          "title": "Componer la música del día",
+          "anim": "work",
+          "op": "musica",
+          "connection": "{{vars.ELEVEN}}",
+          "text": "{{steps.dir.musica.descripcion}}",
+          "seconds": 45,
+          "instrumental": "si",
+          "path": "~/Pradera/video-diario/{{steps.plan.fecha}}-musica.mp3",
+          "saveAs": "musica",
+          "next": "m4",
+          "writes": true,
+          "model": "music_v2_5",
+          "onError": "stop"
+        },
+        {
+          "id": "m3",
+          "kind": "logic",
+          "title": "Usar música propia del video",
+          "op": "set",
+          "value": "generada",
+          "saveAs": "musicMode",
+          "next": "f1"
+        },
+        {
+          "id": "m4",
+          "kind": "logic",
+          "title": "Usar la música de ElevenLabs",
+          "op": "set",
+          "value": "archivo",
+          "saveAs": "musicMode",
+          "next": "f1"
+        },
+        {
+          "id": "f1",
+          "kind": "logic",
+          "title": "¿Efectos de sonido libres?",
+          "op": "switch",
+          "value": "{{vars.EFECTOS}}",
+          "cases": [
+            {
+              "label": "Sí",
+              "equals": "si",
+              "to": "f2"
+            },
+            {
+              "label": "Sí (con tilde)",
+              "equals": "sí",
+              "to": "f2"
+            }
+          ],
+          "default": "v1"
+        },
+        {
+          "id": "f2",
+          "kind": "sound",
+          "title": "Buscar un efecto de sonido libre",
+          "anim": "work",
+          "op": "buscar",
+          "q": "whoosh",
+          "tipo": "efecto",
+          "licencia": "comercial",
+          "duracionMax": 4,
+          "limit": 5,
+          "saveAs": "efectos",
+          "onError": "continue"
+        },
+        {
+          "id": "f2a",
+          "kind": "logic",
+          "title": "¿Openverse encontró un efecto?",
+          "op": "if",
+          "expr": "{{steps.efectos.length}}",
+          "then": "f3",
+          "else": "v1"
+        },
+        {
+          "id": "f3",
+          "kind": "sound",
+          "title": "Descargar el efecto (con su crédito)",
+          "anim": "work",
+          "op": "descargar",
+          "sonido": "{{steps.efectos.0.id}}",
+          "path": "~/Pradera/video-diario/sonidos",
+          "writes": true,
+          "saveAs": "efecto",
+          "onError": "goto",
+          "onErrorTo": "v1"
+        },
+        {
+          "id": "f4",
+          "kind": "sound",
+          "title": "Juntar los créditos",
+          "op": "creditos",
+          "archivos": "{{steps.efecto.archivo}}",
+          "saveAs": "creditos",
+          "onError": "continue"
+        },
+        {
+          "id": "v1",
+          "kind": "video",
+          "title": "Armar el video (voz, música, efectos y subtítulos)",
+          "anim": "work",
+          "scene": "guion",
+          "narrar": "si",
+          "narrarCon": "{{vars.VOZ}}",
+          "narrarVoz": "{{vars.VOZ_ID}}",
+          "guion": "{{steps.dir.guion}}",
+          "imagenes": "{{steps.imgs}}",
+          "music": "{{steps.musicMode}}",
+          "musicFile": "{{steps.musica.archivo}}",
+          "musicGain": 0.5,
+          "sfxFile": "{{steps.efecto.archivo}}",
+          "hoja": "si",
+          "path": "~/Pradera/video-diario/{{steps.plan.fecha}}-video.mp4",
+          "saveAs": "video",
+          "writes": true
+        },
+        {
+          "id": "v2",
+          "kind": "logic",
+          "title": "Escribir el plan de dirección para leerlo",
+          "op": "plan-dia",
+          "modo": "legible",
+          "plan": "{{steps.plan}}",
+          "guionDir": "{{steps.dir}}",
+          "noticia": "{{steps.elegida}}",
+          "resumen": "{{steps.videoHoja.resumen}}",
+          "hoja": "{{steps.videoHoja.hoja}}",
+          "saveAs": "planTexto"
+        },
+        {
+          "id": "v3",
+          "kind": "fs",
+          "title": "Guardar el plan de dirección junto al video",
+          "op": "write",
+          "path": "~/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt",
+          "content": "{{steps.planTexto}}",
+          "writes": true
+        },
+        {
+          "id": "q0",
+          "kind": "logic",
+          "title": "Control de calidad: ¿se pudo medir el video?",
+          "op": "if",
+          "expr": "{{steps.videoHoja.resumen}}",
+          "then": "q1",
+          "else": "q8"
+        },
+        {
+          "id": "q1",
+          "kind": "logic",
+          "title": "Control: ¿el video queda quieto?",
+          "op": "switch",
+          "value": "{{steps.videoHoja.quietoPct}}",
+          "cases": [
+            {
+              "label": "Quieto (más de 40 %)",
+              "cmp": ">",
+              "value": 40,
+              "to": "q9"
+            }
+          ],
+          "default": "q1b"
+        },
+        {
+          "id": "q1b",
+          "kind": "logic",
+          "title": "Control: ¿dura fuera de 30 a 45 s (con holgura)?",
+          "op": "switch",
+          "value": "{{steps.videoHoja.segundos}}",
+          "cases": [
+            {
+              "label": "Más de 50 s",
+              "cmp": ">",
+              "value": 50,
+              "to": "q9"
+            },
+            {
+              "label": "Menos de 25 s",
+              "cmp": "<",
+              "value": 25,
+              "to": "q9"
+            }
+          ],
+          "default": "q2"
+        },
+        {
+          "id": "q2",
+          "kind": "logic",
+          "title": "Control: ¿hay texto cortado?",
+          "op": "if",
+          "expr": "{{steps.videoHoja.texto.cortado}}",
+          "then": "q9",
+          "else": "q3"
+        },
+        {
+          "id": "q3",
+          "kind": "logic",
+          "title": "Control: ¿texto fuera de la zona segura?",
+          "op": "if",
+          "expr": "{{steps.videoHoja.texto.fueraZonaSegura}}",
+          "then": "q9",
+          "else": "q4"
+        },
+        {
+          "id": "q4",
+          "kind": "logic",
+          "title": "Control: ¿personajes superpuestos?",
+          "op": "if",
+          "expr": "{{steps.videoHoja.personajes.superpuestos}}",
+          "then": "q9",
+          "else": "q5"
+        },
+        {
+          "id": "q5",
+          "kind": "logic",
+          "title": "Control: ¿personajes cortados por el borde?",
+          "op": "if",
+          "expr": "{{steps.videoHoja.personajes.cortados}}",
+          "then": "q9",
+          "else": "t1"
+        },
+        {
+          "id": "q8",
+          "kind": "notify",
+          "title": "Hoy no se publica: no se pudo medir el video",
+          "anim": "wave",
+          "level": "warn",
+          "message": "Hoy NO publiqué: no pude medir el video (sin hoja de contacto no hay control de calidad).\nNoticia: {{steps.elegida.titulo}}\nVideo: {{steps.video}}\nPlan de dirección: {{home}}/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt\nDejé los archivos en ~/Pradera/video-diario.",
+          "next": "q10"
+        },
+        {
+          "id": "q9",
+          "kind": "notify",
+          "title": "Hoy no se publica: el video no pasó el control de calidad",
+          "anim": "wave",
+          "level": "warn",
+          "message": "Hoy NO publiqué: el video del día no pasó el control de calidad.\nNoticia: {{steps.elegida.titulo}}\nMotivo:\n{{steps.videoHoja.resumen}}\n\nVideo: {{steps.video}}\nHoja de contacto: {{steps.videoHoja.hoja}}\nPlan de dirección: {{home}}/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt\nDejé todos los archivos para que los revises."
+        },
+        {
+          "id": "q10",
+          "kind": "var",
+          "title": "Anotar la combinación usada (sin publicar)",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "{{steps.elegida.url}}",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "",
+            "estado": "no pasó el control de calidad"
+          },
+          "max": 60,
+          "next": null
+        },
+        {
+          "id": "t1",
+          "kind": "ai",
+          "title": "Redactar el texto de la publicación",
+          "anim": "work",
+          "memory": {
+            "name": "video-diario-posts",
+            "mode": "use",
+            "window": 6
+          },
+          "saveAs": "texto",
+          "prompt": "Escribe una publicación para LinkedIn que acompaña un video corto sobre esta noticia de tecnología. Tono: {{vars.TONO}}. Máximo 900 caracteres en total, 2 o 3 párrafos cortos. Cuenta el hecho con exactitud usando solo lo que dice el resumen (no inventes cifras, citas ni fechas). Cierra con una pregunta y termina con el enlace de la noticia y exactamente 3 hashtags. No repitas frases de tus publicaciones anteriores. Devuelve solo el texto.\n\nTítulo: {{steps.elegida.titulo}}\nResumen: {{steps.elegida.resumen}}\nFuente: {{steps.elegida.fuente}}\nEnlace: {{steps.elegida.url}}"
+        },
+        {
+          "id": "t2",
+          "kind": "logic",
+          "title": "Texto final (con los créditos de sonido, si corresponden)",
+          "op": "set",
+          "value": "{{steps.texto}}\n\n{{steps.creditos.texto}}",
+          "saveAs": "publicacion"
+        },
+        {
+          "id": "a1",
+          "kind": "logic",
+          "title": "¿Pedir aprobación?",
+          "op": "switch",
+          "value": "{{vars.APROBAR}}",
+          "cases": [
+            {
+              "label": "No: publicar directo",
+              "equals": "no",
+              "to": "p1"
+            }
+          ],
+          "default": "a2"
+        },
+        {
+          "id": "a2",
+          "kind": "logic",
+          "title": "¿Publico esto?",
+          "op": "approve",
+          "anim": "wave",
+          "timeout": 21600,
+          "saveAs": "aprob",
+          "then": "p1",
+          "else": "r1",
+          "message": "Video diario de tecnología — {{steps.plan.fecha}} ({{steps.plan.tipoNombre}}).\n\nNoticia: {{steps.elegida.titulo}}\n{{steps.elegida.url}}\n\nVideo: {{steps.video}}\nHoja de contacto: {{steps.videoHoja.hoja}}\nPlan de dirección: {{home}}/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt\n{{steps.videoHoja.resumen}}\n\nTexto de la publicación:\n{{steps.publicacion}}\n\nModo: {{vars.PUBLICAR}}. Si rechazas o nadie responde en 6 horas, no se publica nada y los archivos quedan guardados."
+        },
+        {
+          "id": "p1",
+          "kind": "logic",
+          "title": "¿API, navegador o ninguno?",
+          "op": "switch",
+          "value": "{{vars.PUBLICAR}}",
+          "cases": [
+            {
+              "label": "Solo armar el video",
+              "equals": "ninguno",
+              "to": "g1"
+            },
+            {
+              "label": "Navegador (compositor)",
+              "equals": "navegador",
+              "to": "p3"
+            }
+          ],
+          "default": "p2"
+        },
+        {
+          "id": "p2",
+          "kind": "notify",
+          "title": "Publicar el video en LinkedIn (API)",
+          "anim": "celebrate",
+          "channel": "linkedin",
+          "message": "{{steps.publicacion}}",
+          "video": "{{steps.video}}",
+          "videoTitle": "{{steps.dir.titulo}}",
+          "writes": true,
+          "saveAs": "publicado",
+          "next": "u1"
+        },
+        {
+          "id": "p3",
+          "kind": "web",
+          "title": "Abrir LinkedIn con el video y el texto",
+          "anim": "work",
+          "op": "compose",
+          "red": "linkedin",
+          "perfil": "{{vars.PERFIL}}",
+          "archivo": "{{steps.video}}",
+          "texto": "{{steps.publicacion}}",
+          "publicar": "",
+          "visible": "si",
+          "saveAs": "linkedin",
+          "writes": true,
+          "next": "u1"
+        },
+        {
+          "id": "u1",
+          "kind": "var",
+          "title": "Anotar la noticia como publicada",
+          "op": "push",
+          "key": "publicadas",
+          "value": "{{steps.elegida.url}}",
+          "unique": true,
+          "max": 300
+        },
+        {
+          "id": "u2",
+          "kind": "var",
+          "title": "Anotar lo publicado: tema y combinación",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "{{steps.elegida.url}}",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "{{steps.elegida.tema}}",
+            "estado": "publicado"
+          },
+          "max": 60
+        },
+        {
+          "id": "u3",
+          "kind": "notify",
+          "title": "Listo: publicado",
+          "anim": "celebrate",
+          "message": "Video del día publicado ({{steps.plan.tipoNombre}}): {{steps.elegida.titulo}}\nVideo: {{steps.video}}\nPlan de dirección: {{home}}/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt\nHoja de contacto: {{steps.videoHoja.hoja}}",
+          "next": null
+        },
+        {
+          "id": "g1",
+          "kind": "var",
+          "title": "Anotar el video armado (sin publicar)",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "{{steps.elegida.url}}",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "{{steps.elegida.tema}}",
+            "estado": "armado"
+          },
+          "max": 60
+        },
+        {
+          "id": "g2",
+          "kind": "notify",
+          "title": "Listo: video armado",
+          "anim": "celebrate",
+          "message": "Video del día armado, sin publicar (PUBLICAR = ninguno): {{steps.video}}\nNoticia: {{steps.elegida.titulo}}\nPlan de dirección: {{home}}/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt\nHoja de contacto: {{steps.videoHoja.hoja}}",
+          "next": null
+        },
+        {
+          "id": "r1",
+          "kind": "var",
+          "title": "Anotar la combinación (no aprobado)",
+          "op": "push",
+          "key": "historial_video",
+          "value": {
+            "fecha": "{{steps.plan.fecha}}",
+            "url": "{{steps.elegida.url}}",
+            "tipo": "{{steps.plan.tipo}}",
+            "combo": "{{steps.plan.combo}}",
+            "tema": "{{steps.elegida.tema}}",
+            "estado": "no aprobado: {{steps.aprob.motivo}}"
+          },
+          "max": 60
+        },
+        {
+          "id": "r2",
+          "kind": "notify",
+          "title": "No se publicó",
+          "anim": "idle",
+          "message": "No se publicó nada ({{steps.aprob.motivo}}). Quedaron guardados el video ({{steps.video}}), la hoja de contacto ({{steps.videoHoja.hoja}}) y el plan de dirección ({{home}}/Pradera/video-diario/{{steps.plan.fecha}}-direccion.txt).",
+          "next": null
+        },
+        {
+          "id": "z1",
+          "kind": "notify",
+          "title": "Sin noticias nuevas",
+          "anim": "sleep",
+          "message": "Revisé los canales y no hay una noticia de tecnología nueva para hacer el video de hoy ({{steps.plan.fecha}}, {{steps.plan.tipoNombre}})."
+        }
+      ]
+    },
+    {
+      "id": "si-falla",
+      "name": "Si algo falla",
+      "steps": [
+        {
+          "id": "t",
+          "kind": "trigger",
+          "title": "Falló el video diario",
+          "trigger": "error"
+        },
+        {
+          "id": "s1",
+          "kind": "notify",
+          "title": "Avisar qué tarjeta falló",
+          "anim": "wave",
+          "level": "error",
+          "message": "El video diario falló en la tarjeta «{{trigger.step}}» del flujo «{{trigger.flow}}»: {{trigger.error}}\nNo se publicó nada. Lo que alcanzó a generar queda en ~/Pradera/video-diario."
+        }
+      ]
+    }
+  ],
+  "onError": {
+    "flow": "si-falla"
+  }
+}

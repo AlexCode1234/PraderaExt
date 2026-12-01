@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pradera · capa 3D</title>
+<!--
+  PLANTILLA "capa3d": escena 2.5D/3D con cámara real (three.js) y estilos «anime» y «papel». Contrato de parámetros: docs/capa-3d.md.
+  Parámetros (window.PRADERA_PARAMS): { semilla, tomas: [{ dur, estilo, estiloParams, fondo, camara, capas, modelo3d }], modelos?, imagenes? }
+  El motor la carga por ruta; si estos <script> no están en VIDEO_LIBS, src/runner/capa3d.ts los incrusta en línea (htmlCapa3d).
+-->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="../vendor/pradera-three.js"></script>
+<script src="../pradera-camara3d.js"></script>
+<script src="../pradera-estilos3d.js"></script>
+<script src="../pradera-escena3d.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  "use strict";
+  var V = window.PRADERA_VIDEO || { width: 1080, height: 1920, fps: 30 }, spec = window.PRADERA_PARAMS || {}, esc = null;
+  // Sin parámetros: una escena de muestra de papel recortado con paralaje (la plantilla de fábrica se puede renderizar tal cual)
+  if (!Array.isArray(spec.tomas)) {
+    spec = { semilla: 5, tomas: [{ dur: Number(V.seconds) || 4, estilo: "papel", fondo: "#f1e6cf", camara: { movimiento: "truck-der", intensidad: 0.3 }, capas: [
+      { tipo: "forma", forma: "rect", color: "#8ecae6", color2: "#e9f5db", cubrir: true, capa: "fondo", balanceo: 0 },
+      { tipo: "forma", forma: "circulo", color: "#ffb703", alto: 3, x: -1.5, y: 3.2, capa: "fondo" },
+      { tipo: "forma", forma: "colina", color: "#52b788", ancho: 38, alto: 6, x: 0, y: -2.2, z: -0.35 },
+      { tipo: "forma", forma: "colina", color: "#1b4332", ancho: 40, alto: 5, x: 0, y: -5.2, capa: "frente" }] }] };
+  }
+  var total = (spec.tomas || []).reduce(function (a, t) { return a + (Number(t.dur) || 0); }, 0);
+  window.pradera = {
+    duration: total,
+    setup: async function () {
+      esc = await window.PraderaEscena3D.crear(document.getElementById("stage"), spec, { width: V.width, height: V.height, fps: V.fps, software: !!spec.software });
+      window.pradera3d = esc.info;
+    },
+    frame: function (t, i) { esc.frame(t, i); },
+  };
+})();
+</script>
+</body>
+</html>

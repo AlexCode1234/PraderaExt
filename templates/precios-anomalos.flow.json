@@ -1,0 +1,101 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "precios-anomalos",
+  "name": "Alerta de precios anómalos",
+  "version": 1,
+  "description": "Revisa una página de productos y avisa si algún precio quedó bajo el umbral (por ejemplo, alguien publicó algo a $0). Agrega una tarjeta de WhatsApp o correo si quieres el aviso fuera del IDE.",
+  "categoria": "Avisos y vigilancia",
+  "subcategoria": "Precios",
+  "vars": {
+    "URL": {
+      "required": true,
+      "description": "Página de productos a revisar",
+      "tipo": "url",
+      "etiqueta": "Página de productos"
+    },
+    "UMBRAL": {
+      "description": "Avisar si el precio es menor que",
+      "default": "1",
+      "tipo": "numero",
+      "etiqueta": "Precio mínimo normal"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Cada hora",
+      "trigger": "cron",
+      "cron": "0 * * * *"
+    },
+    {
+      "id": "s1",
+      "kind": "web",
+      "title": "Sacar productos",
+      "anim": "walk",
+      "op": "products",
+      "url": "{{vars.URL}}",
+      "saveAs": "productos",
+      "retries": 1
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "¿La tienda entregó productos?",
+      "op": "if",
+      "expr": "{{steps.productos}}",
+      "then": "s5",
+      "else": "s3"
+    },
+    {
+      "id": "s3",
+      "kind": "web",
+      "title": "Leer la página como texto",
+      "anim": "walk",
+      "op": "text",
+      "url": "{{vars.URL}}",
+      "saveAs": "pagina",
+      "retries": 1
+    },
+    {
+      "id": "s4",
+      "kind": "ai",
+      "title": "Listar productos con IA",
+      "anim": "work",
+      "memory": {
+        "name": "precios-anomalos",
+        "mode": "new"
+      },
+      "saveAs": "productos",
+      "prompt": "Del siguiente texto de una página de tienda, devuelve SOLO un JSON array con un objeto por producto: {\"nombre\": <nombre>, \"precio\": <precio tal como aparece>}. Si un producto dice gratis, usa \"0\". Si no hay productos, devuelve [].\n\n{{steps.pagina}}"
+    },
+    {
+      "id": "s5",
+      "kind": "logic",
+      "title": "Precios bajo el umbral",
+      "op": "filter",
+      "rows": "{{steps.productos}}",
+      "field": "precio",
+      "cmp": "<",
+      "value": "{{vars.UMBRAL}}",
+      "saveAs": "sospechosos"
+    },
+    {
+      "id": "s6",
+      "kind": "logic",
+      "title": "¿Hay alguno?",
+      "op": "if",
+      "expr": "{{steps.sospechosos}}",
+      "then": "s7",
+      "else": null
+    },
+    {
+      "id": "s7",
+      "kind": "notify",
+      "title": "Alertar",
+      "anim": "wave",
+      "level": "warn",
+      "message": "{{steps.sospechosos.length}} producto(s) bajo {{vars.UMBRAL}} en {{vars.URL}} — el primero: {{steps.sospechosos.0.nombre}} a {{steps.sospechosos.0.precio}}"
+    }
+  ]
+}

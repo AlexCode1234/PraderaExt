@@ -1,0 +1,44 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "telegram-avisos",
+  "name": "RSS nuevo → mensaje de Telegram",
+  "version": 1,
+  "description": "Revisa un sitio o su RSS cada 15 minutos y, por cada entrada nueva, te manda el título y el enlace por Telegram con tu bot. Antes crea la cuenta de Telegram en Tools y MCP → Cuentas (el token te lo da @BotFather) y escríbele algo a tu bot para poder recibir sus mensajes.",
+  "categoria": "Correo y mensajería",
+  "subcategoria": "Telegram",
+  "vars": {
+    "RSS": {
+      "description": "Sitio o canal RSS que se revisa",
+      "default": "https://simonwillison.net/atom/everything/",
+      "tipo": "url",
+      "etiqueta": "Canal RSS"
+    },
+    "TELEGRAM_CHAT": {
+      "required": true,
+      "description": "Id del chat que recibe el aviso (tu número de chat; los grupos llevan uno negativo)",
+      "etiqueta": "Chat de Telegram"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Nueva entrada en el RSS",
+      "trigger": "rss",
+      "url": "{{vars.RSS}}",
+      "every": 15
+    },
+    {
+      "id": "s1",
+      "kind": "conn",
+      "title": "Avisar por Telegram",
+      "anim": "celebrate",
+      "op": "telegram.send",
+      "account": "",
+      "chat": "{{vars.TELEGRAM_CHAT}}",
+      "text": "Nueva entrada: {{trigger.item.titulo}}\n{{trigger.item.url}}",
+      "writes": true,
+      "saveAs": "telegram"
+    }
+  ]
+}

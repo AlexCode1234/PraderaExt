@@ -1,0 +1,80 @@
+{
+  "id": "suizo",
+  "nombre": "Suizo (póster tipográfico)",
+  "descripcion": "Rejilla, tipografía grotesca grande, alineación a la izquierda y rojo, negro y blanco. Sobrio y serio.",
+  "usos": [
+    "marca",
+    "dato",
+    "explicativo"
+  ],
+  "redes": [
+    "linkedin",
+    "reels",
+    "shorts"
+  ],
+  "formatoNativo": "lista",
+  "miniaturaT": 2.6,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#f2f2ee",
+    "texto": "#111111",
+    "acento": "#e30613",
+    "acento2": "#111111",
+    "tenue": "#c9c9c2",
+    "borde": "#111111",
+    "tarjeta": "#ffffff"
+  },
+  "fuentes": {
+    "display": "Space Grotesk",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 700,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "rejilla",
+    "color": "tenue",
+    "alpha": 0.55,
+    "paso": 90,
+    "grosor": 2
+  },
+  "textura": [],
+  "caja": {
+    "borde": 0,
+    "radio": 0,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "mascara",
+    "stagger": 0.08,
+    "energia": "baja"
+  },
+  "transicion": {
+    "tipo": "cortina",
+    "dur": 0.35
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "baja",
+    "kit": "suave"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": false,
+  "datosMuestra": {
+    "titulo": "Por qué automatizar",
+    "items": [
+      "Menos tareas repetidas",
+      "Menos errores de digitación",
+      "Más tiempo para pensar"
+    ]
+  },
+  "version": 1
+}

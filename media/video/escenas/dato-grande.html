@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Pradera · dato grande</title>
+<!--
+  PLANTILLA "dato-grande": un número que cuenta hasta su valor, un gráfico de barras que crece y un titular.
+
+  Parámetros (window.PRADERA_PARAMS):
+    titular    texto de arriba (hasta 3 líneas)
+    valor      número final (acepta "1.250.000" o "12,5")      ·  decimales: cuántos mostrar (0)
+    unidad     lo que va junto al número: "%", "ventas", "CLP"  ·  prefijo: "$", "+"
+    serie      [3, 5, 9, 14] o [{ "etiqueta": "ene", "valor": 3 }, …]  — la última barra va resaltada
+    etiqueta   texto chico sobre el titular ("DATO DE LA SEMANA")
+    pie        fuente o nota al pie
+    colores    { "fondo": "#14102a", "texto": "#fff7e6", "acento": "#ffcf4a", "tenue": "#3a2f6b" }
+    segundos   duración total si la tarjeta no la fija (8)
+-->
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script src="../pradera-video.js"></script>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  "use strict";
+  var PV = window.PraderaVideo, T = PV.text, E = PV.env(), prm = E.params, col = prm.colores || {};
+  var C = { bg: col.fondo || "#14102a", ink: col.texto || "#fff7e6", accent: col.acento || "#ffcf4a", dim: col.tenue || "#3a2f6b" };
+  /** "1.250.000", "12,5" o 42 → número. */
+  function num(v) {
+    if (typeof v === "number") return v;
+    var s = String(v === undefined || v === null ? "" : v).replace(/[^\d.,-]/g, "");
+    if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, "").replace(",", "."); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ""); else s = s.replace(/,/g, "");
+    return Number(s) || 0;
+  }
+  var VALUE = prm.valor === undefined ? 87 : num(prm.valor), DEC = Number(prm.decimales) || 0;
+  var serie = prm.serie;
+  if (typeof serie === "string") { try { serie = JSON.parse(serie.slice(serie.indexOf("["), serie.lastIndexOf("]") + 1)); } catch (e) { serie = serie.split(/[;\n]|,\s/).filter(Boolean); } }
+  if (!Array.isArray(serie) || !serie.length) serie = prm.valor === undefined ? [22, 31, 38, 52, 61, 74, 87] : [];
+  var BARS = serie.slice(0, 12).map(function (s) { return s && typeof s === "object" ? { label: String(s.etiqueta === undefined ? (s.label || "") : s.etiqueta), v: num(s.valor === undefined ? s.value : s.valor) } : { label: "", v: num(s) }; });
+  var MAX = Math.max.apply(null, BARS.map(function (b) { return Math.abs(b.v); }).concat([1e-9]));
+  var S = E.seconds || Number(prm.segundos) || 8;
+  var TITLE = String(prm.titular === undefined ? "Clientes que vuelven a comprar" : prm.titular), UNIT = String(prm.unidad === undefined ? (prm.valor === undefined ? "%" : "") : prm.unidad), PRE = String(prm.prefijo || "");
+  var g, W, H, u, titleLines = [], titleSize = 0, numSize = 0;
+
+  function background(t) {
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    var step = 54 * u, off = (t * 14 * u) % step;
+    g.fillStyle = C.dim;
+    for (var y = -step; y < H + step; y += step) for (var x = -step; x < W + step; x += step) { var s = 5 * u * (0.6 + 0.4 * Math.sin((x - y) * 0.004 + t * 0.8)); g.fillRect(Math.round(x + off), Math.round(y - off * 0.5), Math.ceil(s), Math.ceil(s)); }
+  }
+
+  window.pradera = {
+    duration: S,
+    setup: function () {
+      var c = document.getElementById("stage");
+      W = c.width; H = c.height; u = W / 1080; g = c.getContext("2d");
+      var maxW = W - 160 * u;
+      for (titleSize = 112; titleSize >= 56; titleSize -= 8) { g.font = T.font("display", titleSize * u); titleLines = T.wrap(g, TITLE.toUpperCase(), maxW); if (titleLines.length <= 3) break; }
+      titleSize *= u;
+      // el número se dimensiona con su valor final para que no "respire" mientras cuenta
+      g.font = T.font("display", 100);
+      var full = PRE + T.number(VALUE, DEC), unitW = UNIT.length <= 2 ? g.measureText(UNIT).width * 0.5 : 0;
+      numSize = Math.min(BARS.length ? 430 : 520, Math.floor(100 * maxW / (g.measureText(full).width + unitW + 1))) * u;
+    },
+    /** Marcas de sonido: un "tic" cada vez que el número avanza un tramo (se espacian igual que el conteo), un golpe cuando llega y un "pop" por barra. */
+    audio: function () {
+      var sfx = [{ at: 0.05, type: "whoosh", gain: 0.35 }], c0 = 0.45, c1 = Math.min(S * 0.6, 3.6), N = 22, last = -1, i;
+      for (i = 1; i < N; i++) {
+        // el conteo usa una curva que parte rápido y frena (1 − 2^(−10x)): se invierte para saber cuándo pasa por cada tramo
+        var x = -Math.log2(1 - i / N) / 10, at = c0 + (c1 - c0) * Math.min(1, x);
+        if (at - last >= 0.035) { sfx.push({ at: at, type: "tick", gain: 0.3 }); last = at; }
+      }
+      sfx.push({ at: c1, type: "hit", gain: 0.45 });
+      var n = BARS.length;
+      for (i = 0; i < n; i++) sfx.push({ at: 0.9 + i * (Math.min(2, S * 0.3) / n), type: "pop", gain: 0.2 });
+      return { sfx: sfx.filter(function (f) { return f.at < S; }) };
+    },
+    frame: function (t) {
+      background(t);
+      var x0 = 80 * u, maxW = W - 160 * u, fade = 1 - PV.span(t, S - 0.01, S), i;
+      g.globalAlpha = fade; g.textBaseline = "alphabetic"; g.textAlign = "left";
+      PV.hud.progress(g, { x: 0, y: 0, w: W, h: H }, { count: 1, value: t / S, color: C.accent, track: PV.css(C.ink, 0.18), y: 70 });
+
+      // etiqueta y titular
+      var y = 190 * u;
+      if (prm.etiqueta !== "") {
+        var kp = PV.ease.outCubic(PV.span(t, -0.3, 0.1));
+        g.font = T.font("mono", 38 * u, "700"); var kt = String(prm.etiqueta || "DATO").toUpperCase(), kw = g.measureText(kt).width;
+        g.fillStyle = C.accent; g.fillRect(x0, y - 44 * u, (kw + 36 * u) * kp, 62 * u);
+        if (kp > 0.6) { g.fillStyle = C.bg; g.fillText(kt, x0 + 18 * u, y); }
+      }
+      g.font = T.font("display", titleSize);
+      for (i = 0; i < titleLines.length; i++) {
+        var lp = PV.ease.outCubic(PV.span(t, -0.3 + i * 0.1, 0.2 + i * 0.1)), ly = y + 60 * u + (i + 1) * titleSize * 1.05;
+        g.save(); g.beginPath(); g.rect(0, ly - titleSize * 0.95, W, titleSize * 1.15); g.clip();
+        g.fillStyle = C.ink; g.fillText(titleLines[i], x0, ly + (1 - lp) * titleSize * 1.1);
+        g.restore();
+      }
+
+      // número que cuenta
+      var cp = PV.ease.outExpo(PV.span(t, 0.45, Math.min(S * 0.6, 3.6))), val = VALUE * cp, shown = PRE + T.number(DEC ? val : Math.round(val), DEC);
+      var titleBottom = y + 60 * u + titleLines.length * titleSize * 1.05;
+      var ny = Math.max(BARS.length ? H * 0.47 : H * 0.56, titleBottom + numSize * 0.8 + 40 * u), pop = 1 + 0.06 * (1 - PV.ease.outCubic(PV.span(t, Math.min(S * 0.6, 3.6), Math.min(S * 0.6, 3.6) + 0.35))) * (cp >= 1 ? 1 : 0);
+      g.save();
+      g.globalAlpha = fade * PV.span(t, 0.4, 0.6);
+      g.translate(x0, ny); g.scale(pop, pop);
+      g.font = T.font("display", numSize);
+      g.fillStyle = PV.css(C.dim); g.fillText(shown, numSize * 0.03, numSize * 0.03);
+      g.fillStyle = C.accent; g.fillText(shown, 0, 0);
+      var nw = g.measureText(shown).width;
+      if (UNIT) {
+        if (UNIT.length <= 2) { g.font = T.font("display", numSize * 0.5); g.fillStyle = C.ink; g.fillText(UNIT, nw + numSize * 0.04, -numSize * 0.36); }
+        else { g.font = T.font("serif", 64 * u, "italic 600"); g.fillStyle = C.ink; g.fillText(UNIT, 4 * u, 86 * u); }
+      }
+      g.restore();
+      g.globalAlpha = fade;
+
+      // barras que crecen (o una sola barra de avance si no hay serie)
+      var top = Math.max(H * 0.6, ny + (UNIT.length > 2 ? 190 : 110) * u), bottom = H * 0.86, ch = bottom - top;
+      if (BARS.length) {
+        var n = BARS.length, gap = Math.min(28 * u, maxW / n * 0.25), bw = (maxW - gap * (n - 1)) / n;
+        g.fillStyle = PV.css(C.ink, 0.35); g.fillRect(x0, bottom, maxW, 4 * u);
+        for (i = 0; i < n; i++) {
+          var bp = PV.ease.outCubic(PV.span(t, 0.9 + i * (Math.min(2, S * 0.3) / n), 1.5 + i * (Math.min(2, S * 0.3) / n))), bh = Math.round(ch * (Math.abs(BARS[i].v) / MAX) * bp), bx = x0 + i * (bw + gap), lastBar = i === n - 1;
+          g.fillStyle = lastBar ? C.accent : PV.mix(C.dim, C.ink, 0.35); g.fillRect(Math.round(bx), bottom - bh, Math.round(bw), bh);
+          if (bp > 0.9 && n <= 8) { g.font = T.font("mono", Math.min(40, 30 + 60 / n) * u, "700"); g.textAlign = "center"; g.fillStyle = lastBar ? C.accent : C.ink; g.fillText(T.number(BARS[i].v, BARS[i].v % 1 ? 1 : 0), bx + bw / 2, bottom - bh - 16 * u); }
+          if (BARS[i].label) { g.font = T.font("sans", Math.min(38, 300 / n + 14) * u, "600"); g.textAlign = "center"; g.fillStyle = PV.css(C.ink, 0.85); g.fillText(BARS[i].label, bx + bw / 2, bottom + 54 * u); }
+          g.textAlign = "left";
+        }
+      } else {
+        var pp = PV.ease.outExpo(PV.span(t, 0.45, Math.min(S * 0.6, 3.6)));
+        g.fillStyle = PV.css(C.ink, 0.18); g.fillRect(x0, H * 0.7, maxW, 44 * u);
+        g.fillStyle = C.accent; g.fillRect(x0, H * 0.7, maxW * pp, 44 * u);
+      }
+      if (prm.pie) { g.font = T.font("serif", 40 * u, "italic"); g.fillStyle = PV.css(C.ink, 0.8 * PV.span(t, 1.2, 1.8)); g.textAlign = "left"; var pl = T.wrap(g, String(prm.pie), maxW); for (i = 0; i < Math.min(2, pl.length); i++) g.fillText(pl[i], x0, H * 0.925 + i * 50 * u); }
+      g.globalAlpha = 1;
+    },
+  };
+})();
+</script>
+</body>
+</html>

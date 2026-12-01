@@ -1,0 +1,50 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "conocimiento-preguntar",
+  "name": "Base de conocimiento: preguntar a mis documentos",
+  "version": 1,
+  "description": "Escribe una pregunta y el bot la responde usando solo lo que dicen tus documentos ya ingestados, indicando de qué documento y página salió cada dato. Antes corre una vez «Base de conocimiento: ingestar una carpeta».",
+  "categoria": "Documentos",
+  "subcategoria": "Conocimiento",
+  "vars": {
+    "PREGUNTA": {
+      "required": true,
+      "description": "Qué quieres saber de tus documentos",
+      "tipo": "texto-largo",
+      "etiqueta": "Tu pregunta"
+    },
+    "BASE": {
+      "description": "Nombre de la base de conocimiento donde buscar",
+      "default": "conocimiento",
+      "etiqueta": "Base de conocimiento",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "kb",
+      "title": "Preguntar a mis documentos",
+      "anim": "work",
+      "op": "ask",
+      "question": "{{vars.PREGUNTA}}",
+      "connection": "pradera",
+      "base": "{{vars.BASE}}",
+      "limit": 6,
+      "saveAs": "consulta"
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Mostrar la respuesta",
+      "anim": "celebrate",
+      "message": "{{steps.consulta.respuesta}}\n\nFuentes:\n{{steps.consulta.fuentes_texto}}"
+    }
+  ]
+}

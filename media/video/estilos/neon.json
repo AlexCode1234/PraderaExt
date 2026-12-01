@@ -1,0 +1,107 @@
+{
+  "id": "neon",
+  "nombre": "Neón",
+  "descripcion": "Negro profundo con verde y magenta eléctricos, bordes luminosos y rejilla tenue: ideal para tecnología y datos.",
+  "usos": [
+    "dato",
+    "anuncio",
+    "explicativo"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "formatoNativo": "grafico-linea",
+  "miniaturaT": 4.2,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#07070d",
+    "texto": "#f4f4ff",
+    "acento": "#39ff88",
+    "acento2": "#ff3df2",
+    "tenue": "#17172a",
+    "borde": "#39ff88",
+    "tarjeta": "#101020"
+  },
+  "fuentes": {
+    "display": "Anton",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "rejilla",
+    "color": "tenue",
+    "alpha": 0.9,
+    "paso": 90,
+    "grosor": 2
+  },
+  "textura": [
+    {
+      "tipo": "vineta",
+      "cantidad": 0.45
+    },
+    {
+      "tipo": "grano",
+      "cantidad": 0.03
+    }
+  ],
+  "caja": {
+    "borde": 3,
+    "radio": 16,
+    "sombra": false
+  },
+  "textoSombra": {
+    "dx": 0,
+    "dy": 0,
+    "color": "#07070d"
+  },
+  "movimiento": {
+    "entrada": "pop",
+    "stagger": 0.08,
+    "energia": "alta"
+  },
+  "transicion": {
+    "tipo": "flash",
+    "dur": 0.28
+  },
+  "audio": {
+    "genero": "percusion-anuncio",
+    "energia": "alta",
+    "kit": "seco"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "titulo": "Visitas semanales",
+    "etiquetas": [
+      "Ene",
+      "Feb",
+      "Mar",
+      "Abr",
+      "May",
+      "Jun"
+    ],
+    "valores": [
+      12,
+      15,
+      14,
+      19,
+      24,
+      31
+    ],
+    "unidad": "mil",
+    "fuente": "Datos de muestra, no reales"
+  },
+  "version": 1
+}

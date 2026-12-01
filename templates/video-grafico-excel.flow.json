@@ -1,0 +1,83 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-grafico-excel",
+  "name": "Video de gráfico desde un Excel",
+  "version": 1,
+  "description": "Sueltas una planilla (columna 1 = etiquetas, columna 2 = valores) y obtienes un video vertical con un gráfico de barras animado y un cierre. Los números salen de TU archivo: Pradera no inventa datos. Necesita Chrome o Edge.",
+  "categoria": "Video",
+  "subcategoria": "Datos",
+  "vars": {
+    "TITULO": {
+      "description": "Título del gráfico",
+      "default": "Ventas por mes"
+    },
+    "UNIDAD": {
+      "description": "Unidad de los valores (ej. mil, %, kg)",
+      "default": ""
+    },
+    "ESTILO": {
+      "description": "Estilo del video (editorial, neon, suizo, vidrio, periodico…)",
+      "default": "editorial",
+      "etiqueta": "Estilo del video"
+    },
+    "MENSAJE": {
+      "description": "Mensaje del cierre",
+      "default": "Los datos, *claros*"
+    },
+    "ACCION": {
+      "description": "Texto del botón final",
+      "default": "Ver el informe",
+      "etiqueta": "Botón final"
+    },
+    "DONDE": {
+      "description": "Dónde encontrarte (opcional)",
+      "default": ""
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Me sueltan un Excel",
+      "trigger": "drop"
+    },
+    {
+      "id": "s1",
+      "kind": "excel",
+      "title": "Leer la planilla",
+      "anim": "walk",
+      "op": "read",
+      "path": "{{trigger.file}}",
+      "saveAs": "filas"
+    },
+    {
+      "id": "s2",
+      "kind": "code",
+      "title": "Armar el guion del gráfico",
+      "anim": "work",
+      "lang": "js",
+      "mode": "once",
+      "timeout": 30,
+      "saveAs": "guion",
+      "code": "// Arma el guion del video con las filas de la planilla: la primera columna son las etiquetas y la segunda, los valores (máx. 8 filas).\nconst filas = (input.steps.filas || []).filter(f => Object.values(f).some(v => v !== null && v !== \"\"));\nconst cols = filas.length ? Object.keys(filas[0]) : [];\nif (cols.length < 2) throw new Error(\"La planilla necesita al menos dos columnas: etiquetas y valores.\");\nconst usadas = filas.slice(0, 8);\nconst valores = usadas.map(f => Number(String(f[cols[1]]).replace(\",\", \".\")));\nif (valores.some(v => !Number.isFinite(v) || v < 0)) throw new Error(\"La segunda columna debe traer solo números de 0 o más.\");\nconst v = input.vars || {};\nreturn {\n  version: 1, aspecto: \"9:16\", red: \"reels\", estilo: v.ESTILO || \"editorial\",\n  audio: { sfx: \"auto\", musica: { genero: \"lofi\", semilla: 5 } },\n  escenas: [\n    { formato: \"grafico-barras\", dur: 6, datos: { titulo: v.TITULO || \"Resumen\", etiquetas: usadas.map(f => String(f[cols[0]])), valores, unidad: v.UNIDAD || \"\", fuente: \"Fuente: \" + (input.trigger.name || \"tu planilla\") } },\n    { formato: \"cta\", dur: 3, datos: { texto: v.MENSAJE || \"Los datos, *claros*\", accion: v.ACCION || \"Ver el informe\", donde: v.DONDE || \"\" } }\n  ]\n};"
+    },
+    {
+      "id": "s3",
+      "kind": "video",
+      "title": "Renderizar el video",
+      "anim": "work",
+      "scene": "guion",
+      "guion": "{{steps.guion}}",
+      "path": "~/Pradera/videos/{{date}}-grafico.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s4",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Video del gráfico listo: {{steps.video}}"
+    }
+  ]
+}

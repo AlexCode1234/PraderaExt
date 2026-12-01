@@ -1,0 +1,76 @@
+{
+  "schema": "pradera.theme/1",
+  "id": "anime",
+  "nombre": "Anime pradera",
+  "descripcion": "El estilo de siempre: toon de 3 tonos, contorno violeta oscuro y cielo pastel. Naranja y violeta sobre crema; en oscuro, violeta nocturno.",
+  "modos": ["claro", "oscuro"],
+  "world": {
+    "start": "day",
+    "ramp": [150, 215, 255],
+    "rampSmooth": false,
+    "shadow": { "soft": 0, "intensity": 1 },
+    "actors": { "fill": 0, "overPost": false },
+    "render": { "pixel": 0, "palette": [], "dither": 0 },
+    "outline": { "mode": "hull", "color": "#3a2b52", "scale": 1 },
+    "day": {
+      "sky": { "top": "#6fbef5", "horizon": "#ffe6ee", "fog": "#f3e3ee", "stars": 0, "clouds": true, "cloud": "#ffffff" },
+      "light": { "hemiSky": "#fff6ea", "hemiGround": "#9a8fe0", "hemi": 1.15, "sun": "#fff0d2", "sunI": 2.1, "glow": 0.55 }
+    },
+    "night": {
+      "sky": { "top": "#141138", "horizon": "#4b3a86", "fog": "#2a2352", "stars": 0.95, "clouds": true, "cloud": "#5a4d99" },
+      "light": { "hemiSky": "#8f9cff", "hemiGround": "#2a2350", "hemi": 0.55, "sun": "#9fb4ff", "sunI": 0.75, "glow": 1.6 }
+    },
+    "recolor": [],
+    "emissive": [],
+    "post": [],
+    "particles": { "kind": "none", "count": 0, "colors": ["#ffffff"], "size": 5, "fall": 1, "sway": 0.5 },
+    "ring": "#ff8a3d"
+  },
+  "ui": {
+    "radius": 1,
+    "pill": 999,
+    "blur": 10,
+    "shadow": "0 10px 30px rgba(var(--shadow-rgb),.16), 0 2px 6px rgba(var(--shadow-rgb),.08)",
+    "fonts": {
+      "display": "\"Segoe UI Variable Display\",\"Segoe UI\",system-ui,sans-serif",
+      "body": "\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,-apple-system,sans-serif",
+      "mono": "ui-monospace,Consolas,monospace"
+    },
+    "scanlines": false,
+    "skin": "plain",
+    "pixelFont": false,
+    "claro": {
+      "ink": "#2b2440", "mute": "#6b6382", "line": "rgba(43,36,64,.12)", "card": "rgba(255,252,247,.94)", "solid": "#fffdf9",
+      "surface": "#ffffff", "surface2": "#f6f3ee", "canvas": "#f4f0e9", "canvas2": "#ece6dc", "page": "#cfe6fb", "loadA": "#8fcdf7", "loadB": "#ffe6ee",
+      "stroke": "#d6cfe2", "stroke2": "#bdb3d2", "codeBg": "#2b2440", "codeInk": "#f3effa",
+      "onInk": "#ffffff", "onAcc": "#2b2440", "onBad": "#ffffff", "onFg": "#ffffff",
+      "acc": "#ff8a3d", "accD": "#e8691a", "accHover": "#ff9d5c", "accInk": "#7a3606", "accBg": "#ffe9d6", "accSoft": "#f3b48a", "accSoftLine": "#eaa476",
+      "vio": "#7a5cff", "vioInk": "#4c35c9", "vioSoft": "#efeaff", "vioSoft2": "#e2d9ff", "vioLine": "#d9cff5",
+      "lp": "#8a5be0", "lpInk": "#5a26ae", "lpInk2": "#6a2fc9", "lpLine": "#cdb4f6", "lpD1": "#b48ef0", "lpD2": "#9f72ea", "lpCon": "#b896ee", "lpBg": "#f1e8ff", "lpBg2": "#f6efff", "lpMute": "#785bac",
+      "lpFill0": "rgba(241,232,255,.55)", "lpFill1": "rgba(232,220,255,.6)", "lpFill2": "rgba(224,210,255,.65)",
+      "ok": "#1f9d6b", "okInk": "#17724f", "okBg": "#effaf4", "okBg2": "#dcf3e8", "okLine": "#a8dcc4",
+      "bad": "#ba3e0c", "badBg": "#fff1ea", "badBg2": "#ffe7dc", "badLine": "#f6cdb9",
+      "warn": "#b7791f", "warnInk": "#8a5a00", "warnBg": "#fffaf0", "warnLine": "#ecd39e",
+      "gTrigBg": "#ffe9d6", "gTrigFg": "#ad4f0e", "gTrigLine": "#f5b98a",
+      "gDocsBg": "#dcf3e8", "gDocsFg": "#1c7350", "gDocsLine": "#9fd8bd",
+      "gWebBg": "#e0efff", "gWebFg": "#1b5a94", "gWebLine": "#a9cdf0",
+      "gIaBg": "#fde7f3", "gIaFg": "#a3246b", "gIaLine": "#f0b2d3",
+      "gDataBg": "#ece8fb", "gDataFg": "#4c35c9", "gDataLine": "#c3b6f3",
+      "gAvisosBg": "#fff1cf", "gAvisosFg": "#8a5a00", "gAvisosLine": "#ecd08a",
+      "gMcpBg": "#e5e8f7", "gMcpFg": "#34408f", "gMcpLine": "#b6bde6",
+      "gDbBg": "#e3f1f4", "gDbFg": "#16606f", "gDbLine": "#9fd0db",
+      "gLoopBg": "#f1e8ff", "gLoopFg": "#6a2fc9", "gLoopLine": "#c9a8f5",
+      "gKbBg": "#e6f4d7", "gKbFg": "#3f6b12", "gKbLine": "#b5d98c",
+      "gConnBg": "#dff4f0", "gConnFg": "#0f6b5f", "gConnLine": "#9fd6cd",
+      "inkRgb": "43,36,64", "shadowRgb": "43,36,64", "surfaceRgb": "255,255,255", "accRgb": "255,138,61", "vioRgb": "122,92,255", "badRgb": "194,65,12"
+    },
+    "oscuro": {
+      "ink": "#ece8ff", "mute": "#b6aed6", "canvas": "#17132a", "solid": "#1f1a38", "surface": "#272142", "card": "rgba(31,26,56,.94)",
+      "page": "#17132a", "loadA": "#3a2f6b", "loadB": "#17132a",
+      "acc": "#ff8a3d", "vio": "#9d86ff", "ok": "#3ecf8e", "bad": "#ff7a50", "warn": "#e3a83a"
+    }
+  },
+  "video": {
+    "colores": { "fondo": "#14102a", "texto": "#fff7e6", "acento": "#ffcf4a", "tenue": "#3a2f6b" }
+  }
+}

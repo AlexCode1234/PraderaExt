@@ -1,0 +1,59 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "webhook-iva",
+  "name": "Código: webhook → calcular el IVA y guardar",
+  "version": 1,
+  "description": "Otro programa le envía al bot un POST con {\"concepto\": \"…\", \"bruto\": 11900} (o \"neto\"): un código JavaScript calcula neto, IVA 19 % y bruto, y el bot lo guarda en una tabla. Como llega por webhook (desatendido), el código NO corre hasta que lo apruebes en el editor; el dato del webhook entra por «input.trigger.body» y nunca se pega dentro del código.",
+  "categoria": "Datos",
+  "subcategoria": "Webhooks",
+  "vars": {
+    "TABLA": {
+      "description": "Tabla donde se guardan las boletas (se crea sola)",
+      "default": "boletas_iva",
+      "etiqueta": "Tabla de boletas",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Llega un webhook",
+      "trigger": "webhook"
+    },
+    {
+      "id": "s1",
+      "kind": "code",
+      "title": "Calcular el IVA",
+      "anim": "work",
+      "lang": "js",
+      "mode": "once",
+      "timeout": 10,
+      "saveAs": "boleta",
+      "code": "const cuerpo = input.trigger.body || {};\nconst IVA = 0.19;\nconst bruto0 = Number(cuerpo.bruto), neto0 = Number(cuerpo.neto);\nif (!Number.isFinite(bruto0) && !Number.isFinite(neto0)) throw new Error(\"El webhook debe traer «bruto» o «neto» como número\");\nconst neto = Number.isFinite(neto0) ? Math.round(neto0) : Math.round(bruto0 / (1 + IVA));\nconst bruto = Number.isFinite(bruto0) ? Math.round(bruto0) : Math.round(neto * (1 + IVA));\nreturn { concepto: String(cuerpo.concepto ?? \"sin concepto\").slice(0, 120), neto, iva: bruto - neto, bruto };"
+    },
+    {
+      "id": "s2",
+      "kind": "db",
+      "title": "Guardar la boleta",
+      "anim": "work",
+      "op": "insert",
+      "connection": "pradera",
+      "table": "{{vars.TABLA}}",
+      "rows": "{{steps.boleta}}",
+      "mode": "insert",
+      "extra": {
+        "recibido_el": "{{now}}"
+      },
+      "writes": true,
+      "saveAs": "guardado"
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Boleta guardada: {{steps.boleta.concepto}} · neto {{steps.boleta.neto}} + IVA {{steps.boleta.iva}} = {{steps.boleta.bruto}}"
+    }
+  ]
+}

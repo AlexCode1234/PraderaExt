@@ -1,0 +1,87 @@
+{
+  "id": "antes-despues",
+  "nombre": "Antes / después",
+  "descripcion": "Dos estados del mismo dato con un divisor que se desliza y revela el resultado.",
+  "usos": [
+    "anuncio",
+    "dato",
+    "producto"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "linkedin"
+  ],
+  "formatoNativo": "antes-despues",
+  "miniaturaT": 4.2,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#f4efe6",
+    "texto": "#1b1b1f",
+    "acento": "#ffb703",
+    "acento2": "#e4572e",
+    "tenue": "#d9d2c3",
+    "borde": "#1b1b1f",
+    "tarjeta": "#e7e0d2"
+  },
+  "fuentes": {
+    "display": "Archivo Black",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "liso"
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.03
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 36,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "pop",
+    "stagger": 0.08,
+    "energia": "media"
+  },
+  "transicion": {
+    "tipo": "cortina",
+    "dur": 0.4
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "media",
+    "kit": "medio"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "antes": {
+      "titulo": "Antes",
+      "valor": "6 horas",
+      "texto": "armando el informe a mano"
+    },
+    "despues": {
+      "titulo": "Después",
+      "valor": "10 min",
+      "texto": "con un bot que lo hace solo"
+    },
+    "resultado": "Ahorras una mañana entera",
+    "divisor": "deslizar"
+  },
+  "version": 1
+}

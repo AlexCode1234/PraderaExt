@@ -1,0 +1,108 @@
+{
+  "id": "vidrio",
+  "nombre": "Vidrio",
+  "descripcion": "Malla de color en movimiento y tarjetas de vidrio esmerilado: moderno y limpio, pensado para producto y datos.",
+  "usos": [
+    "producto",
+    "anuncio",
+    "dato",
+    "explicativo"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "linkedin"
+  ],
+  "formatoNativo": "bento",
+  "miniaturaT": 2.4,
+  "costo": "medio",
+  "paleta": {
+    "fondo": "#0e1033",
+    "texto": "#ffffff",
+    "acento": "#67e8f9",
+    "acento2": "#f0abfc",
+    "tenue": "#2b2f6b",
+    "borde": "#ffffff",
+    "tarjeta": "#2a2d5e"
+  },
+  "fuentes": {
+    "display": "Space Grotesk",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 700,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "malla",
+    "colores": [
+      "#6d28d9",
+      "#0ea5e9",
+      "#db2777"
+    ],
+    "alpha": 0.6
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.025
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 44,
+    "sombra": false,
+    "vidrio": true
+  },
+  "movimiento": {
+    "entrada": "escala",
+    "stagger": 0.1,
+    "energia": "baja"
+  },
+  "transicion": {
+    "tipo": "fundido",
+    "dur": 0.45
+  },
+  "audio": {
+    "genero": "lofi",
+    "energia": "baja",
+    "kit": "suave"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": false,
+  "datosMuestra": {
+    "titulo": "Todo en un solo lugar",
+    "celdas": [
+      {
+        "titulo": "Ahorro de tiempo",
+        "valor": "-30 %",
+        "texto": "menos horas en tareas repetidas"
+      },
+      {
+        "titulo": "Pedidos",
+        "valor": "24/7"
+      },
+      {
+        "titulo": "Sin instalar nada",
+        "texto": "funciona desde el navegador"
+      },
+      {
+        "titulo": "Soporte",
+        "valor": "1 h",
+        "texto": "tiempo de respuesta"
+      },
+      {
+        "titulo": "Prueba gratis",
+        "texto": "sin tarjeta de crédito"
+      }
+    ]
+  },
+  "version": 1
+}

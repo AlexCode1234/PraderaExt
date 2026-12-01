@@ -1,0 +1,16 @@
+{
+  "schema": "pradera.theme.mod/1",
+  "id": "verano",
+  "nombre": "Verano",
+  "tipo": "estacion",
+  "world": {
+    "tint": { "sky": { "c": "#ffe08a", "k": 0.14 }, "fog": { "c": "#fff0b8", "k": 0.18 }, "light": { "c": "#fff2c4", "k": 0.2 } },
+    "recolor": [
+      { "match": "grass*", "color": "#5fc23a", "k": 0.4 },
+      { "match": "leaf_*", "color": "#2fa83a", "k": 0.35 },
+      { "match": "water", "color": "#19d3d0", "k": 0.4 },
+      { "match": "sand", "color": "#ffd77a", "k": 0.45 }
+    ],
+    "particles": { "kind": "motas", "count": 70, "colors": ["#fff3a8", "#ffe27a", "#ffffff"], "size": 4, "fall": 0.12, "sway": 0.9 }
+  }
+}

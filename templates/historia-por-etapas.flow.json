@@ -1,0 +1,81 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "historia-por-etapas",
+  "name": "Historia original por etapas — novela, manga o video",
+  "version": 1,
+  "categoria": "Video",
+  "subcategoria": "Dirección",
+  "description": "Produce personajes, guion y una primera entrega según el medio. Cada tarjeta carga las skills de su etapa y conserva los resultados para guardar un dossier.",
+  "vars": {
+    "PREMISA": {
+      "etiqueta": "Premisa y público",
+      "tipo": "texto-largo",
+      "default": "Una cartógrafa encuentra una ciudad que aparece solo cuando suenan campanas. Para lectores de fantasía juvenil."
+    },
+    "MEDIO": {
+      "etiqueta": "Formato final",
+      "tipo": "opcion",
+      "opciones": [
+        "novela",
+        "manga",
+        "video"
+      ],
+      "default": "manga"
+    },
+    "EXTENSION": {
+      "etiqueta": "Extensión de la primera entrega",
+      "tipo": "texto",
+      "default": "Una escena completa"
+    },
+    "DESTINO": {
+      "etiqueta": "Archivo de entrega",
+      "tipo": "archivo",
+      "default": "~/Pradera/historias/dossier.md"
+    }
+  },
+  "steps": [
+    {
+      "id": "inicio",
+      "kind": "trigger",
+      "trigger": "manual",
+      "title": "Iniciar historia"
+    },
+    {
+      "id": "personajes",
+      "kind": "llm",
+      "title": "Diseñar personajes y actuación",
+      "prompt": "Dirige los personajes originales de este encargo. Premisa {{vars.PREMISA}}. Formato {{vars.MEDIO}}. Entrega fichas con id estable, deseo, obstáculo, contradicción, voz, gesto y vínculos. Fija una hoja de modelo de proporciones, rostro y vestuario con referencias necesarias. Limita la salida a lo necesario para la primera escena.",
+      "saveAs": "personajes"
+    },
+    {
+      "id": "guion",
+      "kind": "llm",
+      "title": "Preparar guion y arco de la escena",
+      "prompt": "Dirección de guion para {{vars.MEDIO}}. Encargo {{vars.PREMISA}}. Primera entrega {{vars.EXTENSION}}. Canon de personajes {{steps.personajes}}. Entrega premisa, escena inicial con intención, obstáculo, giro y consecuencia, y escaleta de continuación. Usa solo los personajes definidos. Mantén originalidad y causalidad.",
+      "saveAs": "guion"
+    },
+    {
+      "id": "obra",
+      "kind": "llm",
+      "title": "Crear la primera entrega del medio elegido",
+      "prompt": "Produce {{vars.EXTENSION}} en el medio {{vars.MEDIO}} según el guion {{steps.guion}}. Conserva el canon {{steps.personajes}}. Si es novela escribe prosa y diálogo completos. Si es manga entrega el nēmu de páginas con viñetas, globos, orden de lectura y efectos. Si es video entrega escena filmable y tabla de planos con duración, cámara, acción e iluminación. Incluye el registro de continuidad y el siguiente paso concreto. Indica los recursos gráficos que aún requieren generación.",
+      "saveAs": "obra"
+    },
+    {
+      "id": "sonido",
+      "kind": "llm",
+      "title": "Dirigir voces, música y silencios",
+      "prompt": "Dirige la banda sonora y la actuación de voz de esta primera entrega {{steps.obra}} para {{vars.MEDIO}}. Para texto escrito explica el ritmo de lectura y las voces de diálogo. Para video planifica música original por secciones, entonación y silencios con tiempos. Especifica qué audio habrá que generar y las conexiones que podrían producirlo. Entrega solo instrucciones acordes al medio.",
+      "saveAs": "sonido"
+    },
+    {
+      "id": "guardar",
+      "kind": "fs",
+      "op": "write",
+      "title": "Guardar primera entrega y dossier",
+      "path": "{{vars.DESTINO}}",
+      "content": "# Personajes\n{{steps.personajes}}\n\n# Guion\n{{steps.guion}}\n\n# Obra\n{{steps.obra}}\n\n# Dirección de sonido y ritmo\n{{steps.sonido}}",
+      "writes": true
+    }
+  ]
+}

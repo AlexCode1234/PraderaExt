@@ -1,0 +1,136 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-anuncio-oferta",
+  "name": "Anuncio de oferta (video con cuenta regresiva)",
+  "version": 1,
+  "description": "Arma un anuncio vertical de 15 s: gancho, producto, precio tachado y nuevo con cuenta regresiva y llamada a la acción, con música y efectos sintetizados. La fecha de término y las condiciones las pones tú (Pradera no inventa textos legales). Necesita Chrome o Edge.",
+  "categoria": "Video",
+  "subcategoria": "Anuncios",
+  "vars": {
+    "FRASE": {
+      "description": "Gancho de 3 s (marca la palabra clave con *asteriscos*)",
+      "default": "¿Pagas de más por *tu café*?"
+    },
+    "PRODUCTO": {
+      "description": "Nombre del producto",
+      "default": "Café de grano 1 kg"
+    },
+    "PRECIO_ANTES": {
+      "description": "Precio anterior (solo número)",
+      "default": "14990",
+      "tipo": "numero",
+      "etiqueta": "Precio anterior"
+    },
+    "PRECIO_AHORA": {
+      "description": "Precio de la oferta (solo número)",
+      "default": "9990",
+      "tipo": "numero",
+      "etiqueta": "Precio de la oferta"
+    },
+    "HASTA": {
+      "description": "Fecha y hora de término de la oferta (obligatorio)",
+      "default": "domingo 23:59"
+    },
+    "CONDICIONES": {
+      "description": "Condiciones de la oferta, como las quieres mostrar (obligatorio)",
+      "default": "Stock limitado. Precio final con IVA incluido."
+    },
+    "ACCION": {
+      "description": "Texto del botón final",
+      "default": "Ver la oferta",
+      "etiqueta": "Botón final"
+    },
+    "DONDE": {
+      "description": "Dónde encontrarte (web, usuario)",
+      "default": "tutienda.cl",
+      "etiqueta": "Dónde encontrarte"
+    },
+    "VARIANTE": {
+      "description": "Cuánto dura el anuncio: 6, 15 o 30 segundos",
+      "default": "15",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "6",
+          "etiqueta": "6 segundos"
+        },
+        {
+          "valor": "15",
+          "etiqueta": "15 segundos"
+        },
+        {
+          "valor": "30",
+          "etiqueta": "30 segundos"
+        }
+      ],
+      "etiqueta": "Duración del anuncio"
+    },
+    "ASPECTO": {
+      "description": "La forma del video según dónde lo vas a publicar",
+      "default": "9:16",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "9:16",
+          "etiqueta": "Vertical 9:16 (reels, shorts)"
+        },
+        {
+          "valor": "1:1",
+          "etiqueta": "Cuadrado 1:1"
+        },
+        {
+          "valor": "4:5",
+          "etiqueta": "Retrato 4:5"
+        },
+        {
+          "valor": "16:9",
+          "etiqueta": "Horizontal 16:9"
+        }
+      ],
+      "etiqueta": "Formato del video"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "video",
+      "title": "Renderizar el anuncio",
+      "anim": "work",
+      "scene": "guion",
+      "formato": "anuncio-oferta",
+      "estilo": "oferta-cuenta",
+      "aspecto": "{{vars.ASPECTO}}",
+      "musica": "percusion-anuncio",
+      "params": {
+        "variante": "{{vars.VARIANTE}}",
+        "datos": {
+          "frase": "{{vars.FRASE}}",
+          "producto": "{{vars.PRODUCTO}}",
+          "precioAntes": "{{vars.PRECIO_ANTES}}",
+          "precioAhora": "{{vars.PRECIO_AHORA}}",
+          "hasta": "{{vars.HASTA}}",
+          "condiciones": "{{vars.CONDICIONES}}",
+          "accion": "{{vars.ACCION}}",
+          "donde": "{{vars.DONDE}}",
+          "cuenta": "47:59:59"
+        }
+      },
+      "path": "~/Pradera/videos/{{date}}-oferta.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s2",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Anuncio listo: {{steps.video}}"
+    }
+  ]
+}

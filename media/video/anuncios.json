@@ -1,0 +1,1555 @@
+{
+  "version": 1,
+  "variantes": [
+    6,
+    15,
+    30
+  ],
+  "anuncios": [
+    {
+      "id": "anuncio-gancho",
+      "nombre": "Gancho de 3 s",
+      "descripcion": "Abre con una frase que detiene el scroll y sigue con tu mensaje y la llamada a la acción.",
+      "usos": [
+        "anuncio",
+        "marca"
+      ],
+      "estilo": "neobrutalista",
+      "musica": "percusion-anuncio",
+      "campos": [
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "ejemplo": "¿Pagas de más por *tu café*?"
+        },
+        {
+          "clave": "promesa",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60
+        },
+        {
+          "clave": "mensaje",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 90,
+          "ejemplo": "Café de grano, tostado esta semana"
+        },
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ejemplo": "Pídelo *hoy*"
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Ver la oferta"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "tutienda.cl"
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "gancho",
+            "w": 1,
+            "datos": {
+              "frase": "$frase",
+              "promesa": "$promesa"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 1,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "datos": {
+              "frase": "$frase",
+              "promesa": "$promesa"
+            }
+          },
+          {
+            "formato": "bloque",
+            "w": 7,
+            "si": [
+              "mensaje"
+            ],
+            "datos": {
+              "texto": "$mensaje"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 5,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "datos": {
+              "frase": "$frase",
+              "promesa": "$promesa"
+            }
+          },
+          {
+            "formato": "bloque",
+            "w": 12,
+            "si": [
+              "mensaje"
+            ],
+            "datos": {
+              "texto": "$mensaje"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 14,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-oferta",
+      "nombre": "Oferta con cuenta regresiva",
+      "descripcion": "Gancho, producto, precio tachado y nuevo con cuenta regresiva y llamada a la acción. Exige fecha de término y condiciones.",
+      "usos": [
+        "anuncio",
+        "producto"
+      ],
+      "estilo": "oferta-cuenta",
+      "musica": "percusion-anuncio",
+      "campos": [
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "ejemplo": "¿Pagas de más por *tu café*?"
+        },
+        {
+          "clave": "producto",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "ejemplo": "Café de grano 1 kg"
+        },
+        {
+          "clave": "precioAntes",
+          "tipo": "numero",
+          "requerido": true,
+          "ejemplo": 14990
+        },
+        {
+          "clave": "precioAhora",
+          "tipo": "numero",
+          "requerido": true,
+          "ejemplo": 9990
+        },
+        {
+          "clave": "descuento",
+          "tipo": "numero",
+          "requerido": false
+        },
+        {
+          "clave": "hasta",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40,
+          "ejemplo": "domingo 23:59"
+        },
+        {
+          "clave": "condiciones",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 160,
+          "ejemplo": "Stock limitado. Precio final con IVA incluido."
+        },
+        {
+          "clave": "moneda",
+          "tipo": "opciones",
+          "opciones": [
+            "CLP",
+            "USD",
+            "EUR",
+            "MXN",
+            "ARS",
+            "COP",
+            "PEN"
+          ],
+          "ayuda": "Por defecto CLP"
+        },
+        {
+          "clave": "cuenta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 12,
+          "ejemplo": "47:59:59"
+        },
+        {
+          "clave": "atributos",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 3,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 28
+          }
+        },
+        {
+          "clave": "imagen",
+          "tipo": "imagen",
+          "ayuda": "Ruta a un archivo de imagen tuyo (png, jpg o webp). Pradera no incluye imágenes de terceros."
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Ver la oferta"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "tutienda.cl"
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "oferta",
+            "w": 4,
+            "datos": {
+              "producto": "$producto",
+              "precioAntes": "$precioAntes",
+              "precioAhora": "$precioAhora",
+              "descuento": "$descuento",
+              "hasta": "$hasta",
+              "condiciones": "$condiciones",
+              "moneda": "$moneda",
+              "cuenta": "$cuenta"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 1,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "ficha-producto",
+            "w": 4,
+            "si": [
+              "atributos",
+              "producto"
+            ],
+            "datos": {
+              "nombre": "$producto",
+              "precio": "$precioAhora",
+              "precioAntes": "$precioAntes",
+              "atributos": "$atributos",
+              "imagen": "$imagen",
+              "moneda": "$moneda"
+            }
+          },
+          {
+            "formato": "oferta",
+            "w": 5,
+            "datos": {
+              "producto": "$producto",
+              "precioAntes": "$precioAntes",
+              "precioAhora": "$precioAhora",
+              "descuento": "$descuento",
+              "hasta": "$hasta",
+              "condiciones": "$condiciones",
+              "moneda": "$moneda",
+              "cuenta": "$cuenta"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 3,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "ficha-producto",
+            "w": 8,
+            "si": [
+              "atributos",
+              "producto"
+            ],
+            "datos": {
+              "nombre": "$producto",
+              "precio": "$precioAhora",
+              "precioAntes": "$precioAntes",
+              "atributos": "$atributos",
+              "imagen": "$imagen",
+              "moneda": "$moneda"
+            }
+          },
+          {
+            "formato": "oferta",
+            "w": 11,
+            "datos": {
+              "producto": "$producto",
+              "precioAntes": "$precioAntes",
+              "precioAhora": "$precioAhora",
+              "descuento": "$descuento",
+              "hasta": "$hasta",
+              "condiciones": "$condiciones",
+              "moneda": "$moneda",
+              "cuenta": "$cuenta"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 7,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-antes-despues",
+      "nombre": "Antes / después",
+      "descripcion": "Muestra el cambio con un divisor que se desliza y cierra con una llamada a la acción.",
+      "usos": [
+        "anuncio",
+        "producto"
+      ],
+      "estilo": "antes-despues",
+      "musica": "corporativo",
+      "campos": [
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "ejemplo": "¿Y si el informe se hiciera solo?"
+        },
+        {
+          "clave": "antes",
+          "tipo": "objeto",
+          "requerido": true,
+          "campos": [
+            {
+              "clave": "titulo",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 16
+            },
+            {
+              "clave": "valor",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 18
+            },
+            {
+              "clave": "texto",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 60
+            },
+            {
+              "clave": "imagen",
+              "tipo": "imagen",
+              "ayuda": "Ruta a un archivo de imagen tuyo (png, jpg o webp). Pradera no incluye imágenes de terceros."
+            }
+          ],
+          "ejemplo": {
+            "titulo": "Antes",
+            "valor": "6 horas",
+            "texto": "armando el informe a mano"
+          }
+        },
+        {
+          "clave": "despues",
+          "tipo": "objeto",
+          "requerido": true,
+          "campos": [
+            {
+              "clave": "titulo",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 16
+            },
+            {
+              "clave": "valor",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 18
+            },
+            {
+              "clave": "texto",
+              "tipo": "texto",
+              "requerido": false,
+              "maxCaracteres": 60
+            },
+            {
+              "clave": "imagen",
+              "tipo": "imagen",
+              "ayuda": "Ruta a un archivo de imagen tuyo (png, jpg o webp). Pradera no incluye imágenes de terceros."
+            }
+          ],
+          "ejemplo": {
+            "titulo": "Después",
+            "valor": "10 min",
+            "texto": "con un bot que lo hace solo"
+          }
+        },
+        {
+          "clave": "resultado",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "ejemplo": "Ahorras una mañana entera"
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Pruébalo"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "example.com"
+        },
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "antes-despues",
+            "w": 4,
+            "datos": {
+              "antes": "$antes",
+              "despues": "$despues",
+              "resultado": "$resultado"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 1,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "antes-despues",
+            "w": 8,
+            "datos": {
+              "antes": "$antes",
+              "despues": "$despues",
+              "resultado": "$resultado"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 4,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "antes-despues",
+            "w": 17,
+            "datos": {
+              "antes": "$antes",
+              "despues": "$despues",
+              "resultado": "$resultado"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 9,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-beneficios",
+      "nombre": "Lista de beneficios",
+      "descripcion": "Gancho, hasta cinco beneficios uno a uno y llamada a la acción.",
+      "usos": [
+        "anuncio",
+        "marca"
+      ],
+      "estilo": "suizo",
+      "musica": "corporativo",
+      "campos": [
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "ejemplo": "Automatiza lo repetido"
+        },
+        {
+          "clave": "titulo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "ejemplo": "Por qué automatizar"
+        },
+        {
+          "clave": "items",
+          "tipo": "lista",
+          "requerido": true,
+          "maxItems": 5,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 48
+          },
+          "ejemplo": [
+            "Menos tareas repetidas",
+            "Menos errores de digitación",
+            "Más tiempo para pensar"
+          ]
+        },
+        {
+          "clave": "mensaje",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 90
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Empieza gratis"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "example.com"
+        },
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "lista",
+            "w": 4,
+            "datos": {
+              "titulo": "$titulo",
+              "items": "$items"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 1,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "lista",
+            "w": 8,
+            "datos": {
+              "titulo": "$titulo",
+              "items": "$items"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 4,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "lista",
+            "w": 14,
+            "datos": {
+              "titulo": "$titulo",
+              "items": "$items"
+            }
+          },
+          {
+            "formato": "bloque",
+            "w": 6,
+            "si": [
+              "mensaje"
+            ],
+            "datos": {
+              "texto": "$mensaje"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 7,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-cta",
+      "nombre": "Llamada a la acción final",
+      "descripcion": "Cierre de cualquier video: mensaje, botón dibujado y dónde encontrarte.",
+      "usos": [
+        "anuncio",
+        "marca"
+      ],
+      "estilo": "bloque-grande",
+      "musica": "corporativo",
+      "campos": [
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 60,
+          "ejemplo": "Pídelo *hoy*"
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Ver la oferta"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "tutienda.cl"
+        },
+        {
+          "clave": "mensaje",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 90,
+          "ejemplo": "Ahorra tiempo con un bot que trabaja por ti"
+        },
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "cta",
+            "w": 1,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "bloque",
+            "w": 7,
+            "si": [
+              "mensaje"
+            ],
+            "datos": {
+              "texto": "$mensaje"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 8,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "bloque",
+            "w": 10,
+            "si": [
+              "mensaje"
+            ],
+            "datos": {
+              "texto": "$mensaje"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 16,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-problema-solucion",
+      "nombre": "Problema y solución",
+      "descripcion": "Plantea el dolor, revela la solución con una cortina y cierra con una acción. Variantes de 6, 15 y 30 s.",
+      "usos": [
+        "anuncio",
+        "producto",
+        "marca"
+      ],
+      "estilo": "bloque-grande",
+      "musica": "corporativo",
+      "campos": [
+        {
+          "clave": "problema",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "ejemplo": "Pierdes horas copiando datos a mano"
+        },
+        {
+          "clave": "solucion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 70,
+          "ejemplo": "Un bot lo hace solo en segundos"
+        },
+        {
+          "clave": "prueba",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "ejemplo": "Sin errores de digitación"
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Probar gratis"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "tutienda.cl"
+        },
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ejemplo": "Empieza *hoy*"
+        },
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "ejemplo": "¿Aún lo haces *a mano*?"
+        },
+        {
+          "clave": "beneficios",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 5,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 40
+          },
+          "ejemplo": [
+            "Menos tareas repetidas",
+            "Menos errores",
+            "Más tiempo para pensar"
+          ],
+          "ayuda": "Solo se usan en la variante de 30 s"
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "problema-solucion",
+            "w": 2,
+            "si": [
+              "problema",
+              "solucion"
+            ],
+            "datos": {
+              "problema": "$problema",
+              "solucion": "$solucion",
+              "prueba": "$prueba"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 1,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "problema-solucion",
+            "w": 8,
+            "si": [
+              "problema",
+              "solucion"
+            ],
+            "datos": {
+              "problema": "$problema",
+              "solucion": "$solucion",
+              "prueba": "$prueba"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 4,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "problema-solucion",
+            "w": 10,
+            "si": [
+              "problema",
+              "solucion"
+            ],
+            "datos": {
+              "problema": "$problema",
+              "solucion": "$solucion",
+              "prueba": "$prueba"
+            }
+          },
+          {
+            "formato": "lista",
+            "w": 10,
+            "si": [
+              "beneficios"
+            ],
+            "datos": {
+              "items": "$beneficios",
+              "titulo": "Con esto ganas"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 6,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-testimonio",
+      "nombre": "Testimonio",
+      "descripcion": "Una cita de un cliente con nombre y cargo, y la acción final. Los textos de muestra son ficticios: usa solo testimonios reales que te autorizaron.",
+      "usos": [
+        "anuncio",
+        "marca",
+        "producto"
+      ],
+      "estilo": "periodico",
+      "musica": "lofi",
+      "campos": [
+        {
+          "clave": "cita",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 140,
+          "ejemplo": "Con la plantilla armé mi informe en minutos y ya no copio datos a mano."
+        },
+        {
+          "clave": "autor",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40,
+          "ejemplo": "Persona de ejemplo"
+        },
+        {
+          "clave": "cargo",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "ejemplo": "Cargo de ejemplo · Empresa ficticia"
+        },
+        {
+          "clave": "resultado",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "6 h → 20 min"
+        },
+        {
+          "clave": "estrellas",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 5,
+          "ejemplo": 5
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Ver cómo funciona"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "tutienda.cl"
+        },
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ejemplo": "Súmate *hoy*"
+        },
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "ejemplo": "Lo que dicen *quienes ya lo usan*"
+        },
+        {
+          "clave": "cita2",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 140,
+          "ejemplo": "Lo configuré en una tarde y ahorro horas cada semana."
+        },
+        {
+          "clave": "autor2",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "Otra persona de ejemplo"
+        },
+        {
+          "clave": "cargo2",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 50,
+          "ejemplo": "Otro cargo de ejemplo"
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "testimonio",
+            "w": 4,
+            "si": [
+              "cita",
+              "autor"
+            ],
+            "datos": {
+              "cita": "$cita",
+              "autor": "$autor",
+              "cargo": "$cargo",
+              "resultado": "$resultado",
+              "estrellas": "$estrellas"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 2,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 2,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "testimonio",
+            "w": 9,
+            "si": [
+              "cita",
+              "autor"
+            ],
+            "datos": {
+              "cita": "$cita",
+              "autor": "$autor",
+              "cargo": "$cargo",
+              "resultado": "$resultado",
+              "estrellas": "$estrellas"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 4,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "testimonio",
+            "w": 11,
+            "si": [
+              "cita",
+              "autor"
+            ],
+            "datos": {
+              "cita": "$cita",
+              "autor": "$autor",
+              "cargo": "$cargo",
+              "resultado": "$resultado",
+              "estrellas": "$estrellas"
+            }
+          },
+          {
+            "formato": "testimonio",
+            "w": 10,
+            "si": [
+              "cita2",
+              "autor2"
+            ],
+            "datos": {
+              "cita": "$cita2",
+              "autor": "$autor2",
+              "cargo": "$cargo2"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 6,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "anuncio-lanzamiento",
+      "nombre": "Lanzamiento de producto",
+      "descripcion": "Intriga, cuenta atrás dibujada, revelación del producto con atributos y fecha, y cierre. Variantes de 6, 15 y 30 s.",
+      "usos": [
+        "anuncio",
+        "producto",
+        "marca"
+      ],
+      "estilo": "vhs-retro",
+      "musica": "chiptune",
+      "campos": [
+        {
+          "clave": "producto",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 40,
+          "ejemplo": "Línea *Aurora*"
+        },
+        {
+          "clave": "eslogan",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ejemplo": "Llega algo nuevo"
+        },
+        {
+          "clave": "atributos",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 3,
+          "items": {
+            "tipo": "texto",
+            "maxCaracteres": 24
+          },
+          "ejemplo": [
+            "Diseño renovado",
+            "Más rápido",
+            "Precio de lanzamiento"
+          ]
+        },
+        {
+          "clave": "fecha",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 28,
+          "ejemplo": "Desde el 15 de marzo"
+        },
+        {
+          "clave": "cuenta",
+          "tipo": "numero",
+          "requerido": false,
+          "min": 0,
+          "max": 5,
+          "ejemplo": 3
+        },
+        {
+          "clave": "accion",
+          "tipo": "texto",
+          "requerido": true,
+          "maxCaracteres": 22,
+          "ejemplo": "Avísame"
+        },
+        {
+          "clave": "donde",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 40,
+          "ejemplo": "tutienda.cl"
+        },
+        {
+          "clave": "textoCta",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 60,
+          "ejemplo": "No te lo pierdas"
+        },
+        {
+          "clave": "frase",
+          "tipo": "texto",
+          "requerido": false,
+          "maxCaracteres": 70,
+          "ejemplo": "Algo *grande* viene en camino"
+        },
+        {
+          "clave": "celdas",
+          "tipo": "lista",
+          "requerido": false,
+          "maxItems": 6,
+          "items": {
+            "tipo": "objeto",
+            "campos": [
+              {
+                "clave": "titulo",
+                "tipo": "texto",
+                "requerido": true,
+                "maxCaracteres": 24
+              },
+              {
+                "clave": "valor",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 10
+              },
+              {
+                "clave": "texto",
+                "tipo": "texto",
+                "requerido": false,
+                "maxCaracteres": 60
+              }
+            ]
+          },
+          "ejemplo": [
+            {
+              "titulo": "Más rápido",
+              "valor": "2x",
+              "texto": "que la versión anterior"
+            },
+            {
+              "titulo": "Más liviano",
+              "texto": "cabe en cualquier bolso"
+            },
+            {
+              "titulo": "Garantía",
+              "valor": "2 años"
+            }
+          ],
+          "ayuda": "Detalles en cuadrícula; solo se usan en la variante de 30 s"
+        }
+      ],
+      "variantes": {
+        "6": [
+          {
+            "formato": "lanzamiento",
+            "w": 4,
+            "si": [
+              "producto"
+            ],
+            "datos": {
+              "producto": "$producto",
+              "eslogan": "$eslogan",
+              "atributos": "$atributos",
+              "fecha": "$fecha",
+              "cuenta": "$cuenta"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 2,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "15": [
+          {
+            "formato": "gancho",
+            "w": 3,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "lanzamiento",
+            "w": 8,
+            "si": [
+              "producto"
+            ],
+            "datos": {
+              "producto": "$producto",
+              "eslogan": "$eslogan",
+              "atributos": "$atributos",
+              "fecha": "$fecha",
+              "cuenta": "$cuenta"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 4,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ],
+        "30": [
+          {
+            "formato": "gancho",
+            "w": 4,
+            "si": [
+              "frase"
+            ],
+            "datos": {
+              "frase": "$frase"
+            }
+          },
+          {
+            "formato": "lanzamiento",
+            "w": 9,
+            "si": [
+              "producto"
+            ],
+            "datos": {
+              "producto": "$producto",
+              "eslogan": "$eslogan",
+              "atributos": "$atributos",
+              "fecha": "$fecha",
+              "cuenta": "$cuenta"
+            }
+          },
+          {
+            "formato": "bento",
+            "w": 10,
+            "si": [
+              "celdas"
+            ],
+            "datos": {
+              "titulo": "Lo que trae",
+              "celdas": "$celdas"
+            }
+          },
+          {
+            "formato": "cta",
+            "w": 7,
+            "si": [
+              "accion"
+            ],
+            "datos": {
+              "texto": "$textoCta",
+              "accion": "$accion",
+              "donde": "$donde"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "vigia-web",
+  "name": "Vigía de una página web",
+  "version": 1,
+  "description": "Cada hora lee una página, la compara con lo que recordaba y avisa solo si cambió algo importante (precio, stock, texto).",
+  "categoria": "Avisos y vigilancia",
+  "subcategoria": "Web",
+  "vars": {
+    "URL": {
+      "required": true,
+      "description": "Página a vigilar",
+      "tipo": "url",
+      "etiqueta": "Página a vigilar"
+    },
+    "QUE": {
+      "description": "Qué te interesa de esa página",
+      "default": "el precio y la disponibilidad",
+      "etiqueta": "Qué te interesa"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Cada hora",
+      "trigger": "cron",
+      "cron": "0 * * * *"
+    },
+    {
+      "id": "s1",
+      "kind": "web",
+      "title": "Leer la página",
+      "anim": "walk",
+      "op": "text",
+      "url": "{{vars.URL}}",
+      "saveAs": "pagina",
+      "retries": 1
+    },
+    {
+      "id": "s2",
+      "kind": "ai",
+      "title": "Comparar con la vez anterior",
+      "anim": "work",
+      "memory": {
+        "name": "vigia-web",
+        "mode": "use",
+        "window": 3
+      },
+      "saveAs": "cambio",
+      "prompt": "Me interesa {{vars.QUE}} de esta página. Compara con lo que respondiste antes (tu memoria). Si es la primera vez o NO cambió nada relevante, responde exactamente: false. Si cambió, responde una sola frase diciendo qué cambió (valor anterior → nuevo) seguida de \" | ESTADO: <valor actual>\".\n\n{{steps.pagina}}"
+    },
+    {
+      "id": "s3",
+      "kind": "logic",
+      "title": "¿Cambió algo?",
+      "op": "if",
+      "expr": "{{steps.cambio}}",
+      "then": "s4",
+      "else": null
+    },
+    {
+      "id": "s4",
+      "kind": "notify",
+      "title": "Avisar el cambio",
+      "anim": "wave",
+      "level": "warn",
+      "message": "{{steps.cambio}}"
+    }
+  ]
+}

@@ -1,0 +1,217 @@
+{
+  "schema": "pradera.theme/1",
+  "id": "neon-nocturno",
+  "nombre": "Neón nocturno",
+  "descripcion": "Mundo de noche con materiales que brillan, contorno claro y brillo opcional; interfaz de terminal en monoespaciada. Fuentes del sistema (sin tipografías de terceros).",
+  "extends": "anime",
+  "modos": [
+    "claro",
+    "oscuro"
+  ],
+  "world": {
+    "start": "night",
+    "ramp": [
+      70,
+      150,
+      255
+    ],
+    "outline": {
+      "mode": "hull",
+      "color": "#8ffff0",
+      "scale": 0.8
+    },
+    "day": {
+      "sky": {
+        "top": "#1b0b46",
+        "horizon": "#ff4fa3",
+        "fog": "#3b1458",
+        "stars": 0.5,
+        "clouds": false,
+        "cloud": "#ff7ad9"
+      },
+      "light": {
+        "hemiSky": "#ff9be0",
+        "hemiGround": "#2a1560",
+        "hemi": 0.7,
+        "sun": "#ffb0e0",
+        "sunI": 1.1,
+        "glow": 2.2
+      }
+    },
+    "night": {
+      "sky": {
+        "top": "#07041a",
+        "horizon": "#2a0f5c",
+        "fog": "#140a33",
+        "stars": 1,
+        "clouds": false,
+        "cloud": "#5a2aa0"
+      },
+      "light": {
+        "hemiSky": "#7a7cff",
+        "hemiGround": "#1a1040",
+        "hemi": 0.62,
+        "sun": "#9f8bff",
+        "sunI": 0.7,
+        "glow": 3.2
+      }
+    },
+    "recolor": [
+      {
+        "match": "grass*",
+        "color": "#2a1566",
+        "k": 0.82
+      },
+      {
+        "match": "leaf_*",
+        "color": "#19f0c8",
+        "k": 0.55
+      },
+      {
+        "match": "cherry_*",
+        "color": "#ff2bd6",
+        "k": 0.8
+      },
+      {
+        "match": "water",
+        "color": "#00b7ff",
+        "k": 0.6
+      },
+      {
+        "match": "sand",
+        "color": "#3a2a7a",
+        "k": 0.75
+      },
+      {
+        "match": "path_*",
+        "color": "#4a2f9c",
+        "k": 0.6
+      },
+      {
+        "match": "rock_*",
+        "color": "#3a3270",
+        "k": 0.55
+      },
+      {
+        "match": "cabin_roof*",
+        "color": "#ff2bd6",
+        "k": 0.45
+      }
+    ],
+    "emissive": [
+      {
+        "match": "leaf_*",
+        "color": "#00ffd0",
+        "i": 0.28
+      },
+      {
+        "match": "water",
+        "color": "#00b7ff",
+        "i": 0.4
+      },
+      {
+        "match": "cherry_*",
+        "color": "#ff2bd6",
+        "i": 0.55
+      },
+      {
+        "match": "petal_*",
+        "color": "#ff7ae8",
+        "i": 0.6
+      },
+      {
+        "match": "cabin_roof*",
+        "color": "#ff2bd6",
+        "i": 0.18
+      },
+      {
+        "match": "lilypad",
+        "color": "#00ffd0",
+        "i": 0.35
+      }
+    ],
+    "post": [
+      {
+        "pass": "bloom",
+        "strength": 0.85,
+        "radius": 0.5,
+        "threshold": 0.3
+      }
+    ],
+    "particles": {
+      "kind": "none",
+      "count": 0,
+      "colors": [
+        "#ffffff"
+      ],
+      "size": 5,
+      "fall": 1,
+      "sway": 0.5
+    },
+    "ring": "#00ffd0",
+    "actors": {
+      "fill": 0.5,
+      "floor": {
+        "color": "#6a5cc8",
+        "k": 0.5
+      },
+      "outline": {
+        "color": "#8ffff0",
+        "scale": 1.5
+      },
+      "overPost": true
+    }
+  },
+  "ui": {
+    "radius": 0.25,
+    "pill": 4,
+    "blur": 0,
+    "shadow": "0 0 0 1px rgba(var(--ink-rgb),.14), 0 0 22px rgba(var(--acc-rgb),.16)",
+    "fonts": {
+      "display": "\"Cascadia Mono\",\"Cascadia Code\",\"SF Mono\",Consolas,Menlo,\"DejaVu Sans Mono\",monospace",
+      "body": "\"Cascadia Mono\",\"Cascadia Code\",\"SF Mono\",Consolas,Menlo,\"DejaVu Sans Mono\",monospace",
+      "mono": "\"Cascadia Mono\",\"Cascadia Code\",\"SF Mono\",Consolas,Menlo,\"DejaVu Sans Mono\",monospace"
+    },
+    "scanlines": true,
+    "claro": {
+      "ink": "#0b2e22",
+      "mute": "#456158",
+      "canvas": "#e9f1ec",
+      "solid": "#f4f9f6",
+      "surface": "#ffffff",
+      "card": "rgba(244,249,246,.94)",
+      "page": "#cfe9dd",
+      "loadA": "#bfe9d6",
+      "loadB": "#e9f1ec",
+      "acc": "#14d18d",
+      "vio": "#a3189a",
+      "ok": "#0b7a43",
+      "bad": "#b3261e",
+      "warn": "#8a5a00"
+    },
+    "oscuro": {
+      "ink": "#d7ffe9",
+      "mute": "#8fb8ad",
+      "canvas": "#05070d",
+      "solid": "#0a0f1c",
+      "surface": "#0e1526",
+      "card": "rgba(10,15,28,.94)",
+      "page": "#05070d",
+      "loadA": "#1a0b46",
+      "loadB": "#05070d",
+      "acc": "#19f0a8",
+      "vio": "#ff4fd8",
+      "ok": "#39ff88",
+      "bad": "#ff5c7a",
+      "warn": "#ffd24a"
+    }
+  },
+  "video": {
+    "colores": {
+      "fondo": "#070816",
+      "texto": "#d7ffe9",
+      "acento": "#19f0a8",
+      "tenue": "#1a2a4a"
+    }
+  }
+}

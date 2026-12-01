@@ -1,0 +1,43 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "preproduccion-trailer-original",
+  "name": "Preproducción de tráiler: personaje, planos y sonido",
+  "version": 1,
+  "categoria": "Video",
+  "subcategoria": "Dirección",
+  "description": "Convierte la premisa del libro, juego o promo en una hoja de personaje, una lista de planos con duración y un plan de música para ElevenLabs. Guarda el dossier en Markdown con el modelo de texto del bot.",
+  "vars": {
+    "PREMISA": {
+      "etiqueta": "Premisa y público",
+      "default": "Una cartógrafa descubre que una montaña es una puerta. Tráiler de un juego de exploración, 16 segundos."
+    },
+    "DESTINO": {
+      "etiqueta": "Archivo del dossier",
+      "default": "~/Pradera/preproduccion/trailer-original.md"
+    }
+  },
+  "steps": [
+    {
+      "id": "inicio",
+      "kind": "trigger",
+      "trigger": "manual",
+      "title": "Preparar rodaje"
+    },
+    {
+      "id": "dossier",
+      "kind": "llm",
+      "title": "Dirigir la pieza y preparar las referencias",
+      "prompt": "Trabaja como director de fotografía y compositor. Escribe en español un dossier Markdown original para este encargo: {{vars.PREMISA}}. Define una hoja de modelo con retrato frontal, tres cuartos, perfil, cuerpo entero de frente y de espaldas y detalle posterior del vestuario. Da tres rasgos fijos y una ficha de iluminación y escala del escenario. Para cada toma indica segundo inicial y final, encuadre, intención, acción, velocidad del cuerpo, movimiento secundario de tela o pelo, cámara, luz y qué referencia reaparece. Escribe un prompt por imagen maestra y otro para animarla. Incluye dirección de voz por frase, silencios y una tabla de música y efectos. Entrega un bloque JSON de Eleven Music v2 {chunks:[{text,duration_ms,positive_styles,negative_styles}]} con secciones de 3000 a 120000 ms cuya suma sea la duración del tráiler. Para música instrumental, sin letras y con vocals en negative_styles; para canción, letra original. Cierra con tres comprobaciones de continuidad en planos concretos. Distingue los recursos que habrá que generar de los ya existentes.",
+      "saveAs": "dossier"
+    },
+    {
+      "id": "guardar",
+      "kind": "fs",
+      "op": "write",
+      "path": "{{vars.DESTINO}}",
+      "content": "{{steps.dossier}}",
+      "title": "Guardar dossier de producción",
+      "writes": true
+    }
+  ]
+}

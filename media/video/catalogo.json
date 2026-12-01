@@ -1,0 +1,1285 @@
+{
+  "version": 1,
+  "nota": "Generado por scripts/gen-miniaturas.mjs. No editar a mano.",
+  "miniatura": {
+    "width": 270,
+    "height": 480,
+    "type": "image/webp",
+    "ext": "webp",
+    "quality": 0.82,
+    "aspecto": "9:16"
+  },
+  "estilos": [
+    {
+      "id": "antes-despues",
+      "nombre": "Antes / después",
+      "usos": [
+        "anuncio",
+        "dato",
+        "producto"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "linkedin"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "antes-despues",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Archivo Black",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/antes-despues.webp",
+      "huella": "1c5684b31649c1dd",
+      "bytes": 8402
+    },
+    {
+      "id": "bloque-grande",
+      "nombre": "Bloque grande",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts",
+        "linkedin"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "bloque",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Anton",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/bloque-grande.webp",
+      "huella": "4b0a24f923a97d36",
+      "bytes": 10444
+    },
+    {
+      "id": "carrusel-puntos",
+      "nombre": "Carrusel de puntos",
+      "usos": [
+        "marca",
+        "explicativo",
+        "dato"
+      ],
+      "redes": [
+        "linkedin",
+        "reels"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "carrusel",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/carrusel-puntos.webp",
+      "huella": "fc2804dc7d3bbddb",
+      "bytes": 5726
+    },
+    {
+      "id": "dato-grande",
+      "nombre": "Dato grande",
+      "usos": [
+        "dato",
+        "noticia",
+        "marca"
+      ],
+      "redes": [
+        "linkedin",
+        "reels",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "dato",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/dato-grande.webp",
+      "huella": "6cd751c20e7b06fe",
+      "bytes": 9402
+    },
+    {
+      "id": "editorial",
+      "nombre": "Editorial",
+      "usos": [
+        "dato",
+        "noticia",
+        "marca",
+        "explicativo"
+      ],
+      "redes": [
+        "linkedin",
+        "reels"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "grafico-barras",
+      "costo": "bajo",
+      "genero": "lofi",
+      "fuentes": [
+        "Instrument Serif",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/editorial.webp",
+      "huella": "f83a7c935bbbccfa",
+      "bytes": 4790
+    },
+    {
+      "id": "ficha-producto",
+      "nombre": "Ficha de producto",
+      "usos": [
+        "producto",
+        "anuncio",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "linkedin"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "ficha-producto",
+      "costo": "bajo",
+      "genero": "lofi",
+      "fuentes": [
+        "Instrument Serif",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/ficha-producto.webp",
+      "huella": "3edf32a89895267b",
+      "bytes": 9958
+    },
+    {
+      "id": "limpio",
+      "nombre": "Limpio (diorama de cartulina)",
+      "usos": [
+        "narrativo",
+        "dato",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "gancho",
+      "costo": "bajo",
+      "genero": "lofi",
+      "fuentes": [
+        "Archivo Black",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/limpio.webp",
+      "huella": "dbaff74194ffd65d",
+      "bytes": 6468
+    },
+    {
+      "id": "neobrutalista",
+      "nombre": "Neobrutalista",
+      "usos": [
+        "anuncio",
+        "marca",
+        "dato"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "gancho",
+      "costo": "bajo",
+      "genero": "percusion-anuncio",
+      "fuentes": [
+        "Archivo Black",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/neobrutalista.webp",
+      "huella": "60d9feab2cb5f329",
+      "bytes": 9996
+    },
+    {
+      "id": "neon",
+      "nombre": "Neón",
+      "usos": [
+        "dato",
+        "anuncio",
+        "explicativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "grafico-linea",
+      "costo": "bajo",
+      "genero": "percusion-anuncio",
+      "fuentes": [
+        "Anton",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/neon.webp",
+      "huella": "a9fb274598058516",
+      "bytes": 6202
+    },
+    {
+      "id": "oferta-cuenta",
+      "nombre": "Oferta con cuenta regresiva",
+      "usos": [
+        "anuncio",
+        "producto"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "oferta",
+      "costo": "medio",
+      "genero": "percusion-anuncio",
+      "fuentes": [
+        "Archivo Black",
+        "Space Grotesk",
+        "JetBrains Mono"
+      ],
+      "miniatura": "miniaturas/oferta-cuenta.webp",
+      "huella": "e4cb169a1e79b19c",
+      "bytes": 12626
+    },
+    {
+      "id": "periodico",
+      "nombre": "Periódico",
+      "usos": [
+        "noticia",
+        "dato",
+        "narrativo",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "linkedin",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "testimonio",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Instrument Serif",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/periodico.webp",
+      "huella": "f97690a2a70da5d5",
+      "bytes": 12234
+    },
+    {
+      "id": "subtitulo-viral",
+      "nombre": "Subtítulo viral",
+      "usos": [
+        "narrativo",
+        "noticia",
+        "marca"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "subtitulo",
+      "costo": "bajo",
+      "genero": "lofi",
+      "fuentes": [
+        "Anton",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/subtitulo-viral.webp",
+      "huella": "ba59e364980cc1de",
+      "bytes": 3246
+    },
+    {
+      "id": "suizo",
+      "nombre": "Suizo (póster tipográfico)",
+      "usos": [
+        "marca",
+        "dato",
+        "explicativo"
+      ],
+      "redes": [
+        "linkedin",
+        "reels",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "lista",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/suizo.webp",
+      "huella": "5c6734f90778a292",
+      "bytes": 13560
+    },
+    {
+      "id": "titular-cinta",
+      "nombre": "Titular con cinta",
+      "usos": [
+        "noticia",
+        "dato"
+      ],
+      "redes": [
+        "reels",
+        "shorts",
+        "linkedin"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "titular",
+      "costo": "bajo",
+      "genero": "corporativo",
+      "fuentes": [
+        "Anton",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/titular-cinta.webp",
+      "huella": "957b6961b3481909",
+      "bytes": 12750
+    },
+    {
+      "id": "vhs-retro",
+      "nombre": "VHS retro",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "shorts"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "lanzamiento",
+      "costo": "alto",
+      "genero": "chiptune",
+      "fuentes": [
+        "Archivo Black",
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/vhs-retro.webp",
+      "huella": "9167343e16fd09ff",
+      "bytes": 10588
+    },
+    {
+      "id": "vidrio",
+      "nombre": "Vidrio",
+      "usos": [
+        "producto",
+        "anuncio",
+        "dato",
+        "explicativo"
+      ],
+      "redes": [
+        "reels",
+        "tiktok",
+        "linkedin"
+      ],
+      "aspectos": [
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+      ],
+      "formatoNativo": "bento",
+      "costo": "medio",
+      "genero": "lofi",
+      "fuentes": [
+        "Space Grotesk",
+        "Space Mono"
+      ],
+      "miniatura": "miniaturas/vidrio.webp",
+      "huella": "79070fdeda2131c3",
+      "bytes": 12396
+    }
+  ],
+  "formatos": [
+    {
+      "id": "campo-puntos",
+      "nombre": "Campo de puntos",
+      "usos": [
+        "explicativo",
+        "dato",
+        "noticia"
+      ],
+      "durMin": 4,
+      "campos": [
+        "titulo",
+        "puntos",
+        "estados"
+      ]
+    },
+    {
+      "id": "gancho",
+      "nombre": "Gancho",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo"
+      ],
+      "durMin": 2.5,
+      "campos": [
+        "frase",
+        "promesa"
+      ]
+    },
+    {
+      "id": "bloque",
+      "nombre": "Bloque grande",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo"
+      ],
+      "durMin": 2.5,
+      "campos": [
+        "texto",
+        "firma"
+      ]
+    },
+    {
+      "id": "subtitulo",
+      "nombre": "Subtítulo viral",
+      "usos": [
+        "narrativo",
+        "noticia",
+        "marca"
+      ],
+      "durMin": 2,
+      "campos": [
+        "texto",
+        "palabrasPorGrupo",
+        "resalte",
+        "posicion"
+      ]
+    },
+    {
+      "id": "dato",
+      "nombre": "Dato grande",
+      "usos": [
+        "dato",
+        "noticia",
+        "marca"
+      ],
+      "durMin": 3,
+      "campos": [
+        "titular",
+        "valor",
+        "unidad",
+        "prefijo",
+        "decimales",
+        "serie",
+        "etiqueta",
+        "pie"
+      ]
+    },
+    {
+      "id": "antes-despues",
+      "nombre": "Antes / después",
+      "usos": [
+        "anuncio",
+        "dato",
+        "producto"
+      ],
+      "durMin": 4,
+      "campos": [
+        "antes",
+        "despues",
+        "resultado",
+        "divisor"
+      ]
+    },
+    {
+      "id": "titular",
+      "nombre": "Titular con cinta",
+      "usos": [
+        "noticia",
+        "dato"
+      ],
+      "durMin": 3,
+      "campos": [
+        "etiqueta",
+        "titular",
+        "bajada",
+        "cinta",
+        "fuente",
+        "fecha"
+      ]
+    },
+    {
+      "id": "carrusel",
+      "nombre": "Carrusel de puntos",
+      "usos": [
+        "marca",
+        "explicativo",
+        "dato"
+      ],
+      "durMin": 4,
+      "campos": [
+        "titulo",
+        "puntos",
+        "numerar"
+      ]
+    },
+    {
+      "id": "oferta",
+      "nombre": "Oferta con cuenta regresiva",
+      "usos": [
+        "anuncio",
+        "producto"
+      ],
+      "durMin": 4,
+      "campos": [
+        "producto",
+        "precioAntes",
+        "precioAhora",
+        "descuento",
+        "hasta",
+        "condiciones",
+        "moneda",
+        "cuenta"
+      ]
+    },
+    {
+      "id": "ficha-producto",
+      "nombre": "Ficha de producto",
+      "usos": [
+        "producto",
+        "anuncio",
+        "marca"
+      ],
+      "durMin": 3,
+      "campos": [
+        "nombre",
+        "precio",
+        "precioAntes",
+        "atributos",
+        "imagen",
+        "insignia",
+        "moneda"
+      ]
+    },
+    {
+      "id": "lista",
+      "nombre": "Lista de beneficios",
+      "usos": [
+        "anuncio",
+        "marca",
+        "explicativo"
+      ],
+      "durMin": 3,
+      "campos": [
+        "titulo",
+        "items"
+      ]
+    },
+    {
+      "id": "cta",
+      "nombre": "Llamada a la acción",
+      "usos": [
+        "anuncio",
+        "marca"
+      ],
+      "durMin": 2,
+      "campos": [
+        "texto",
+        "accion",
+        "donde"
+      ]
+    },
+    {
+      "id": "grafico-barras",
+      "nombre": "Gráfico de barras",
+      "usos": [
+        "dato",
+        "explicativo",
+        "noticia"
+      ],
+      "durMin": 4,
+      "campos": [
+        "titulo",
+        "etiquetas",
+        "valores",
+        "unidad",
+        "prefijo",
+        "decimales",
+        "resalta",
+        "orientacion",
+        "fuente"
+      ]
+    },
+    {
+      "id": "grafico-linea",
+      "nombre": "Gráfico de línea",
+      "usos": [
+        "dato",
+        "explicativo",
+        "noticia"
+      ],
+      "durMin": 4.5,
+      "campos": [
+        "titulo",
+        "etiquetas",
+        "valores",
+        "unidad",
+        "prefijo",
+        "decimales",
+        "resalta",
+        "area",
+        "fuente"
+      ]
+    },
+    {
+      "id": "carrera-barras",
+      "nombre": "Carrera de barras",
+      "usos": [
+        "dato",
+        "noticia"
+      ],
+      "durMin": 6,
+      "campos": [
+        "titulo",
+        "periodos",
+        "series",
+        "unidad",
+        "prefijo",
+        "decimales",
+        "fuente"
+      ]
+    },
+    {
+      "id": "bento",
+      "nombre": "Cuadrícula bento",
+      "usos": [
+        "producto",
+        "anuncio",
+        "explicativo",
+        "marca"
+      ],
+      "durMin": 4,
+      "campos": [
+        "titulo",
+        "celdas"
+      ]
+    },
+    {
+      "id": "problema-solucion",
+      "nombre": "Problema y solución",
+      "usos": [
+        "anuncio",
+        "producto",
+        "marca"
+      ],
+      "durMin": 4,
+      "campos": [
+        "problema",
+        "solucion",
+        "prueba",
+        "etiquetaProblema",
+        "etiquetaSolucion"
+      ]
+    },
+    {
+      "id": "testimonio",
+      "nombre": "Testimonio",
+      "usos": [
+        "anuncio",
+        "marca",
+        "producto"
+      ],
+      "durMin": 4,
+      "campos": [
+        "cita",
+        "autor",
+        "cargo",
+        "resultado",
+        "estrellas",
+        "imagen"
+      ]
+    },
+    {
+      "id": "lanzamiento",
+      "nombre": "Lanzamiento",
+      "usos": [
+        "anuncio",
+        "producto",
+        "marca"
+      ],
+      "durMin": 4,
+      "campos": [
+        "producto",
+        "eslogan",
+        "atributos",
+        "fecha",
+        "cuenta"
+      ]
+    },
+    {
+      "id": "imagen-fondo",
+      "nombre": "Imagen de fondo",
+      "usos": [
+        "anuncio",
+        "marca",
+        "narrativo",
+        "producto"
+      ],
+      "durMin": 2.5,
+      "campos": [
+        "texto",
+        "sub",
+        "imagen",
+        "sujeto",
+        "camara",
+        "velo"
+      ]
+    },
+    {
+      "id": "captura",
+      "nombre": "Captura en marco",
+      "usos": [
+        "anuncio",
+        "producto",
+        "explicativo",
+        "marca"
+      ],
+      "durMin": 3,
+      "campos": [
+        "titulo",
+        "imagen",
+        "region",
+        "foco",
+        "zoom",
+        "marco",
+        "pie"
+      ]
+    },
+    {
+      "id": "avatar",
+      "nombre": "Avatar guía",
+      "usos": [
+        "explicativo",
+        "anuncio",
+        "narrativo",
+        "marca"
+      ],
+      "durMin": 2,
+      "campos": [
+        "imagen",
+        "posicion",
+        "marco",
+        "texto",
+        "sub"
+      ]
+    },
+    {
+      "id": "historia",
+      "nombre": "Historia con personajes",
+      "usos": [
+        "narrativo",
+        "explicativo"
+      ],
+      "durMin": 3,
+      "campos": [
+        "escenario",
+        "camara",
+        "luz"
+      ]
+    },
+    {
+      "id": "lamina",
+      "nombre": "Lámina con cámara virtual",
+      "usos": [
+        "explicativo",
+        "dato",
+        "marca",
+        "noticia"
+      ],
+      "durMin": 6,
+      "campos": [
+        "titulo",
+        "zonas",
+        "recorrido",
+        "cierre"
+      ]
+    },
+    {
+      "id": "dividida",
+      "nombre": "Pantalla dividida",
+      "usos": [
+        "explicativo",
+        "anuncio",
+        "dato",
+        "narrativo"
+      ],
+      "durMin": 3,
+      "campos": [
+        "orientacion",
+        "proporciones",
+        "franjas"
+      ]
+    },
+    {
+      "id": "comparador",
+      "nombre": "Comparador antes / después",
+      "usos": [
+        "anuncio",
+        "producto",
+        "dato",
+        "explicativo"
+      ],
+      "durMin": 5,
+      "campos": [
+        "antes",
+        "despues",
+        "barrido",
+        "sentido"
+      ]
+    },
+    {
+      "id": "terminal",
+      "nombre": "Terminal que se teclea",
+      "usos": [
+        "codigo",
+        "explicativo",
+        "producto"
+      ],
+      "durMin": 3,
+      "campos": [
+        "titulo",
+        "lineas",
+        "velocidad"
+      ]
+    },
+    {
+      "id": "contador",
+      "nombre": "Contador animado",
+      "usos": [
+        "dato",
+        "anuncio",
+        "noticia"
+      ],
+      "durMin": 2.5,
+      "campos": [
+        "valor",
+        "desde",
+        "prefijo",
+        "sufijo",
+        "decimales",
+        "etiqueta"
+      ]
+    },
+    {
+      "id": "progreso",
+      "nombre": "Barras de progreso",
+      "usos": [
+        "dato",
+        "explicativo",
+        "anuncio"
+      ],
+      "durMin": 3,
+      "campos": [
+        "titulo",
+        "items"
+      ]
+    },
+    {
+      "id": "tabla-barras",
+      "nombre": "Tabla con barras comparativas",
+      "usos": [
+        "dato",
+        "noticia",
+        "explicativo"
+      ],
+      "durMin": 4,
+      "campos": [
+        "titulo",
+        "filas",
+        "unidad",
+        "prefijo",
+        "destacar"
+      ]
+    },
+    {
+      "id": "tira-film",
+      "nombre": "Tira de film",
+      "usos": [
+        "marca",
+        "anuncio",
+        "explicativo"
+      ],
+      "durMin": 4,
+      "campos": [
+        "cuadros",
+        "cada"
+      ]
+    },
+    {
+      "id": "tarjeta-codigo",
+      "nombre": "Tarjeta de código",
+      "usos": [
+        "codigo",
+        "explicativo",
+        "producto"
+      ],
+      "durMin": 3,
+      "campos": [
+        "titulo",
+        "codigo",
+        "resaltar"
+      ]
+    },
+    {
+      "id": "ventana-app",
+      "nombre": "Ventana de aplicación",
+      "usos": [
+        "producto",
+        "explicativo",
+        "codigo"
+      ],
+      "durMin": 3,
+      "campos": [
+        "imagen",
+        "titulo",
+        "texto"
+      ]
+    },
+    {
+      "id": "paisaje",
+      "nombre": "Paisaje en pixel art",
+      "usos": [
+        "narrativo",
+        "marca"
+      ],
+      "durMin": 3,
+      "campos": [
+        "tipo",
+        "hora",
+        "titulo",
+        "capas",
+        "periodo"
+      ]
+    },
+    {
+      "id": "capa3d",
+      "nombre": "Escena 3D (cámara real)",
+      "usos": [
+        "narrativo",
+        "marca",
+        "anuncio"
+      ],
+      "durMin": 2,
+      "campos": [
+        "estilo",
+        "fondo",
+        "planos",
+        "modelo",
+        "camara3d",
+        "impactos",
+        "velocidad",
+        "estiloParams",
+        "semilla"
+      ]
+    },
+    {
+      "id": "simulacion",
+      "nombre": "Simulación del mecanismo",
+      "usos": [
+        "narrativo",
+        "dato",
+        "marca"
+      ],
+      "durMin": 3,
+      "campos": [
+        "idea",
+        "codigo",
+        "rotulo",
+        "estilo",
+        "semilla",
+        "capa",
+        "valor"
+      ]
+    },
+    {
+      "id": "clip",
+      "nombre": "Clip a pantalla completa",
+      "usos": [
+        "narrativo",
+        "explicativo",
+        "anuncio",
+        "marca"
+      ],
+      "durMin": 1.5,
+      "campos": [
+        "imagen"
+      ]
+    }
+  ],
+  "anuncios": [
+    {
+      "id": "anuncio-gancho",
+      "nombre": "Gancho de 3 s",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "frase",
+        "promesa",
+        "mensaje",
+        "textoCta",
+        "accion",
+        "donde"
+      ]
+    },
+    {
+      "id": "anuncio-oferta",
+      "nombre": "Oferta con cuenta regresiva",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "frase",
+        "producto",
+        "precioAntes",
+        "precioAhora",
+        "descuento",
+        "hasta",
+        "condiciones",
+        "moneda",
+        "cuenta",
+        "atributos",
+        "imagen",
+        "accion",
+        "donde"
+      ]
+    },
+    {
+      "id": "anuncio-antes-despues",
+      "nombre": "Antes / después",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "frase",
+        "antes",
+        "despues",
+        "resultado",
+        "accion",
+        "donde",
+        "textoCta"
+      ]
+    },
+    {
+      "id": "anuncio-beneficios",
+      "nombre": "Lista de beneficios",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "frase",
+        "titulo",
+        "items",
+        "mensaje",
+        "accion",
+        "donde",
+        "textoCta"
+      ]
+    },
+    {
+      "id": "anuncio-cta",
+      "nombre": "Llamada a la acción final",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "textoCta",
+        "accion",
+        "donde",
+        "mensaje",
+        "frase"
+      ]
+    },
+    {
+      "id": "anuncio-problema-solucion",
+      "nombre": "Problema y solución",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "problema",
+        "solucion",
+        "prueba",
+        "accion",
+        "donde",
+        "textoCta",
+        "frase",
+        "beneficios"
+      ]
+    },
+    {
+      "id": "anuncio-testimonio",
+      "nombre": "Testimonio",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "cita",
+        "autor",
+        "cargo",
+        "resultado",
+        "estrellas",
+        "accion",
+        "donde",
+        "textoCta",
+        "frase",
+        "cita2",
+        "autor2",
+        "cargo2"
+      ]
+    },
+    {
+      "id": "anuncio-lanzamiento",
+      "nombre": "Lanzamiento de producto",
+      "variantes": [
+        6,
+        15,
+        30
+      ],
+      "campos": [
+        "producto",
+        "eslogan",
+        "atributos",
+        "fecha",
+        "cuenta",
+        "accion",
+        "donde",
+        "textoCta",
+        "frase",
+        "celdas"
+      ]
+    }
+  ]
+}

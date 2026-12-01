@@ -1,0 +1,58 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-noticia",
+  "name": "Tema → video corto",
+  "version": 1,
+  "description": "Tú escribes el tema en la entrada TEMA (no lee ningún RSS por su cuenta). Le das un tema, la IA escribe un guion de 4 a 6 frases y Pradera lo dibuja como video vertical (texto cinético, 1080x1920, sin audio) y te avisa dónde quedó. Necesita Chrome o Edge instalado.",
+  "categoria": "Video",
+  "subcategoria": "Noticias",
+  "vars": {
+    "TEMA": {
+      "required": true,
+      "description": "De qué trata el video (una idea, una noticia, un dato de tu negocio)",
+      "tipo": "texto-largo",
+      "etiqueta": "De qué trata el video"
+    },
+    "TONO": {
+      "description": "Cómo debe sonar",
+      "default": "directo y cercano, en español de Chile",
+      "etiqueta": "Tono"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "llm",
+      "title": "Escribir el guion",
+      "anim": "work",
+      "saveAs": "guion",
+      "prompt": "Escribe el guion de un video vertical de 15 segundos sobre: {{vars.TEMA}}. Tono: {{vars.TONO}}.\nDevuelve SOLO un JSON array con 4 a 6 frases, cada una de máximo 7 palabras. La primera es el gancho; la última, el cierre o llamado a la acción. En cada frase encierra entre asteriscos la palabra más importante (por ejemplo \"Tus precios *suben* mañana\"). Sin emojis, sin hashtags, sin numerar, sin texto fuera del JSON."
+    },
+    {
+      "id": "s2",
+      "kind": "video",
+      "title": "Renderizar el video",
+      "anim": "work",
+      "scene": "texto-cinetico",
+      "params": {
+        "lineas": "{{steps.guion}}"
+      },
+      "path": "~/Pradera/videos/{{date}}-video.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Video listo: {{steps.video}}"
+    }
+  ]
+}

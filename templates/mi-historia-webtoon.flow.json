@@ -1,0 +1,161 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "mi-historia-webtoon",
+  "name": "Mi historia · tira vertical (webtoon)",
+  "version": 1,
+  "description": "Toma un capítulo de Mi historia que tú pegas en las entradas (no inventa trama), lo convierte en un guion de viñetas, dibuja cada viñeta en TU equipo con la ficha de cada personaje en el prompt (mismos rasgos y semilla en todos los episodios), arma la tira de 800 px de ancho y la corta en tramos de hasta 1280 px sin partir viñetas ni globos. Los globos y el texto los dibuja Pradera, nunca el modelo. Deja una hoja de contacto con las guías de texto y rostros y NO publica nada sin que apruebes: sin horario ni cadencia. Necesita la generación local de imágenes (docs/generacion-local.md) y Chrome o Edge.",
+  "categoria": "Redes",
+  "subcategoria": "Webtoon",
+  "vars": {
+    "CAPITULO": {
+      "description": "Texto del capítulo (o la parte del capítulo) que será este episodio",
+      "default": "",
+      "tipo": "texto-largo",
+      "etiqueta": "Capítulo"
+    },
+    "EPISODIO": {
+      "description": "Nombre corto del episodio (ej. «Capítulo 3 · parte 1»)",
+      "default": "",
+      "etiqueta": "Episodio"
+    },
+    "FICHAS": {
+      "description": "De dónde salen los personajes: «biblioteca:<serie>» (la serie de la biblioteca de producción, con sus rasgos fijos) o un JSON [{\"id\":\"ayla\",\"nombre\":\"Ayla\",\"rasgos\":[\"pelo negro corto\",\"cicatriz en la ceja izquierda\"],\"paleta\":[\"#2b2d42\"],\"semilla\":1234}]. Con la serie «mi-historia» sin crear, la tarjeta se detiene y explica cómo crearla.",
+      "default": "biblioteca:mi-historia",
+      "tipo": "texto-largo",
+      "etiqueta": "Fichas de personaje"
+    },
+    "ESTILO": {
+      "description": "Estilo de arte que se antepone a cada viñeta (en inglés)",
+      "default": "dark fantasy manhwa webtoon illustration, full color, painterly cel shading, dramatic lighting, detailed",
+      "tipo": "texto-largo",
+      "etiqueta": "Estilo de arte",
+      "grupo": "Avanzado"
+    },
+    "ALTO_TRAMO": {
+      "description": "Alto máximo de cada imagen de la tira en píxeles (1280 para webtoon; 1000 si la red exige 4:5)",
+      "default": "1280",
+      "tipo": "numero",
+      "etiqueta": "Alto máximo del tramo",
+      "grupo": "Avanzado"
+    },
+    "SALIDA": {
+      "description": "Carpeta donde queda la tira",
+      "default": "~/Pradera/mi-historia/tiras/{{date}}",
+      "tipo": "carpeta",
+      "etiqueta": "Carpeta de salida"
+    },
+    "TEXTO": {
+      "description": "Texto de la publicación (el que acompaña al carrusel)",
+      "default": "",
+      "tipo": "texto-largo",
+      "etiqueta": "Texto de la publicación",
+      "grupo": "Publicación"
+    },
+    "PAGINA": {
+      "description": "Nombre o id de la página de Facebook ligada al Instagram (vacío = la única que tenga la cuenta)",
+      "default": "",
+      "tipo": "pagina-meta",
+      "etiqueta": "Página de Facebook",
+      "grupo": "Publicación"
+    },
+    "GENERADO_IA": {
+      "description": "si = etiqueta el carrusel como hecho con IA",
+      "default": "si",
+      "tipo": "si-no",
+      "etiqueta": "Etiquetar como hecho con IA",
+      "grupo": "Publicación"
+    },
+    "MAX_TRAMOS": {
+      "description": "Tope de imágenes de la tira (10 = lo que admite un carrusel de Instagram). Si no cabe, se detiene ANTES de dibujar y dice qué ALTO_TRAMO sirve",
+      "default": "10",
+      "tipo": "numero",
+      "etiqueta": "Tope de tramos",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano (sin horario)",
+      "trigger": "manual"
+    },
+    {
+      "id": "fi",
+      "kind": "webtoon",
+      "op": "fichas",
+      "title": "Personajes con ficha",
+      "fichas": "{{vars.FICHAS}}",
+      "saveAs": "fichas"
+    },
+    {
+      "id": "g",
+      "kind": "llm",
+      "title": "Guion de viñetas del episodio",
+      "prompt": "Eres guionista de webtoon. Convierte el capítulo de la novela «Mi historia» en el guion de UN episodio de tira vertical. Usa SOLO lo que ocurre en el texto: no inventes trama, personajes, diálogos ni giros; si algo no está en el capítulo, no entra. Divide en viñetas por beats visuales (entre 8 y 24). Cada viñeta: descripcion = qué se VE (en inglés, sin texto escrito en la imagen), personajes = ids exactos de las fichas que aparecen (solo de esta lista: {{steps.fichas.texto}}), textos = diálogos y narración tomados del capítulo (cada uno {tipo: dialogo|narracion|pensamiento|grito, quien, texto}; frases cortas, máximo 140 caracteres cada una), alto = alto relativo (0.5 a 3.5; 1 = viñeta normal, más alto para planos épicos o caídas), transicion = impacto|corte|flashback|pausa|caida según el ritmo. Devuelve solo JSON: {\"episodio\":\"...\",\"titulo\":\"...\",\"vinetas\":[...]}.\n\nEpisodio: {{vars.EPISODIO}}\n\nCapítulo:\n{{vars.CAPITULO}}",
+      "system": "Responde exclusivamente con JSON válido, sin Markdown. No agregues nada que no esté en el capítulo.",
+      "saveAs": "guion"
+    },
+    {
+      "id": "i",
+      "kind": "webtoon",
+      "op": "tira",
+      "title": "Dibujar viñetas y armar la tira",
+      "anim": "work",
+      "guion": "{{steps.guion}}",
+      "fichas": "{{vars.FICHAS}}",
+      "estilo": "{{vars.ESTILO}}",
+      "altoMaxTramo": "{{vars.ALTO_TRAMO}}",
+      "maxTramos": "{{vars.MAX_TRAMOS}}",
+      "carpeta": "{{vars.SALIDA}}",
+      "prefijo": "tira",
+      "saveAs": "tira",
+      "writes": true
+    },
+    {
+      "id": "a",
+      "kind": "logic",
+      "title": "¿Publico esta tira?",
+      "op": "approve",
+      "anim": "wave",
+      "timeout": 86400,
+      "then": "p",
+      "else": "x",
+      "message": "Tira de «{{vars.EPISODIO}}»: {{steps.tira.vinetas}} viñeta(s) en {{steps.tira.altoTotal}} px, cortada en tramos.\n\n{{steps.tira.aviso}}\n\nHoja de contacto (míralos todos antes de aprobar): {{steps.tira.hoja}}\nTramos:\n{{steps.tira.lista}}\n\nTexto:\n{{vars.TEXTO}}\n\nNada sale sin tu aprobación. Si rechazas o nadie responde, los archivos quedan guardados y no se publica."
+    },
+    {
+      "id": "p",
+      "kind": "conn",
+      "title": "Carrusel en Instagram",
+      "anim": "work",
+      "op": "instagram.publicar",
+      "account": "",
+      "pagina": "{{vars.PAGINA}}",
+      "tipo": "carrusel",
+      "archivos": "{{steps.tira.lista}}",
+      "texto": "{{vars.TEXTO}}",
+      "generadoIA": "{{vars.GENERADO_IA}}",
+      "revisionObligatoria": true,
+      "writes": true,
+      "saveAs": "ig"
+    },
+    {
+      "id": "f",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "level": "info",
+      "message": "Tira publicada: {{steps.ig.enlace}}",
+      "next": null
+    },
+    {
+      "id": "x",
+      "kind": "notify",
+      "title": "No se publicó",
+      "anim": "sleep",
+      "level": "info",
+      "message": "No se publicó nada. La tira quedó en {{steps.tira.carpeta}}.",
+      "next": null
+    }
+  ]
+}

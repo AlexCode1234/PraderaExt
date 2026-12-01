@@ -1,0 +1,185 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "historia-con-personajes",
+  "name": "Historia con personajes (la IA la escribe y la dirige)",
+  "version": 1,
+  "description": "Tú escribes la premisa en la entrada PREMISA (no lee ningún RSS por su cuenta). Escribes una premisa y la IA (Guionista) arma una historia corta con personajes que conversan, se mueven y actúan (lanzar, golpear, atrapar, esquivar, festejar con anticipación, arco y detención en el contacto) entre al menos 2 escenarios (interior, bosque, azotea, río en pixel art…) donde la hora del día marca el arco, con la cámara que cambia con quien habla y una silueta ancla por personaje. Los personajes nunca quedan encimados ni cortados por el borde. Hasta 3 fondos se generan en tu equipo (de a uno, ~1 minuto cada uno) si Imagen local está configurada. La música sale de ElevenLabs si das una conexión (si no, la genera Pradera por código) y cada personaje habla con la voz del equipo o de ElevenLabs. Los personajes son títeres 2D dibujados por código: la boca se mueve con la amplitud del audio (no sincroniza labios). Al terminar deja una hoja de contacto con la autocrítica. A mano; el video queda en ~/Pradera/historias.",
+  "categoria": "Video",
+  "subcategoria": "Historias",
+  "vars": {
+    "PREMISA": {
+      "description": "De qué trata la historia",
+      "default": "Dos amigos descubren que su robot cocina mejor que ellos",
+      "tipo": "texto-largo",
+      "etiqueta": "De qué trata la historia",
+      "grupo": "Fuentes"
+    },
+    "ELENCO": {
+      "description": "Los personajes, separados por punto y coma (opcional; originales, nunca de marcas ni de terceros)",
+      "default": "Lola, impulsiva y optimista; Tomás, tímido y metódico",
+      "tipo": "texto-largo",
+      "etiqueta": "Personajes",
+      "grupo": "Fuentes"
+    },
+    "TONO": {
+      "description": "Cómo debe sonar la historia",
+      "default": "cálido y con humor suave, en español de Chile",
+      "etiqueta": "Tono",
+      "grupo": "Fuentes"
+    },
+    "DURACION": {
+      "description": "Cuánto dura la historia, aproximadamente, en segundos",
+      "default": "40",
+      "tipo": "numero",
+      "etiqueta": "Duración (segundos)",
+      "grupo": "Fuentes"
+    },
+    "VOZ": {
+      "description": "Quién narra: elige tu conexión de voz (por ejemplo ElevenLabs). Si no eliges ninguna, narra la voz del equipo, gratis y sin internet.",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "voz",
+      "etiqueta": "Voz de la narración",
+      "grupo": "Voz y música",
+      "vacio": "La voz del equipo"
+    },
+    "VOZ_ID": {
+      "description": "Qué voz usa: una de las voces de la conexión elegida arriba. Si no eliges ninguna, usa la voz que esa conexión trae por defecto.",
+      "default": "",
+      "tipo": "voz",
+      "de": "VOZ",
+      "etiqueta": "Qué voz usa",
+      "grupo": "Voz y música",
+      "vacio": "La de la conexión"
+    },
+    "ELEVEN": {
+      "description": "Música de fondo: tu conexión ElevenLabs para componerla, o déjalo vacío y Pradera la genera.",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "musica",
+      "mismaQue": "VOZ",
+      "etiqueta": "Música de fondo",
+      "grupo": "Voz y música",
+      "vacio": "Música generada por Pradera"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "director",
+      "title": "Escribir la historia",
+      "anim": "work",
+      "op": "historia",
+      "premisa": "{{vars.PREMISA}}",
+      "elenco": "{{vars.ELENCO}}",
+      "tono": "{{vars.TONO}}",
+      "duracion": "{{vars.DURACION}}",
+      "aspecto": "9:16",
+      "maxImagenes": 3,
+      "saveAs": "hist",
+      "imagenesLocales": "auto"
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "Por cada fondo pedido (de a uno)",
+      "op": "each",
+      "rows": "{{steps.hist.imagenes}}",
+      "saveAs": "pedida",
+      "onError": "skip",
+      "ms": 1000,
+      "max": 3
+    },
+    {
+      "id": "s3",
+      "kind": "localimage",
+      "title": "Generar el fondo en este equipo",
+      "anim": "work",
+      "prompt": "{{steps.pedida.prompt}}",
+      "preset": "9:16",
+      "path": "~/Pradera/historias/{{date}}-fondo-{{steps.pedida.escena}}.png",
+      "saveAs": "fondo",
+      "writes": true
+    },
+    {
+      "id": "s4",
+      "kind": "logic",
+      "title": "Fin del ciclo de fondos",
+      "op": "endEach",
+      "value": "{{steps.fondo}}",
+      "saveAs": "imgs"
+    },
+    {
+      "id": "s5",
+      "kind": "logic",
+      "title": "¿Hay conexión ElevenLabs para la música?",
+      "op": "if",
+      "expr": "{{vars.ELEVEN}}",
+      "then": "s6",
+      "else": "s8"
+    },
+    {
+      "id": "s6",
+      "kind": "eleven",
+      "title": "Componer la música de fondo",
+      "anim": "work",
+      "op": "musica",
+      "connection": "{{vars.ELEVEN}}",
+      "text": "{{steps.hist.musica.descripcion}}",
+      "seconds": 40,
+      "path": "~/Pradera/historias/{{date}}-musica.mp3",
+      "saveAs": "musica",
+      "writes": true
+    },
+    {
+      "id": "s7",
+      "kind": "video",
+      "title": "Armar la historia (con la música de ElevenLabs)",
+      "anim": "work",
+      "scene": "guion",
+      "narrar": "si",
+      "narrarCon": "{{vars.VOZ}}",
+      "narrarVoz": "{{vars.VOZ_ID}}",
+      "guion": "{{steps.hist.guion}}",
+      "imagenes": "{{steps.imgs}}",
+      "music": "archivo",
+      "musicFile": "{{steps.musica.archivo}}",
+      "musicGain": 0.5,
+      "path": "~/Pradera/historias/{{date}}-historia.mp4",
+      "saveAs": "video",
+      "writes": true,
+      "next": "s9",
+      "hoja": "si"
+    },
+    {
+      "id": "s8",
+      "kind": "video",
+      "title": "Armar la historia (con música generada)",
+      "anim": "work",
+      "scene": "guion",
+      "narrar": "si",
+      "narrarCon": "{{vars.VOZ}}",
+      "narrarVoz": "{{vars.VOZ_ID}}",
+      "guion": "{{steps.hist.guion}}",
+      "imagenes": "{{steps.imgs}}",
+      "path": "~/Pradera/historias/{{date}}-historia.mp4",
+      "saveAs": "video",
+      "writes": true,
+      "hoja": "si"
+    },
+    {
+      "id": "s9",
+      "kind": "notify",
+      "title": "Avisar la ruta",
+      "anim": "celebrate",
+      "message": "Historia lista: {{steps.video}}\nHoja de contacto: {{steps.videoHoja.hoja}}",
+      "next": null
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Pradera bot",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "name",
+  "kind",
+  "model",
+  "engine",
+  "vars"
+ ],
+ "properties": {
+  "grupoCuentas": { "type": "string", "description": "Grupo local de cuentas sociales que usa el bot." },
+  "destinos": { "type": "object", "additionalProperties": false, "description": "Redes apagadas en este bot. Solo se guarda false; las tarjetas de destino de esa red se omiten.", "properties": { "linkedin": { "const": false }, "instagram": { "const": false }, "tiktok": { "const": false }, "threads": { "const": false }, "youtube": { "const": false } } },
+  "publicacion": { "enum": ["revision", "directo", "juez"], "description": "Publicar con revisión, directamente o después del dictamen favorable del montaje de Homura. Por defecto revision." },
+  "schema": {
+   "const": "pradera.bot/1"
+  },
+  "id": {
+   "type": "string"
+  },
+  "name": {
+   "type": "string"
+  },
+  "kind": {
+   "type": "string",
+   "examples": [
+    "samoyedo",
+    "gata",
+    "zorro",
+    "mapache"
+   ]
+  },
+  "model": {
+   "type": "object",
+   "required": [
+    "file",
+    "anims"
+   ],
+   "properties": {
+    "file": {
+     "type": "string",
+     "description": "Nombre del .glb en media/models o ruta absoluta"
+    },
+    "sha256": {
+     "type": "string"
+    },
+    "anims": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "idle",
+       "walk",
+       "work",
+       "sleep",
+       "celebrate", "wave", "hide", "upright", "carry", "scan", "lift", "place", "pet"
+      ]
+     }
+    }
+   }
+  },
+  "template": {
+   "type": "object",
+   "required": [
+    "id",
+    "version"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    }
+   }
+  },
+  "schedule": {
+   "type": "string",
+   "description": "Cron de 5 campos. Vacío = solo bajo demanda"
+  },
+  "engine": {
+   "type": "string",
+   "description": "Id de la conexión de IA"
+  },
+  "vars": {
+   "type": "object",
+   "additionalProperties": {
+    "type": [
+     "string",
+     "null"
+    ]
+   },
+   "description": "null = secreto; vive en SecretStorage y nunca se exporta"
+  },
+  "position": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "color": {
+   "type": "string"
+  },
+  "asleep": {
+   "type": "boolean"
+  },
+  "idleAnim": {
+   "enum": [
+    "auto",
+    "idle",
+    "work",
+    "sleep",
+    "celebrate",
+    "wave", "hide", "upright", "carry", "scan", "lift", "place", "pet"
+   ]
+  }
+ }
+}

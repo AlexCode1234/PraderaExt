@@ -1,0 +1,19 @@
+{
+  "_nota": "Zonas seguras en píxeles del lienzo nativo (1080 de lado corto). Son VALORES EDITABLES: lo informativo (texto, precios, botones) va dentro de lo que queda tras restar estos márgenes; lo decorativo puede ocupar todo el lienzo. Las cifras de cada red son una unión conservadora de guías de terceros (no hay guía oficial para publicaciones orgánicas): ajústalas aquí o con `zonas` en el guion.",
+  "tamanos": { "9:16": [1080, 1920], "1:1": [1080, 1080], "4:5": [1080, 1350], "16:9": [1920, 1080] },
+  "perfiles": {
+    "universal-9x16": { "top": 285, "bottom": 340, "left": 64, "right": 120 },
+    "tiktok": { "top": 140, "bottom": 300, "left": 64, "right": 130 },
+    "reels": { "top": 250, "bottom": 300, "left": 64, "right": 100 },
+    "shorts": { "top": 140, "bottom": 340, "left": 64, "right": 120 },
+    "cuadrado-4x5": { "top": 64, "bottom": 120, "left": 64, "right": 64 },
+    "cuadrado-1x1": { "top": 64, "bottom": 120, "left": 64, "right": 64 },
+    "horizontal-16x9": { "top": 54, "bottom": 80, "left": 96, "right": 96 }
+  },
+  "porAspecto": {
+    "9:16": { "reels": "reels", "tiktok": "tiktok", "shorts": "shorts", "linkedin": "universal-9x16", "generico": "universal-9x16" },
+    "4:5": { "*": "cuadrado-4x5" },
+    "1:1": { "*": "cuadrado-1x1" },
+    "16:9": { "*": "horizontal-16x9" }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "validar-ruts",
+  "name": "Código: validar los RUT de una planilla",
+  "version": 1,
+  "description": "Arrastra un Excel con una columna «rut»: un código JavaScript valida cada RUT chileno (módulo 11) y le da formato, y te avisa cuántos vienen mal. Ejemplo de la tarjeta «Código»: la primera vez te muestra el código completo y te pide aprobarlo; el código no puede leer archivos fuera de su carpeta, pero sí usar internet (no hay aislamiento de seguridad).",
+  "categoria": "Datos",
+  "subcategoria": "Planillas",
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Me sueltan un Excel",
+      "trigger": "drop"
+    },
+    {
+      "id": "s1",
+      "kind": "excel",
+      "title": "Leer la planilla",
+      "anim": "walk",
+      "op": "read",
+      "path": "{{trigger.file}}",
+      "saveAs": "filas"
+    },
+    {
+      "id": "s2",
+      "kind": "code",
+      "title": "Validar cada RUT",
+      "anim": "work",
+      "lang": "js",
+      "mode": "each",
+      "rows": "{{steps.filas}}",
+      "timeout": 30,
+      "saveAs": "revisados",
+      "code": "// Corre una vez por cada fila: input.item es la fila actual (Excel → columnas).\nconst crudo = String(input.item.rut ?? input.item.RUT ?? \"\");\nconst limpio = crudo.replace(/[^0-9kK]/g, \"\").toUpperCase();\nconst cuerpo = limpio.slice(0, -1), digito = limpio.slice(-1);\nlet suma = 0, mult = 2;\nfor (let i = cuerpo.length - 1; i >= 0; i--) { suma += Number(cuerpo[i]) * mult; mult = mult === 7 ? 2 : mult + 1; }\nconst r = 11 - (suma % 11);\nconst esperado = r === 11 ? \"0\" : r === 10 ? \"K\" : String(r);\nreturn { ...input.item, rut_valido: cuerpo.length >= 7 && esperado === digito, rut_formateado: cuerpo.replace(/\\B(?=(\\d{3})+(?!\\d))/g, \".\") + \"-\" + digito };"
+    },
+    {
+      "id": "s3",
+      "kind": "code",
+      "title": "Contar los que fallan",
+      "anim": "work",
+      "lang": "js",
+      "mode": "once",
+      "timeout": 30,
+      "saveAs": "resumen",
+      "code": "const filas = input.steps.revisados || [];\nconst malos = filas.filter(f => !f.rut_valido);\nreturn { total: filas.length, malos: malos.length, lista: malos.map(f => f.rut).slice(0, 20) };"
+    },
+    {
+      "id": "s4",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "{{trigger.name}}: {{steps.resumen.malos}} RUT con problemas de {{steps.resumen.total}}"
+    }
+  ]
+}

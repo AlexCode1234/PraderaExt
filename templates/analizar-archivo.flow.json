@@ -1,0 +1,58 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "analizar-archivo",
+  "name": "Suéltame un PDF y te lo resumo",
+  "version": 1,
+  "description": "Arrastra un PDF sobre el bot: lo lee, escribe un resumen en Word junto al original y te avisa.",
+  "categoria": "Documentos",
+  "subcategoria": "PDF y Word",
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Me sueltan un archivo",
+      "trigger": "drop"
+    },
+    {
+      "id": "s1",
+      "kind": "pdf",
+      "title": "Leer el documento",
+      "anim": "walk",
+      "op": "extract",
+      "path": "{{trigger.file}}",
+      "saveAs": "texto"
+    },
+    {
+      "id": "s2",
+      "kind": "ai",
+      "title": "Resumir",
+      "anim": "work",
+      "memory": {
+        "name": "resumenes",
+        "mode": "use",
+        "window": 3
+      },
+      "saveAs": "resumen",
+      "prompt": "Resume en español el siguiente documento en markdown simple: un párrafo de qué es, luego ## Puntos clave con viñetas (-), y ## Pendientes o fechas si las hay.\n\n{{steps.texto}}"
+    },
+    {
+      "id": "s3",
+      "kind": "word",
+      "title": "Escribir el resumen",
+      "anim": "work",
+      "op": "create",
+      "path": "{{trigger.dir}}/{{trigger.stem}} - resumen.docx",
+      "heading": "Resumen de {{trigger.name}}",
+      "text": "{{steps.resumen}}",
+      "writes": true,
+      "saveAs": "salida"
+    },
+    {
+      "id": "s4",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Resumen listo: {{steps.salida}}"
+    }
+  ]
+}

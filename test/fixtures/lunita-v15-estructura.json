@@ -1,0 +1,791 @@
+{
+ "nota": "Estructura de lunita-ia-explicada v15 tal como está instalada (2026-11-28): solo ids, tipos, ramas y disparadores; sin prompts, textos, rutas ni variables.",
+ "schema": "pradera.flow/1",
+ "id": "lunita-ia-explicada",
+ "name": "Lunita",
+ "version": 15,
+ "flows": [
+  {
+   "id": "noticias",
+   "name": "Noticias y modelos",
+   "steps": [
+    {
+     "id": "t",
+     "kind": "trigger",
+     "title": "Revisar a las 10:20",
+     "trigger": "cron",
+     "cron": "20 10 * * *"
+    },
+    {
+     "id": "historial-init",
+     "kind": "db",
+     "title": "Preparar historial local",
+     "op": "exec",
+     "connection": "pradera",
+     "writes": true
+    },
+    {
+     "id": "historial",
+     "kind": "db",
+     "title": "Obtener fuentes ya cubiertas",
+     "op": "select",
+     "connection": "pradera",
+     "table": "lunita_borradores",
+     "saveAs": "usadas"
+    },
+    {
+     "id": "lista",
+     "kind": "logic",
+     "title": "Separar canales oficiales",
+     "op": "split",
+     "saveAs": "canales"
+    },
+    {
+     "id": "cada",
+     "kind": "logic",
+     "title": "Por cada canal",
+     "op": "each",
+     "rows": "{{steps.canales}}",
+     "saveAs": "canal"
+    },
+    {
+     "id": "feed",
+     "kind": "web",
+     "title": "Leer RSS o sala de prensa",
+     "op": "articles",
+     "saveAs": "entradas"
+    },
+    {
+     "id": "juntar",
+     "kind": "logic",
+     "title": "Reunir novedades",
+     "op": "endEach",
+     "saveAs": "noticias"
+    },
+    {
+     "id": "anthropic",
+     "kind": "web",
+     "title": "Leer novedades de Anthropic",
+     "op": "select",
+     "saveAs": "anthropic"
+    },
+    {
+     "id": "grok",
+     "kind": "web",
+     "title": "Leer novedades de xAI",
+     "op": "links",
+     "saveAs": "grok"
+    },
+    {
+     "id": "deepseek",
+     "kind": "web",
+     "title": "Leer novedades de DeepSeek",
+     "op": "links",
+     "saveAs": "deepseek"
+    },
+    {
+     "id": "kimi",
+     "kind": "web",
+     "title": "Leer novedades de Kimi",
+     "op": "select",
+     "saveAs": "kimi"
+    },
+    {
+     "id": "elegir",
+     "kind": "llm",
+     "title": "Escoger una novedad comprobable",
+     "saveAs": "candidata"
+    },
+    {
+     "id": "hay",
+     "kind": "logic",
+     "title": "¿Existe un anuncio reciente?",
+     "op": "if",
+     "expr": "{{steps.candidata.url?}}",
+     "then": "duplicado",
+     "else": "ventana"
+    },
+    {
+     "id": "ventana",
+     "kind": "logic",
+     "title": "Calcular el inicio de la ventana de noticias",
+     "op": "date",
+     "saveAs": "ventana"
+    },
+    {
+     "id": "recientes",
+     "kind": "logic",
+     "title": "Conservar publicaciones recientes del RSS",
+     "op": "filter",
+     "rows": "{{steps.noticias}}",
+     "saveAs": "recientes"
+    },
+    {
+     "id": "lanzamientos",
+     "kind": "logic",
+     "title": "Buscar anuncios de lanzamiento del RSS",
+     "op": "filter",
+     "rows": "{{steps.recientes}}",
+     "saveAs": "lanzamientos"
+    },
+    {
+     "id": "ineditos",
+     "kind": "logic",
+     "title": "Descartar temas que ya tienen borrador",
+     "op": "merge",
+     "rows": "{{steps.lanzamientos}}",
+     "saveAs": "ineditos"
+    },
+    {
+     "id": "elegir-rss",
+     "kind": "logic",
+     "title": "Elegir el primer lanzamiento nuevo",
+     "op": "pick",
+     "rows": "{{steps.ineditos}}",
+     "how": "first",
+     "saveAs": "candidata"
+    },
+    {
+     "id": "hay-rss",
+     "kind": "logic",
+     "title": "¿Llegó un lanzamiento fechado?",
+     "op": "if",
+     "expr": "{{steps.candidata.url?}}",
+     "then": "duplicado",
+     "else": null
+    },
+    {
+     "id": "duplicado",
+     "kind": "db",
+     "title": "Comprobar la URL en el historial",
+     "op": "select",
+     "connection": "pradera",
+     "table": "lunita_borradores",
+     "saveAs": "duplicados"
+    },
+    {
+     "id": "nueva",
+     "kind": "logic",
+     "title": "¿Es un tema nuevo?",
+     "op": "if",
+     "expr": "{{steps.duplicados}}",
+     "then": null,
+     "else": "articulo"
+    },
+    {
+     "id": "articulo",
+     "kind": "web",
+     "title": "Leer el anuncio original",
+     "op": "text",
+     "saveAs": "fuente"
+    },
+    {
+     "id": "proveedor",
+     "kind": "logic",
+     "title": "Elegir la ficha de precios del proveedor",
+     "op": "switch"
+    },
+    {
+     "id": "precios-openai",
+     "kind": "web",
+     "title": "Consultar modelos y precios oficiales · openai",
+     "op": "text",
+     "saveAs": "precios",
+     "next": "redactar"
+    },
+    {
+     "id": "precios-anthropic",
+     "kind": "web",
+     "title": "Consultar modelos y precios oficiales · anthropic",
+     "op": "text",
+     "saveAs": "precios",
+     "next": "redactar"
+    },
+    {
+     "id": "precios-google",
+     "kind": "web",
+     "title": "Consultar modelos y precios oficiales · google",
+     "op": "text",
+     "saveAs": "precios",
+     "next": "redactar"
+    },
+    {
+     "id": "precios-grok",
+     "kind": "web",
+     "title": "Consultar modelos y precios oficiales · grok",
+     "op": "text",
+     "saveAs": "precios",
+     "next": "redactar"
+    },
+    {
+     "id": "precios-deepseek",
+     "kind": "web",
+     "title": "Consultar modelos y precios oficiales · deepseek",
+     "op": "text",
+     "saveAs": "precios",
+     "next": "redactar"
+    },
+    {
+     "id": "precios-kimi",
+     "kind": "web",
+     "title": "Consultar modelos y precios oficiales · kimi",
+     "op": "text",
+     "saveAs": "precios",
+     "next": "redactar"
+    },
+    {
+     "id": "redactar",
+     "kind": "llm",
+     "title": "Explicar el anuncio y preparar la imagen",
+     "saveAs": "editorial"
+    },
+    {
+     "id": "veredicto",
+     "kind": "logic",
+     "title": "¿Hay evidencia para el borrador?",
+     "op": "if",
+     "expr": "{{steps.editorial.ok?}}",
+     "then": "guardar",
+     "else": "sin-evidencia"
+    },
+    {
+     "id": "guardar",
+     "kind": "fs",
+     "title": "Guardar texto, alternativo y fuentes",
+     "op": "write",
+     "saveAs": "texto",
+     "writes": true
+    },
+    {
+     "id": "ilustrar",
+     "kind": "localimage",
+     "title": "Ilustrar el concepto con el modelo local",
+     "saveAs": "imagen",
+     "writes": true,
+     "next": "revisar-tucanal"
+    },
+    {
+     "id": "revisar-tucanal",
+     "kind": "notify",
+     "title": "Revisar publicación de TuCanal",
+     "channel": "linkedin",
+     "writes": true,
+     "revisionObligatoria": true,
+     "next": "aviso"
+    },
+    {
+     "id": "aviso",
+     "kind": "notify",
+     "title": "Avisar que hay borrador"
+    },
+    {
+     "id": "anotar",
+     "kind": "db",
+     "title": "Registrar el borrador generado",
+     "op": "insert",
+     "connection": "pradera",
+     "table": "lunita_borradores",
+     "rows": "{{steps.candidata}}",
+     "writes": true,
+     "next": null
+    },
+    {
+     "id": "sin-evidencia",
+     "kind": "notify",
+     "title": "Registrar falta de evidencia"
+    }
+   ]
+  },
+  {
+   "id": "lecciones",
+   "name": "Lecciones prácticas",
+   "steps": [
+    {
+     "id": "t",
+     "kind": "trigger",
+     "title": "Lección de los jueves a las 16:30",
+     "trigger": "cron",
+     "cron": "30 16 * * 4"
+    },
+    {
+     "id": "historial-init",
+     "kind": "db",
+     "title": "Preparar historial local",
+     "op": "exec",
+     "connection": "pradera",
+     "writes": true
+    },
+    {
+     "id": "historial",
+     "kind": "db",
+     "title": "Obtener fuentes ya cubiertas",
+     "op": "select",
+     "connection": "pradera",
+     "table": "lunita_borradores",
+     "saveAs": "usadas"
+    },
+    {
+     "id": "elegir",
+     "kind": "llm",
+     "title": "Escoger una lección aún no cubierta",
+     "saveAs": "candidata"
+    },
+    {
+     "id": "hay",
+     "kind": "logic",
+     "title": "¿Hay lecciones pendientes?",
+     "op": "if",
+     "expr": "{{steps.candidata.url?}}",
+     "then": "duplicado",
+     "else": null
+    },
+    {
+     "id": "duplicado",
+     "kind": "db",
+     "title": "Comprobar la URL en el historial",
+     "op": "select",
+     "connection": "pradera",
+     "table": "lunita_borradores",
+     "saveAs": "duplicados"
+    },
+    {
+     "id": "nueva",
+     "kind": "logic",
+     "title": "¿Es un tema nuevo?",
+     "op": "if",
+     "expr": "{{steps.duplicados}}",
+     "then": null,
+     "else": "articulo"
+    },
+    {
+     "id": "articulo",
+     "kind": "web",
+     "title": "Leer el anuncio original",
+     "op": "text",
+     "saveAs": "fuente"
+    },
+    {
+     "id": "redactar",
+     "kind": "llm",
+     "title": "Preparar un tutorial con ejemplo",
+     "saveAs": "editorial"
+    },
+    {
+     "id": "veredicto",
+     "kind": "logic",
+     "title": "¿Hay evidencia para el borrador?",
+     "op": "if",
+     "expr": "{{steps.editorial.ok?}}",
+     "then": "guardar",
+     "else": "sin-evidencia"
+    },
+    {
+     "id": "guardar",
+     "kind": "fs",
+     "title": "Guardar texto, alternativo y fuentes",
+     "op": "write",
+     "saveAs": "texto",
+     "writes": true
+    },
+    {
+     "id": "ilustrar",
+     "kind": "localimage",
+     "title": "Dibujar el ejemplo con rótulos legibles",
+     "saveAs": "imagen",
+     "writes": true,
+     "next": "revisar-tucanal"
+    },
+    {
+     "id": "revisar-tucanal",
+     "kind": "notify",
+     "title": "Revisar publicación de TuCanal",
+     "channel": "linkedin",
+     "writes": true,
+     "revisionObligatoria": true,
+     "next": "aviso"
+    },
+    {
+     "id": "aviso",
+     "kind": "notify",
+     "title": "Avisar que hay borrador"
+    },
+    {
+     "id": "anotar",
+     "kind": "db",
+     "title": "Registrar el borrador generado",
+     "op": "insert",
+     "connection": "pradera",
+     "table": "lunita_borradores",
+     "rows": "{{steps.candidata}}",
+     "writes": true,
+     "next": null
+    },
+    {
+     "id": "sin-evidencia",
+     "kind": "notify",
+     "title": "Registrar falta de evidencia"
+    }
+   ]
+  },
+  {
+   "id": "probar-archivo",
+   "name": "Probar disparador de archivo",
+   "steps": [
+    {
+     "id": "t",
+     "kind": "trigger",
+     "title": "Comprobar creación de un archivo",
+     "trigger": "folder"
+    },
+    {
+     "id": "leer",
+     "kind": "fs",
+     "title": "Leer el archivo que llegó",
+     "op": "read",
+     "saveAs": "contenido"
+    },
+    {
+     "id": "recibo",
+     "kind": "fs",
+     "title": "Dejar comprobante local",
+     "op": "write",
+     "writes": true
+    }
+   ]
+  },
+  {
+   "id": "revisar-gemini-neon",
+   "name": "Enviar Gemini 4 Neon a revisión",
+   "steps": [
+    {
+     "id": "manual",
+     "kind": "trigger",
+     "title": "Preparar borrador existente",
+     "trigger": "manual"
+    },
+    {
+     "id": "leer-texto",
+     "kind": "fs",
+     "op": "read",
+     "title": "Leer texto listo para LinkedIn",
+     "saveAs": "textoLinkedIn"
+    },
+    {
+     "id": "revisar-linkedin",
+     "kind": "notify",
+     "title": "Revisar Gemini 4 Neon para LinkedIn",
+     "channel": "linkedin",
+     "writes": true,
+     "saveAs": "linkedin"
+    }
+   ]
+  },
+  {
+   "id": "revisar-shirudo-20261124",
+   "name": "Preparar Shirudo para revisión",
+   "steps": [
+    {
+     "id": "manual",
+     "kind": "trigger",
+     "title": "Preparar borrador existente",
+     "trigger": "manual"
+    },
+    {
+     "id": "revisar-linkedin",
+     "kind": "notify",
+     "title": "Revisar OpenAI y Cisco presentan Shirudo",
+     "channel": "linkedin",
+     "writes": true,
+     "saveAs": "linkedin"
+    }
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "t",
+   "kind": "trigger",
+   "title": "Revisar a las 10:20",
+   "trigger": "cron",
+   "cron": "20 10 * * *"
+  },
+  {
+   "id": "historial-init",
+   "kind": "db",
+   "title": "Preparar historial local",
+   "op": "exec",
+   "connection": "pradera",
+   "writes": true
+  },
+  {
+   "id": "historial",
+   "kind": "db",
+   "title": "Obtener fuentes ya cubiertas",
+   "op": "select",
+   "connection": "pradera",
+   "table": "lunita_borradores",
+   "saveAs": "usadas"
+  },
+  {
+   "id": "lista",
+   "kind": "logic",
+   "title": "Separar canales oficiales",
+   "op": "split",
+   "saveAs": "canales"
+  },
+  {
+   "id": "cada",
+   "kind": "logic",
+   "title": "Por cada canal",
+   "op": "each",
+   "rows": "{{steps.canales}}",
+   "saveAs": "canal"
+  },
+  {
+   "id": "feed",
+   "kind": "web",
+   "title": "Leer RSS o sala de prensa",
+   "op": "articles",
+   "saveAs": "entradas"
+  },
+  {
+   "id": "juntar",
+   "kind": "logic",
+   "title": "Reunir novedades",
+   "op": "endEach",
+   "saveAs": "noticias"
+  },
+  {
+   "id": "anthropic",
+   "kind": "web",
+   "title": "Leer novedades de Anthropic",
+   "op": "select",
+   "saveAs": "anthropic"
+  },
+  {
+   "id": "grok",
+   "kind": "web",
+   "title": "Leer novedades de xAI",
+   "op": "links",
+   "saveAs": "grok"
+  },
+  {
+   "id": "deepseek",
+   "kind": "web",
+   "title": "Leer novedades de DeepSeek",
+   "op": "links",
+   "saveAs": "deepseek"
+  },
+  {
+   "id": "kimi",
+   "kind": "web",
+   "title": "Leer novedades de Kimi",
+   "op": "select",
+   "saveAs": "kimi"
+  },
+  {
+   "id": "elegir",
+   "kind": "llm",
+   "title": "Escoger una novedad comprobable",
+   "saveAs": "candidata"
+  },
+  {
+   "id": "hay",
+   "kind": "logic",
+   "title": "¿Existe un anuncio reciente?",
+   "op": "if",
+   "expr": "{{steps.candidata.url?}}",
+   "then": "duplicado",
+   "else": "ventana"
+  },
+  {
+   "id": "ventana",
+   "kind": "logic",
+   "title": "Calcular el inicio de la ventana de noticias",
+   "op": "date",
+   "saveAs": "ventana"
+  },
+  {
+   "id": "recientes",
+   "kind": "logic",
+   "title": "Conservar publicaciones recientes del RSS",
+   "op": "filter",
+   "rows": "{{steps.noticias}}",
+   "saveAs": "recientes"
+  },
+  {
+   "id": "lanzamientos",
+   "kind": "logic",
+   "title": "Buscar anuncios de lanzamiento del RSS",
+   "op": "filter",
+   "rows": "{{steps.recientes}}",
+   "saveAs": "lanzamientos"
+  },
+  {
+   "id": "ineditos",
+   "kind": "logic",
+   "title": "Descartar temas que ya tienen borrador",
+   "op": "merge",
+   "rows": "{{steps.lanzamientos}}",
+   "saveAs": "ineditos"
+  },
+  {
+   "id": "elegir-rss",
+   "kind": "logic",
+   "title": "Elegir el primer lanzamiento nuevo",
+   "op": "pick",
+   "rows": "{{steps.ineditos}}",
+   "how": "first",
+   "saveAs": "candidata"
+  },
+  {
+   "id": "hay-rss",
+   "kind": "logic",
+   "title": "¿Llegó un lanzamiento fechado?",
+   "op": "if",
+   "expr": "{{steps.candidata.url?}}",
+   "then": "duplicado",
+   "else": null
+  },
+  {
+   "id": "duplicado",
+   "kind": "db",
+   "title": "Comprobar la URL en el historial",
+   "op": "select",
+   "connection": "pradera",
+   "table": "lunita_borradores",
+   "saveAs": "duplicados"
+  },
+  {
+   "id": "nueva",
+   "kind": "logic",
+   "title": "¿Es un tema nuevo?",
+   "op": "if",
+   "expr": "{{steps.duplicados}}",
+   "then": null,
+   "else": "articulo"
+  },
+  {
+   "id": "articulo",
+   "kind": "web",
+   "title": "Leer el anuncio original",
+   "op": "text",
+   "saveAs": "fuente"
+  },
+  {
+   "id": "proveedor",
+   "kind": "logic",
+   "title": "Elegir la ficha de precios del proveedor",
+   "op": "switch"
+  },
+  {
+   "id": "precios-openai",
+   "kind": "web",
+   "title": "Consultar modelos y precios oficiales · openai",
+   "op": "text",
+   "saveAs": "precios",
+   "next": "redactar"
+  },
+  {
+   "id": "precios-anthropic",
+   "kind": "web",
+   "title": "Consultar modelos y precios oficiales · anthropic",
+   "op": "text",
+   "saveAs": "precios",
+   "next": "redactar"
+  },
+  {
+   "id": "precios-google",
+   "kind": "web",
+   "title": "Consultar modelos y precios oficiales · google",
+   "op": "text",
+   "saveAs": "precios",
+   "next": "redactar"
+  },
+  {
+   "id": "precios-grok",
+   "kind": "web",
+   "title": "Consultar modelos y precios oficiales · grok",
+   "op": "text",
+   "saveAs": "precios",
+   "next": "redactar"
+  },
+  {
+   "id": "precios-deepseek",
+   "kind": "web",
+   "title": "Consultar modelos y precios oficiales · deepseek",
+   "op": "text",
+   "saveAs": "precios",
+   "next": "redactar"
+  },
+  {
+   "id": "precios-kimi",
+   "kind": "web",
+   "title": "Consultar modelos y precios oficiales · kimi",
+   "op": "text",
+   "saveAs": "precios",
+   "next": "redactar"
+  },
+  {
+   "id": "redactar",
+   "kind": "llm",
+   "title": "Explicar el anuncio y preparar la imagen",
+   "saveAs": "editorial"
+  },
+  {
+   "id": "veredicto",
+   "kind": "logic",
+   "title": "¿Hay evidencia para el borrador?",
+   "op": "if",
+   "expr": "{{steps.editorial.ok?}}",
+   "then": "guardar",
+   "else": "sin-evidencia"
+  },
+  {
+   "id": "guardar",
+   "kind": "fs",
+   "title": "Guardar texto, alternativo y fuentes",
+   "op": "write",
+   "saveAs": "texto",
+   "writes": true
+  },
+  {
+   "id": "ilustrar",
+   "kind": "localimage",
+   "title": "Ilustrar el concepto con el modelo local",
+   "saveAs": "imagen",
+   "writes": true,
+   "next": "revisar-tucanal"
+  },
+  {
+   "id": "revisar-tucanal",
+   "kind": "notify",
+   "title": "Revisar publicación de TuCanal",
+   "channel": "linkedin",
+   "writes": true,
+   "revisionObligatoria": true,
+   "next": "aviso"
+  },
+  {
+   "id": "aviso",
+   "kind": "notify",
+   "title": "Avisar que hay borrador"
+  },
+  {
+   "id": "anotar",
+   "kind": "db",
+   "title": "Registrar el borrador generado",
+   "op": "insert",
+   "connection": "pradera",
+   "table": "lunita_borradores",
+   "rows": "{{steps.candidata}}",
+   "writes": true,
+   "next": null
+  },
+  {
+   "id": "sin-evidencia",
+   "kind": "notify",
+   "title": "Registrar falta de evidencia"
+  }
+ ]
+}

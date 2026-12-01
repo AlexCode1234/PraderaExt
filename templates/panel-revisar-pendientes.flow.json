@@ -1,0 +1,232 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "panel-revisar-pendientes",
+  "name": "Revisar pendientes de un panel con sesión",
+  "version": 1,
+  "description": "Cada 15 minutos abre un panel web con tu sesión (en un perfil propio de Pradera), lee la lista de pendientes —por el JSON que usa el panel o por un selector— y te avisa solo si hay más que la última vez. Primero abre la sesión una vez en Tools y MCP → Navegador → «Abrir para iniciar sesión»: Pradera no escribe tu clave.",
+  "categoria": "Avisos y vigilancia",
+  "subcategoria": "Paneles",
+  "vars": {
+    "URL": {
+      "required": true,
+      "description": "Dirección del panel (la página donde se ven los pendientes)",
+      "tipo": "url",
+      "etiqueta": "Panel a revisar"
+    },
+    "PERFIL": {
+      "description": "Nombre del perfil de navegador donde ya iniciaste sesión (Tools y MCP → Navegador)",
+      "default": "mi-panel",
+      "tipo": "perfil-navegador",
+      "etiqueta": "Perfil del navegador",
+      "vacio": "Ninguno"
+    },
+    "PATRON_RED": {
+      "description": "Parte de la dirección del JSON que carga el panel (por ejemplo /api/soporte). Déjalo vacío para leer por selector",
+      "default": "",
+      "etiqueta": "Dirección del JSON del panel",
+      "grupo": "Avanzado"
+    },
+    "RUTA_LISTA": {
+      "description": "Con el JSON: campo que trae la lista de pendientes (por ejemplo items o data.chats); vacío = el JSON ya es la lista",
+      "default": "",
+      "etiqueta": "Campo con la lista",
+      "grupo": "Avanzado"
+    },
+    "CAMPO_ESTADO": {
+      "description": "Con el JSON: nombre del campo que trae el estado de cada pendiente",
+      "default": "estado",
+      "etiqueta": "Campo del estado",
+      "grupo": "Avanzado"
+    },
+    "ESTADOS": {
+      "description": "Con el JSON: qué estados cuentan como pendientes, separados por coma",
+      "default": "abierto,escalado",
+      "etiqueta": "Estados pendientes",
+      "grupo": "Avanzado"
+    },
+    "SELECTOR": {
+      "description": "Sin JSON: selector CSS de cada pendiente de la lista (por ejemplo .chat-sin-responder)",
+      "default": "",
+      "etiqueta": "Selector de cada pendiente",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Cada 15 minutos",
+      "trigger": "cron",
+      "cron": "*/15 * * * *"
+    },
+    {
+      "id": "s1",
+      "kind": "logic",
+      "title": "¿Leo por el JSON del panel?",
+      "op": "if",
+      "expr": "{{vars.PATRON_RED}}",
+      "then": "s2",
+      "else": "s6"
+    },
+    {
+      "id": "s2",
+      "kind": "browser",
+      "title": "Leer el JSON del panel",
+      "anim": "walk",
+      "perfil": "{{vars.PERFIL}}",
+      "pasos": [
+        {
+          "op": "abrir",
+          "url": "{{vars.URL}}"
+        },
+        {
+          "op": "esperar",
+          "red_quieta": true,
+          "ms": 15000
+        },
+        {
+          "op": "datos_de_red",
+          "patron": "{{vars.PATRON_RED}}",
+          "ms": 15000,
+          "ruta": "{{vars.RUTA_LISTA}}"
+        }
+      ],
+      "saveAs": "panel",
+      "retries": 1,
+      "next": "s3"
+    },
+    {
+      "id": "s3",
+      "kind": "logic",
+      "title": "Estados que cuentan",
+      "op": "split",
+      "value": "{{vars.ESTADOS}}",
+      "field": "estado",
+      "saveAs": "estados"
+    },
+    {
+      "id": "s4",
+      "kind": "logic",
+      "title": "Marcar los estados que cuentan",
+      "op": "fields",
+      "rows": "{{steps.estados}}",
+      "add": {
+        "cuenta": "si"
+      },
+      "saveAs": "estadosOk"
+    },
+    {
+      "id": "s5",
+      "kind": "logic",
+      "title": "Cruzar con los pendientes del panel",
+      "op": "merge",
+      "mode": "lookup",
+      "rows": "{{steps.panel.datos}}",
+      "with": "{{steps.estadosOk}}",
+      "on": "{{vars.CAMPO_ESTADO}}",
+      "onWith": "estado",
+      "saveAs": "cruzados"
+    },
+    {
+      "id": "s5b",
+      "kind": "logic",
+      "title": "Quedarme con los que cuentan",
+      "op": "filter",
+      "rows": "{{steps.cruzados}}",
+      "field": "cuenta",
+      "cmp": "==",
+      "value": "si",
+      "saveAs": "pendientes",
+      "next": "s8"
+    },
+    {
+      "id": "s6",
+      "kind": "browser",
+      "title": "Leer la lista del panel",
+      "anim": "walk",
+      "perfil": "{{vars.PERFIL}}",
+      "pasos": [
+        {
+          "op": "abrir",
+          "url": "{{vars.URL}}"
+        },
+        {
+          "op": "esperar",
+          "selector": "{{vars.SELECTOR}}",
+          "ms": 15000
+        },
+        {
+          "op": "leer",
+          "selector": "{{vars.SELECTOR}}",
+          "como": "lista"
+        }
+      ],
+      "saveAs": "lista",
+      "retries": 1
+    },
+    {
+      "id": "s7",
+      "kind": "logic",
+      "title": "Los de la lista son los pendientes",
+      "op": "set",
+      "value": "{{steps.lista.datos}}",
+      "saveAs": "pendientes"
+    },
+    {
+      "id": "s8",
+      "kind": "var",
+      "title": "Cuántos había la última vez",
+      "anim": "work",
+      "op": "get",
+      "key": "ultimo_total",
+      "default": "0",
+      "saveAs": "ultimo"
+    },
+    {
+      "id": "s9",
+      "kind": "logic",
+      "title": "Comparar con la última vez",
+      "op": "set",
+      "value": "[{\"total\":\"{{steps.pendientes.length}}\",\"ultimo\":\"{{steps.ultimo}}\"}]",
+      "saveAs": "par"
+    },
+    {
+      "id": "s10",
+      "kind": "logic",
+      "title": "¿Hay más que antes?",
+      "op": "filter",
+      "rows": "{{steps.par}}",
+      "field": "total",
+      "cmp": ">",
+      "value": "{{steps.ultimo}}",
+      "saveAs": "hayNuevos"
+    },
+    {
+      "id": "s11",
+      "kind": "var",
+      "title": "Recordar cuántos hay ahora",
+      "anim": "work",
+      "op": "set",
+      "key": "ultimo_total",
+      "value": "{{steps.pendientes.length}}",
+      "saveAs": "guardado"
+    },
+    {
+      "id": "s12",
+      "kind": "logic",
+      "title": "¿Avisar?",
+      "op": "if",
+      "expr": "{{steps.hayNuevos}}",
+      "then": "s13",
+      "else": null
+    },
+    {
+      "id": "s13",
+      "kind": "notify",
+      "title": "Avisar que hay pendientes",
+      "anim": "wave",
+      "level": "warn",
+      "message": "Hay {{steps.pendientes.length}} pendiente(s) en el panel (la última vez: {{steps.ultimo}})."
+    }
+  ]
+}

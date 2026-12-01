@@ -1,0 +1,17 @@
+{
+  "schema": "pradera.theme.mod/1",
+  "id": "otono",
+  "nombre": "Otoño",
+  "tipo": "estacion",
+  "world": {
+    "tint": { "sky": { "c": "#ffb35c", "k": 0.2 }, "fog": { "c": "#ffcf99", "k": 0.25 }, "light": { "c": "#ffd9a0", "k": 0.22 } },
+    "recolor": [
+      { "match": "leaf_*", "color": "#e0662b", "k": 0.82 },
+      { "match": "cherry_*", "color": "#c2412c", "k": 0.7 },
+      { "match": "grass*", "color": "#b99a3a", "k": 0.62 },
+      { "match": "lilypad", "color": "#c9892f", "k": 0.6 },
+      { "match": "water", "color": "#6b8fa6", "k": 0.3 }
+    ],
+    "particles": { "kind": "hojas", "count": 100, "colors": ["#e0662b", "#f2a33a", "#b5452a", "#d9852f"], "size": 8, "fall": 0.8, "sway": 1.3 }
+  }
+}

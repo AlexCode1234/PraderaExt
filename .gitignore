@@ -1,0 +1,56 @@
+# Dependencias y compilado
+node_modules/
+dist/
+out/
+*.vsix
+*.tsbuildinfo
+
+# Salidas de las pruebas y temporales
+test/.out/
+blender/out/
+*.log
+*.tmp
+*.part
+.DS_Store
+Thumbs.db
+
+# Secretos: la llave de ElevenLabs y las demás viven en el almacén cifrado del IDE (SecretStorage), nunca en el proyecto.
+# Nada de esto debe versionarse jamás.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+secrets.*
+credentials.*
+llaves*.txt
+service-account*.json
+*-service-account.json
+
+# Perfiles de navegador con sesiones iniciadas (publicación web) y datos del usuario
+perfiles/
+Pradera/
+**/Pradera/perfiles/
+
+# Videos, audios y subtítulos que genera el usuario con la extensión (los de muestra versionados viven en docs/muestras/)
+/videos/
+/salida/
+/audio/
+*.srt
+!docs/muestras/**/*.srt
+
+# Archivos locales del editor y de agentes
+.claude/settings.local.json
+.claude/*.local.*
+.vscode/settings.json
+
+# Temporales y copias de trabajo que nunca se publican
+/tmp/
+_pendiente-procedencia/
+/respaldo*/
+/laboratorio/

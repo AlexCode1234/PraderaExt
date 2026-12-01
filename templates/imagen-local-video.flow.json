@@ -1,0 +1,108 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "imagen-local-video",
+  "name": "Imagen local → video vertical",
+  "version": 1,
+  "description": "Tú escribes la descripción y los textos en las entradas (no lee ningún RSS por su cuenta). Genera un fondo en TU equipo (sin nube, con stable-diffusion.cpp) y lo usa de fondo en un video vertical: el texto y el cierre los dibuja Pradera (nunca el modelo, que deforma las letras). Necesita haber instalado a mano el programa y los modelos y haber puesto sus rutas en Ajustes → pradera.localImage.* (pasos en docs/generacion-local.md), y Chrome o Edge para el video. La imagen tarda alrededor de un minuto. Revisa que la imagen no se parezca a una marca, persona real o personaje con derechos antes de publicar.",
+  "categoria": "Video",
+  "subcategoria": "Desde una idea",
+  "vars": {
+    "DESCRIPCION": {
+      "description": "Qué quieres ver de fondo (en inglés suele salir mejor; sin texto escrito dentro de la imagen)",
+      "default": "close-up photo of roasted coffee beans on a dark wooden table, warm window light, shallow depth of field, no text",
+      "tipo": "texto-largo",
+      "etiqueta": "Qué se ve de fondo"
+    },
+    "TEXTO": {
+      "description": "Frase grande del video (marca UNA palabra con *asteriscos*)",
+      "default": "El *aroma* de cada mañana",
+      "etiqueta": "Frase grande"
+    },
+    "SUB": {
+      "description": "Línea chica debajo (opcional)",
+      "default": "Café de grano recién tostado",
+      "etiqueta": "Línea chica"
+    },
+    "CIERRE": {
+      "description": "Frase de cierre",
+      "default": "Pídelo hoy en *tutienda.cl*",
+      "etiqueta": "Frase de cierre"
+    },
+    "ACCION": {
+      "description": "Texto del botón final (2 o 3 palabras)",
+      "default": "Ver la tienda",
+      "etiqueta": "Botón final"
+    },
+    "SEMILLA": {
+      "description": "Un número para repetir la misma imagen; vacío = una distinta cada vez",
+      "default": "",
+      "tipo": "numero",
+      "etiqueta": "Semilla",
+      "grupo": "Avanzado"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "localimage",
+      "title": "Generar el fondo en este equipo",
+      "anim": "work",
+      "prompt": "{{vars.DESCRIPCION}}",
+      "preset": "9:16",
+      "seed": "{{vars.SEMILLA}}",
+      "path": "~/Pradera/imagenes/{{date}}-fondo.png",
+      "saveAs": "fondo",
+      "writes": true
+    },
+    {
+      "id": "s2",
+      "kind": "video",
+      "title": "Renderizar el video con ese fondo",
+      "anim": "work",
+      "scene": "guion",
+      "estilo": "dato-grande",
+      "aspecto": "9:16",
+      "guion": {
+        "estilo": "dato-grande",
+        "aspecto": "9:16",
+        "escenas": [
+          {
+            "formato": "imagen-fondo",
+            "dur": 5,
+            "datos": {
+              "imagen": "{{steps.fondo.archivo}}",
+              "texto": "{{vars.TEXTO}}",
+              "sub": "{{vars.SUB}}",
+              "camara": "acercar",
+              "velo": "abajo"
+            }
+          },
+          {
+            "formato": "cta",
+            "dur": 3,
+            "datos": {
+              "texto": "{{vars.CIERRE}}",
+              "accion": "{{vars.ACCION}}"
+            }
+          }
+        ]
+      },
+      "path": "~/Pradera/videos/{{date}}-imagen-local.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Video listo: {{steps.video}} (fondo: {{steps.fondo.archivo}}, semilla {{steps.fondo.semilla}})"
+    }
+  ]
+}

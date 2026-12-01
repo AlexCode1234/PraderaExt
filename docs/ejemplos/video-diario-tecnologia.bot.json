@@ -1,0 +1,38 @@
+{
+ "schema": "pradera.bot/1",
+ "id": "video-diario-tecnologia",
+ "name": "Videos de tecnología",
+ "kind": "robot",
+ "model": {
+  "file": "robot.glb",
+  "anims": [
+   "idle",
+   "walk",
+   "work",
+   "sleep",
+   "celebrate",
+   "wave"
+  ]
+ },
+ "engine": "claude",
+ "vars": {
+  "FUENTES": "https://www.xataka.com/tag/inteligencia-artificial/rss2.xml, https://www.genbeta.com/tag/inteligencia-artificial/rss2.xml, https://hipertextual.com/feed, https://techcrunch.com/category/artificial-intelligence/feed/, https://www.theverge.com/rss/ai-artificial-intelligence/index.xml, https://www.wired.com/feed/tag/ai/latest/rss",
+  "TONO": "cercano y directo, con una pizca de humor, en español de Chile, sin burlarse de nadie",
+  "DURACION": "38",
+  "ASPECTO": "9:16",
+  "VOZ": "",
+  "VOZ_ID": "",
+  "VOCES": "",
+  "ELEVEN": "",
+  "EFECTOS": "no",
+  "PRESENTADOR": "",
+  "APROBAR": "si",
+  "PUBLICAR": "api",
+  "PERFIL": "~/Pradera/perfiles/linkedin",
+  "FECHA": ""
+ },
+ "template": {
+  "id": "video-diario-tecnologia",
+  "version": 1
+ }
+}

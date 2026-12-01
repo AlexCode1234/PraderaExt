@@ -1,0 +1,62 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-noticia-titular",
+  "name": "Noticia → video con titular y cinta",
+  "version": 1,
+  "description": "Tú escribes la noticia o el tema en la entrada NOTICIA (no lee ningún RSS por su cuenta). Le das una noticia o un tema, la IA escribe etiqueta, titular, bajada y cinta de datos, y Pradera los dibuja como video vertical con titular, cinta que se desplaza, música y efectos. Necesita Chrome o Edge.",
+  "categoria": "Video",
+  "subcategoria": "Noticias",
+  "vars": {
+    "NOTICIA": {
+      "required": true,
+      "description": "La noticia o el tema (texto)",
+      "tipo": "texto-largo",
+      "etiqueta": "La noticia"
+    },
+    "FUENTE": {
+      "description": "Quién publicó la noticia (se muestra en pantalla)",
+      "default": "",
+      "etiqueta": "Quién la publicó"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "llm",
+      "title": "Escribir el titular",
+      "anim": "work",
+      "saveAs": "datos",
+      "prompt": "Con esta noticia: {{vars.NOTICIA}}\nDevuelve SOLO un objeto JSON con estas claves: \"etiqueta\" (máx. 2 palabras, p. ej. Última hora), \"titular\" (máx. 12 palabras, con la palabra clave entre *asteriscos*), \"bajada\" (máx. 25 palabras), \"cinta\" (lista de 3 a 5 datos de máx. 5 palabras cada uno), \"fuente\" (\"{{vars.FUENTE}}\" si no está vacío), \"fecha\" (si aparece). Sin emojis ni texto fuera del JSON. No inventes datos que no estén en la noticia."
+    },
+    {
+      "id": "s2",
+      "kind": "video",
+      "title": "Renderizar el video",
+      "anim": "work",
+      "scene": "guion",
+      "formato": "titular",
+      "estilo": "titular-cinta",
+      "aspecto": "9:16",
+      "musica": "corporativo",
+      "params": {
+        "datos": "{{steps.datos}}"
+      },
+      "path": "~/Pradera/videos/{{date}}-noticia.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s3",
+      "kind": "notify",
+      "title": "Avisar",
+      "anim": "celebrate",
+      "message": "Video listo: {{steps.video}}"
+    }
+  ]
+}

@@ -1,0 +1,3330 @@
+{
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "title": "Pradera flow template",
+ "type": "object",
+ "required": [
+  "schema",
+  "id",
+  "name",
+  "version",
+  "steps"
+ ],
+ "properties": {
+  "schema": {
+   "const": "pradera.flow/1"
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^[a-z0-9-]+$"
+  },
+  "name": {
+   "type": "string"
+  },
+  "version": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "description": {
+   "type": "string"
+  },
+  "views": {
+   "type": "array",
+   "maxItems": 8,
+   "items": {
+    "type": "object",
+    "required": ["id", "title", "flow", "step", "widgets"],
+    "properties": {
+     "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 48 },
+     "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+     "flow": { "type": "string", "minLength": 1 },
+     "step": { "type": "string", "minLength": 1 },
+     "refresh": { "type": "boolean" },
+     "actions": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+       "type": "object",
+       "required": ["title", "flow"],
+       "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "flow": { "type": "string", "minLength": 1 }
+       }
+      }
+     },
+     "widgets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+       "type": "object",
+       "required": ["kind", "title"],
+       "properties": {
+        "kind": { "enum": ["metric", "trend", "alerts"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "path": { "type": "string", "maxLength": 160 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 20 }
+       }
+      }
+     }
+    }
+   }
+  },
+  "vars": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "properties": {
+     "description": {
+      "type": "string"
+     },
+     "secret": {
+      "type": "boolean"
+     },
+     "default": {
+      "type": "string"
+     },
+     "required": {
+      "type": "boolean",
+      "description": "Entrada obligatoria: si está vacía al ejecutar, el flujo no parte y se avisa cuál falta"
+     },
+     "sitio": {
+      "type": "string",
+      "description": "Dominio donde esta entrada secreta es válida (p. ej. example.com): solo se entrega a tarjetas http, web o navegador hacia ese dominio"
+     },
+     "tipo": {
+      "enum": [
+       "texto",
+       "texto-largo",
+       "numero",
+       "si-no",
+       "opcion",
+       "conexion",
+       "voz",
+       "voces",
+       "modelo",
+       "cuenta",
+       "perfil-navegador",
+       "carpeta",
+       "archivo",
+       "url",
+       "pagina-meta",
+       "base-de-datos"
+      ],
+      "description": "Qué es la entrada: el panel del bot dibuja el control justo (lista de conexiones por nombre, voces, cuentas, botón Elegir carpeta…). Sin tipo = texto."
+     },
+     "etiqueta": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Nombre legible de la entrada (el nombre técnico se muestra chico debajo)"
+     },
+     "grupo": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Grupo plegable del panel: Fuentes · Voz y música · Publicación · Avanzado (las obligatorias van arriba)"
+     },
+     "orden": {
+      "type": "number",
+      "description": "Orden dentro del panel (menor primero)"
+     },
+     "opciones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "object",
+         "required": [
+          "valor"
+         ],
+         "properties": {
+          "valor": {
+           "type": "string"
+          },
+          "etiqueta": {
+           "type": "string"
+          }
+         }
+        }
+       ]
+      },
+      "description": "tipo opcion: las alternativas"
+     },
+     "clase": {
+      "enum": [
+       "texto",
+       "voz",
+       "musica",
+       "imagen",
+       "eleven"
+      ],
+      "description": "tipo conexion: qué clase de conexión se ofrece"
+     },
+     "de": {
+      "type": "string",
+      "description": "tipo voz/modelo/pagina-meta: nombre de la entrada de la que depende (la conexión de la que salen las voces, la cuenta de la que salen las páginas)"
+     },
+     "servicio": {
+      "type": "string",
+      "description": "tipo cuenta: servicio de las cuentas que se ofrecen (telegram, meta, google…)"
+     },
+     "vacio": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Rótulo de la opción vacía de la lista (p. ej. «La voz del equipo»)"
+     },
+     "mismaQue": {
+      "type": "string",
+      "description": "tipo conexion: nombre de otra entrada de conexión; el panel ofrece «usar la misma»"
+     },
+     "avanzada": {
+      "type": "boolean",
+      "description": "Va plegada en «Avanzado»"
+     }
+    }
+   }
+  },
+  "steps": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/definitions/step"
+   }
+  },
+  "flows": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "steps"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "$ref": "#/definitions/step"
+      }
+     },
+     "onError": {
+      "type": "object",
+      "required": [
+       "flow"
+      ],
+      "properties": {
+       "flow": {
+        "type": "string",
+        "description": "id del flujo que se ejecuta cuando otro falla"
+       }
+      }
+     }
+    }
+   }
+  },
+  "onError": {
+   "type": "object",
+   "required": [
+    "flow"
+   ],
+   "properties": {
+    "flow": {
+     "type": "string",
+     "description": "id del flujo que se ejecuta cuando otro falla"
+    }
+   }
+  },
+  "categoria": {
+   "type": "string",
+   "maxLength": 40,
+   "description": "Categoría del cajón Plantillas (opcional). Si falta, se deduce de las tarjetas."
+  },
+  "subcategoria": {
+   "type": "string",
+   "maxLength": 40,
+   "description": "Subcategoría dentro de la categoría (opcional)."
+  }
+ },
+ "definitions": {
+  "anim": {
+   "enum": [
+    "idle",
+    "walk",
+    "work",
+    "sleep",
+    "celebrate",
+    "wave", "hide", "upright", "carry", "scan", "lift", "place", "pet"
+   ]
+  },
+  "base": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "title"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    },
+    "anim": {
+     "$ref": "#/definitions/anim"
+    },
+    "retries": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "writes": {
+     "type": "boolean"
+    },
+    "next": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "onError": {
+     "enum": [
+      "stop",
+      "continue",
+      "goto",
+      "skip"
+     ],
+     "description": "Si la tarjeta falla: stop (detener), continue (seguir), goto (ir a onErrorTo). En «Por cada fila»: skip o stop."
+    },
+    "onErrorTo": {
+     "type": "string"
+    }
+   }
+  },
+  "step": {
+   "allOf": [
+    {
+     "$ref": "#/definitions/base"
+    }
+   ],
+   "oneOf": [
+    {
+     "properties": {
+      "kind": {
+       "const": "trigger"
+      },
+      "trigger": {
+       "enum": [
+        "cron",
+        "manual",
+        "folder",
+        "drop",
+        "onSave",
+        "webhook",
+        "rss",
+        "email",
+        "telegram",
+        "error"
+       ]
+      },
+      "cron": {
+       "type": "string"
+      },
+      "glob": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "pattern": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      },
+      "every": {},
+      "host": {
+       "type": "string"
+      },
+      "user": {
+       "type": "string"
+      },
+      "pass": {
+       "type": "string"
+      },
+      "port": {
+       "type": "integer"
+      },
+      "mailbox": {
+       "type": "string"
+      },
+      "limit": {},
+      "account": {
+       "type": "string"
+      },
+      "chat": {
+       "type": "string"
+      },
+      "prefix": {
+       "type": "string"
+      },
+      "chats": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "trigger"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "mcp"
+      },
+      "server": {
+       "type": "string"
+      },
+      "tool": {
+       "type": "string"
+      },
+      "args": {
+       "type": "object"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "server",
+      "tool",
+      "args"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "llm"
+      },
+      "engine": {
+       "type": "string"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "system": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "prompt"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "logic"
+      },
+      "op": {
+       "enum": [
+        "if",
+        "wait",
+        "loop",
+        "aggregate",
+        "set",
+        "filter",
+        "each",
+        "endEach",
+        "pick",
+        "split",
+        "switch",
+        "call",
+        "return",
+        "approve",
+        "sort",
+        "unique",
+        "limit",
+        "fields",
+        "merge",
+        "date",
+        "plan-dia",
+        "paralelo",
+        "laboratorio"
+       ]
+      },
+      "expr": {
+       "type": "string"
+      },
+      "ms": {
+       "type": "integer"
+      },
+      "then": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "else": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "rows": {
+       "type": "string"
+      },
+      "by": {
+       "type": "string"
+      },
+      "field": {
+       "type": "string"
+      },
+      "fn": {
+       "enum": [
+        "sum",
+        "count",
+        "avg",
+        "max"
+       ]
+      },
+      "value": {},
+      "saveAs": {
+       "type": "string"
+      },
+      "cmp": {
+       "enum": [
+        "<",
+        "<=",
+        ">",
+        ">=",
+        "==",
+        "!=",
+        "contains"
+       ]
+      },
+      "max": {
+       "type": "integer"
+      },
+      "how": {
+       "enum": [
+        "random",
+        "first",
+        "last"
+       ]
+      },
+      "sep": {
+       "type": "string"
+      },
+      "default": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "cases": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string"
+         },
+         "equals": {},
+         "contains": {
+          "type": "string"
+         },
+         "cmp": {
+          "enum": [
+           "<",
+           "<=",
+           ">",
+           ">=",
+           "==",
+           "!=",
+           "contains"
+          ]
+         },
+         "value": {},
+         "to": {
+          "type": [
+           "string",
+           "null"
+          ]
+         }
+        }
+       }
+      },
+      "flow": {
+       "type": "string"
+      },
+      "input": {},
+      "message": {
+       "type": "string"
+      },
+      "timeout": {},
+      "dir": {
+       "enum": [
+        "asc",
+        "desc"
+       ]
+      },
+      "as": {
+       "enum": [
+        "auto",
+        "number",
+        "date",
+        "text"
+       ]
+      },
+      "count": {},
+      "from": {
+       "enum": [
+        "first",
+        "last"
+       ]
+      },
+      "skip": {},
+      "keep": {},
+      "drop": {},
+      "rename": {},
+      "add": {},
+      "with": {
+       "type": "string"
+      },
+      "mode": {
+       "enum": [
+        "concat",
+        "lookup"
+       ]
+      },
+      "on": {
+       "type": "string"
+      },
+      "onWith": {
+       "type": "string"
+      },
+      "action": {
+       "enum": [
+        "add",
+        "format",
+        "diff"
+       ]
+      },
+      "days": {},
+      "hours": {},
+      "format": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      },
+      "unit": {
+       "enum": [
+        "days",
+        "hours",
+        "minutes"
+       ]
+      },
+      "voicesConnection": {
+       "type": "string",
+       "description": "Conexión ElevenLabs que aporta las voces elegidas en el plan del día."
+      },
+      "ramas": {
+       "oneOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "label": {
+            "type": "string"
+           },
+           "desde": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "desde"
+          ]
+         }
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "luego": {
+       "type": "string"
+      },
+      "alFallar": {
+       "enum": [
+        "detener",
+        "seguir"
+       ]
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "notify"
+      },
+      "account": { "type": "string" },
+      "message": {
+       "type": "string"
+      },
+      "level": {
+       "enum": [
+        "info",
+        "warn",
+        "error"
+       ]
+      },
+      "channel": {
+       "enum": [
+        "ide",
+        "whatsapp",
+        "email",
+        "linkedin"
+       ]
+      },
+      "to": {
+       "type": "string"
+      },
+      "subject": {
+       "type": "string"
+      },
+      "image": {
+       "type": "string"
+      },
+      "redesVideo": {
+       "type": "object",
+       "properties": {
+        "instagram": { "type": "string" },
+        "tiktok": { "type": "string" },
+        "cuentaInstagram": { "type": "string" },
+        "paginaInstagram": { "type": "string" },
+        "threads": { "type": "string" },
+        "youtube": { "type": "string" },
+        "cuentaYoutube": { "type": "string" }
+       },
+       "required": ["instagram", "tiktok"]
+      }
+     },
+     "required": [
+      "message"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "fs"
+      },
+      "op": {
+       "enum": [
+        "glob",
+        "list",
+        "read",
+        "write",
+        "copy",
+        "move",
+        "delete"
+       ]
+      },
+      "path": {
+       "type": "string"
+      },
+      "pattern": {
+       "type": "string"
+      },
+      "content": {
+       "type": "string"
+      },
+      "to": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "excel"
+      },
+      "op": {
+       "enum": [
+        "read",
+        "write",
+        "append"
+       ]
+      },
+      "path": {
+       "type": "string"
+      },
+      "sheet": {
+       "type": "string"
+      },
+      "rows": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "pdf"
+      },
+      "op": {
+       "enum": [
+        "extract",
+        "create",
+        "stamp",
+        "merge"
+       ]
+      },
+      "path": {
+       "type": "string"
+      },
+      "out": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "heading": {
+       "type": "string"
+      },
+      "inputs": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "x": {
+       "type": "number"
+      },
+      "y": {
+       "type": "number"
+      },
+      "saveAs": {
+       "type": "string"
+      },
+      "ocr": {
+       "enum": [
+        "auto",
+        "never",
+        "always"
+       ],
+       "description": "OCR en español e inglés: auto (por defecto) solo lo que no trae texto, never nunca, always también las páginas con texto"
+      }
+     },
+     "required": [
+      "op",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "ai"
+      },
+      "engine": {
+       "type": "string"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "context": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      },
+      "memory": {
+       "type": "object",
+       "required": [
+        "name",
+        "mode"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "mode": {
+         "enum": [
+          "new",
+          "use"
+         ]
+        },
+        "window": {
+         "type": "integer"
+        },
+        "store": {
+         "type": "string",
+         "description": "Vacío o «local»: archivo en este equipo. El id de una base de datos: memoria por red en la tabla pradera_memoria."
+        }
+       }
+      },
+      "model": {
+       "type": "string"
+      },
+      "system": {
+       "type": "string"
+      },
+      "tools": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "object",
+        "required": [
+         "type"
+        ],
+        "properties": {
+         "type": {
+          "enum": [
+           "mcp",
+           "http",
+           "flow",
+           "kb",
+           "table"
+          ]
+         },
+         "name": {
+          "type": "string"
+         },
+         "description": {
+          "type": "string"
+         },
+         "server": {
+          "type": "string"
+         },
+         "tool": {
+          "type": "string"
+         },
+         "method": {
+          "enum": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ]
+         },
+         "url": {
+          "type": "string"
+         },
+         "headers": {
+          "type": "object",
+          "additionalProperties": {
+           "type": "string"
+          }
+         },
+         "flow": {
+          "type": "string"
+         },
+         "base": {
+          "type": "string"
+         },
+         "table": {
+          "type": "string"
+         },
+         "writes": {
+          "type": "boolean",
+          "description": "Obligatorio en la herramienta que escribe o envía (http que no es GET, MCP que cambia cosas, flujo con tarjetas que escriben)"
+         }
+        }
+       }
+      },
+      "maxToolCalls": {},
+      "toolSeconds": {}
+     },
+     "required": [
+      "prompt",
+      "memory"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "table"
+      },
+      "op": {
+       "enum": [
+        "create",
+        "insert",
+        "upsert",
+        "query",
+        "clear"
+       ]
+      },
+      "table": {
+       "type": "string"
+      },
+      "key": {
+       "type": "string"
+      },
+      "rows": {
+       "type": "string"
+      },
+      "where": {
+       "type": "object"
+      },
+      "limit": {
+       "type": "integer"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "table"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "http"
+      },
+      "method": {
+       "enum": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+       ]
+      },
+      "url": {
+       "type": "string"
+      },
+      "headers": {
+       "type": "object"
+      },
+      "auth": {
+       "type": "object",
+       "properties": {
+        "type": { "const": "basic" },
+        "username": { "type": "string", "minLength": 1 },
+        "password": {
+         "type": "string",
+         "pattern": "^\\{\\{\\s*(vars|global)\\.[\\w-]+\\s*\\}\\}$"
+        }
+       },
+       "required": ["type", "username", "password"]
+      },
+      "body": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "url"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "code"
+      },
+      "lang": {
+       "enum": [
+        "js",
+        "ts",
+        "python",
+        "powershell",
+        "bash",
+        "cmd"
+       ]
+      },
+      "code": {
+       "type": "string",
+       "description": "El texto del código es literal: {{…}} NO se interpola; los datos entran por el objeto input"
+      },
+      "source": {
+       "enum": [
+        "inline"
+       ]
+      },
+      "mode": {
+       "enum": [
+        "once",
+        "each"
+       ]
+      },
+      "rows": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "lang",
+      "code"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "program"
+      },
+      "program": {
+       "type": "string"
+      },
+      "args": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "description": "Cada argumento aparte, sin shell"
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "program"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "code"
+      },
+      "lang": {
+       "enum": [
+        "js",
+        "ts",
+        "python",
+        "powershell",
+        "bash",
+        "cmd"
+       ]
+      },
+      "code": {
+       "type": "string",
+       "description": "El texto del código es literal: {{…}} NO se interpola; los datos entran por el objeto input"
+      },
+      "source": {
+       "enum": [
+        "inline"
+       ]
+      },
+      "mode": {
+       "enum": [
+        "once",
+        "each"
+       ]
+      },
+      "rows": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "lang",
+      "code"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "program"
+      },
+      "program": {
+       "type": "string"
+      },
+      "args": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "description": "Cada argumento aparte, sin shell"
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "program"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "eleven"
+      },
+      "op": {
+       "enum": [
+        "sfx",
+        "musica",
+        "partitura",
+        "transcribir"
+       ]
+      },
+      "plan": {},
+      "connection": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "seconds": {},
+      "instrumental": {
+       "enum": [
+        "",
+        "si",
+        "no"
+       ]
+      },
+      "file": {
+       "type": "string"
+      },
+      "language": {
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "director"
+      },
+      "op": {
+       "enum": [
+        "video",
+        "historia"
+       ]
+      },
+      "engine": {
+       "type": "string"
+      },
+      "tema": {
+       "type": "string"
+      },
+      "datos": {},
+      "objetivo": {
+       "type": "string"
+      },
+      "duracion": {},
+      "aspecto": {
+       "type": "string"
+      },
+      "tono": {
+       "type": "string"
+      },
+      "presentador": {
+       "type": "string"
+      },
+      "premisa": {
+       "type": "string"
+      },
+      "elenco": {
+       "type": "string"
+      },
+      "maxImagenes": {},
+      "semilla": {},
+      "saveAs": {
+       "type": "string"
+      },
+      "maxClips": {
+       "type": [
+        "number",
+        "string"
+       ]
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "code"
+      },
+      "lang": {
+       "enum": [
+        "js",
+        "ts",
+        "python",
+        "powershell",
+        "bash",
+        "cmd"
+       ]
+      },
+      "code": {
+       "type": "string",
+       "description": "El texto del código es literal: {{…}} NO se interpola; los datos entran por el objeto input"
+      },
+      "source": {
+       "enum": [
+        "inline"
+       ]
+      },
+      "mode": {
+       "enum": [
+        "once",
+        "each"
+       ]
+      },
+      "rows": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "lang",
+      "code"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "program"
+      },
+      "program": {
+       "type": "string"
+      },
+      "args": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "description": "Cada argumento aparte, sin shell"
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "program"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "word"
+      },
+      "op": {
+       "enum": [
+        "read",
+        "create"
+       ]
+      },
+      "path": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "heading": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "web"
+      },
+      "op": {
+       "enum": [
+        "text",
+        "links",
+        "select",
+        "table",
+        "products",
+        "articles",
+        "compose",
+        "investigar"
+       ]
+      },
+      "url": {
+       "type": "string"
+      },
+      "selector": {
+       "type": "string"
+      },
+      "attr": {
+       "type": "string"
+      },
+      "limit": {
+       "type": "integer"
+      },
+      "headers": {
+       "type": "object"
+      },
+      "saveAs": {
+       "type": "string"
+      },
+      "perfil": {
+       "type": "string"
+      },
+      "archivo": {
+       "type": "string"
+      },
+      "texto": {
+       "type": "string"
+      },
+      "selectorTexto": {
+       "type": "string"
+      },
+      "selectorArchivo": {
+       "type": "string"
+      },
+      "selectorPublicar": {
+       "type": "string"
+      },
+      "publicar": {
+       "enum": [
+        "",
+        "no",
+        "si"
+       ]
+      },
+      "visible": {
+       "enum": [
+        "",
+        "si",
+        "no"
+       ]
+      },
+      "esperarPersona": {
+       "type": "string"
+      },
+      "avisarA": {
+       "type": "string"
+      },
+      "tema": {
+       "type": "string"
+      },
+      "preguntas": {
+       "type": "string"
+      },
+      "maxFuentes": {
+       "type": [
+        "integer",
+        "string"
+       ]
+      },
+      "buscar": {
+       "enum": [
+        "",
+        "si",
+        "no"
+       ]
+      },
+      "pdf": {
+       "enum": [
+        "",
+        "si",
+        "no"
+       ]
+      },
+      "carpeta": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "url"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "email"
+      },
+      "op": {
+       "enum": [
+        "list",
+        "draft",
+        "send",
+        "markRead"
+       ]
+      },
+      "host": {
+       "type": "string"
+      },
+      "port": {
+       "type": "integer"
+      },
+      "user": {
+       "type": "string"
+      },
+      "pass": {
+       "type": "string"
+      },
+      "smtpHost": {
+       "type": "string"
+      },
+      "smtpPort": {
+       "type": "integer"
+      },
+      "mailbox": {
+       "type": "string"
+      },
+      "unseen": {
+       "type": "boolean"
+      },
+      "limit": {
+       "type": "integer"
+      },
+      "messages": {
+       "type": "string"
+      },
+      "uids": {
+       "type": "string"
+      },
+      "draftsBox": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "host",
+      "user",
+      "pass"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "db"
+      },
+      "op": {
+       "enum": [
+        "select",
+        "query",
+        "insert",
+        "exec"
+       ]
+      },
+      "connection": {
+       "type": "string"
+      },
+      "table": {
+       "type": "string"
+      },
+      "where": {},
+      "orderBy": {
+       "type": "string"
+      },
+      "limit": {
+       "type": "integer"
+      },
+      "sql": {
+       "type": "string"
+      },
+      "params": {},
+      "rows": {
+       "type": "string"
+      },
+      "key": {
+       "type": "string"
+      },
+      "mode": {
+       "enum": [
+        "insert",
+        "ignore",
+        "upsert"
+       ]
+      },
+      "extra": {},
+      "create": {
+       "type": "boolean"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "image"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "connection": {
+       "type": "string"
+      },
+      "size": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "prompt",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "video"
+      },
+      "scene": {
+       "type": "string"
+      },
+      "file": {
+       "type": "string"
+      },
+      "params": {},
+      "seconds": {},
+      "fps": {},
+      "width": {},
+      "height": {},
+      "path": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      },
+      "voice": {},
+      "music": {
+       "enum": [
+        "",
+        "generada",
+        "archivo"
+       ]
+      },
+      "mood": {
+       "type": "string"
+      },
+      "musicSeed": {},
+      "musicFile": {
+       "type": "string"
+      },
+      "musicGain": {},
+      "sfx": {},
+      "guion": {},
+      "narrarCon": {
+       "type": "string"
+      },
+      "estilo": {
+       "type": "string"
+      },
+      "formato": {
+       "type": "string"
+      },
+      "aspecto": {
+       "enum": [
+        "",
+        "9:16",
+        "1:1",
+        "4:5",
+        "16:9"
+       ]
+      },
+      "musica": {
+       "type": "string"
+      },
+      "narrar": {},
+      "animar": {}
+     },
+     "required": [
+      "scene",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "voice"
+      },
+      "mode": {
+       "enum": [
+        "lineas",
+        "texto"
+       ]
+      },
+      "text": {
+       "type": "string"
+      },
+      "lines": {},
+      "connection": {
+       "type": "string"
+      },
+      "voice": {
+       "type": "string"
+      },
+      "rate": {},
+      "format": {
+       "enum": [
+        "",
+        "mp3",
+        "wav"
+       ]
+      },
+      "path": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "eleven"
+      },
+      "op": {
+       "enum": [
+        "sfx",
+        "musica",
+        "partitura",
+        "transcribir"
+       ]
+      },
+      "plan": {},
+      "connection": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "seconds": {},
+      "instrumental": {
+       "enum": [
+        "",
+        "si",
+        "no"
+       ]
+      },
+      "file": {
+       "type": "string"
+      },
+      "language": {
+       "type": "string"
+      },
+      "model": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "kb"
+      },
+      "op": {
+       "enum": [
+        "read",
+        "chunk",
+        "ingest",
+        "search",
+        "ask"
+       ]
+      },
+      "path": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "size": {},
+      "overlap": {},
+      "pattern": {
+       "type": "string"
+      },
+      "connection": {
+       "type": "string"
+      },
+      "base": {
+       "type": "string"
+      },
+      "max": {},
+      "maxMb": {},
+      "purge": {},
+      "embed": {},
+      "embedConnection": {
+       "type": "string"
+      },
+      "embedModel": {
+       "type": "string"
+      },
+      "query": {
+       "type": "string"
+      },
+      "question": {
+       "type": "string"
+      },
+      "limit": {},
+      "engine": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      },
+      "ocr": {
+       "enum": [
+        "auto",
+        "never",
+        "always"
+       ],
+       "description": "OCR en español e inglés: auto (por defecto) solo lo que no trae texto, never nunca, always también las páginas con texto"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "conn"
+      },
+      "op": {
+       "enum": [
+        "telegram.send",
+        "telegram.file",
+        "slack.send",
+        "discord.send",
+        "sheets.read",
+        "sheets.append",
+        "sheets.update",
+        "drive.list",
+        "drive.download",
+        "drive.upload",
+        "notion.read",
+        "notion.create",
+        "github.issues",
+        "github.create",
+        "github.comment",
+        "s3.upload",
+        "s3.download",
+        "s3.list",
+        "facebook.publicar",
+        "facebook.reel",
+        "facebook.publicaciones",
+        "facebook.comentarios",
+        "facebook.responder_comentario",
+        "facebook.ocultar_comentario",
+        "facebook.conversaciones",
+        "facebook.mensajes",
+        "facebook.responder_mensaje",
+        "instagram.publicar",
+        "instagram.publicaciones",
+        "instagram.comentarios",
+        "instagram.responder_comentario",
+        "instagram.ocultar_comentario",
+        "instagram.conversaciones",
+        "instagram.responder_mensaje",
+        "youtube.canal",
+        "youtube.videos",
+        "youtube.comentarios",
+        "youtube.publicar",
+        "youtube.responder_comentario"
+       ],
+       "description": "<servicio>.<acción>"
+      },
+      "account": {
+       "type": "string",
+       "description": "Nombre o id de una cuenta de Tools y MCP → Cuentas (vacío = la única de ese servicio). Nunca lleva claves."
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "code"
+      },
+      "lang": {
+       "enum": [
+        "js",
+        "ts",
+        "python",
+        "powershell",
+        "bash",
+        "cmd"
+       ]
+      },
+      "code": {
+       "type": "string",
+       "description": "El texto del código es literal: {{…}} NO se interpola; los datos entran por el objeto input"
+      },
+      "source": {
+       "enum": [
+        "inline"
+       ]
+      },
+      "mode": {
+       "enum": [
+        "once",
+        "each"
+       ]
+      },
+      "rows": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "lang",
+      "code"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "program"
+      },
+      "program": {
+       "type": "string"
+      },
+      "args": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "description": "Cada argumento aparte, sin shell"
+      },
+      "cwd": {
+       "type": "string"
+      },
+      "env": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "NOMBRE → valor ('{{vars.X}}' para un secreto). Única vía de los secretos; el proceso no hereda el entorno del IDE."
+      },
+      "timeout": {},
+      "testable": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "program"
+     ]
+    },
+    {
+     "properties": {
+      "kind": { "const": "cutout" },
+      "file": { "type": "string" },
+      "path": { "type": "string" },
+      "saveAs": { "type": "string" }
+     },
+     "required": ["file", "path"]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "localimage"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "preset": {
+       "enum": [
+        "9:16",
+        "4:5",
+        "1:1",
+        "16:9",
+        "custom"
+       ]
+      },
+      "width": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "height": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "seed": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "steps": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "cfg": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "path": {
+       "type": "string",
+       "description": "Ruta del PNG de salida"
+      },
+      "fichaDidactica": {
+       "type": "string",
+       "description": "JSON de la lámina educativa. Dibuja texto, conectores y ejemplo en el navegador local."
+      },
+      "marcaLogo": {
+       "type": "string",
+       "description": "Ruta opcional de la firma PNG. Devuelve la copia marcada como archivo."
+      },
+      "recorte": {
+       "type": "string",
+       "enum": [
+        "",
+        "clave",
+        "no"
+       ],
+       "description": "«clave»: pide el sujeto sobre fondo verde plano y deja <nombre>-recorte.png con alfa (collage)"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "prompt",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "webtoon"
+      },
+      "op": {
+       "enum": [
+        "fichas",
+        "tira"
+       ]
+      },
+      "fichas": {
+       "type": "string",
+       "description": "JSON de fichas de personaje o «biblioteca:<serie>»"
+      },
+      "guion": {
+       "description": "Viñetas del episodio (JSON de una tarjeta anterior)"
+      },
+      "carpeta": {
+       "type": "string",
+       "description": "Carpeta de salida de la tira"
+      },
+      "estilo": {
+       "type": "string"
+      },
+      "altoMaxTramo": {
+       "type": [
+        "number",
+        "string"
+       ],
+       "description": "Alto máximo de cada tramo en px (640 a 4096; 1280 por defecto). El ancho es siempre 800."
+      },
+      "maxTramos": {
+       "type": [
+        "number",
+        "string"
+       ],
+       "description": "Si la tira sale en más tramos, se detiene antes de dibujar"
+      },
+      "canaleta": {
+       "type": "string"
+      },
+      "prefijo": {
+       "type": "string"
+      },
+      "connection": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "localvideo"
+      },
+      "image": {
+       "type": "string"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "seconds": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "preset": {
+       "enum": [
+        "auto",
+        "horizontal",
+        "vertical",
+        "9:16",
+        "4:5",
+        "1:1",
+        "16:9"
+       ]
+      },
+      "seed": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "path": {
+       "type": "string",
+       "description": "Ruta del MP4 de salida"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "image",
+      "prompt",
+      "path"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "var"
+      },
+      "op": {
+       "enum": [
+        "get",
+        "set",
+        "add",
+        "push",
+        "delete"
+       ]
+      },
+      "key": {
+       "type": "string"
+      },
+      "value": {},
+      "amount": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "default": {},
+      "max": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "unique": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op",
+      "key"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "convert"
+      },
+      "op": {
+       "enum": [
+        "csv-json",
+        "json-csv",
+        "xml-json",
+        "yaml-json",
+        "json-yaml"
+       ]
+      },
+      "data": {},
+      "file": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "delimiter": {
+       "type": "string"
+      },
+      "header": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "numbers": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "protect": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "encoding": {
+       "enum": [
+        "",
+        "utf8",
+        "latin1"
+       ]
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "zip"
+      },
+      "op": {
+       "enum": [
+        "zip",
+        "unzip"
+       ]
+      },
+      "sources": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       }
+      },
+      "file": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "dest": {
+       "type": "string"
+      },
+      "overwrite": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "maxEntries": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "maxMb": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "crypto"
+      },
+      "op": {
+       "enum": [
+        "hash",
+        "hmac",
+        "b64enc",
+        "b64dec",
+        "encrypt",
+        "decrypt"
+       ]
+      },
+      "text": {},
+      "file": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "account": {
+       "type": "string",
+       "description": "Cuenta «Clave de cifrado y firmas»; la clave NUNCA va en la tarjeta"
+      },
+      "algorithm": {
+       "enum": [
+        "sha256",
+        "sha512",
+        "sha1",
+        "md5"
+       ]
+      },
+      "output": {
+       "enum": [
+        "hex",
+        "base64"
+       ]
+      },
+      "keyFormat": {
+       "enum": [
+        "texto",
+        "base64",
+        "hex"
+       ]
+      },
+      "expected": {
+       "type": "string"
+      },
+      "urlSafe": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "vars"
+      },
+      "op": {
+       "enum": [
+        "define",
+        "rename"
+       ]
+      },
+      "values": {
+       "type": [
+        "object",
+        "string"
+       ],
+       "description": "define: nombre → valor (texto, número, lista, objeto; aceptan {{…}})"
+      },
+      "map": {
+       "type": [
+        "object",
+        "string"
+       ],
+       "description": "rename: nombre viejo → nombre nuevo"
+      },
+      "keep": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "sound"
+      },
+      "op": {
+       "enum": [
+        "buscar",
+        "descargar",
+        "creditos"
+       ]
+      },
+      "q": {
+       "type": "string"
+      },
+      "tipo": {
+       "enum": [
+        "",
+        "efecto",
+        "musica"
+       ]
+      },
+      "licencia": {
+       "enum": [
+        "",
+        "comercial",
+        "cc0",
+        "cualquiera"
+       ]
+      },
+      "duracionMax": {},
+      "limit": {},
+      "sonido": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "carpeta": {
+       "type": "string"
+      },
+      "archivos": {},
+      "account": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "higgsfield"
+      },
+      "op": {
+       "enum": [
+        "clip"
+       ]
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "imagen": {
+       "type": "string"
+      },
+      "duracion": {},
+      "aspecto": {
+       "enum": [
+        "",
+        "16:9",
+        "9:16",
+        "1:1"
+       ]
+      },
+      "sonido": {
+       "type": "string"
+      },
+      "modelo": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "espera": {},
+      "account": {
+       "type": "string"
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "listen"
+      },
+      "op": {
+       "enum": [
+        "medir",
+        "imagen",
+        "transcribir",
+        "resumen",
+        "cortes",
+        "sincronia",
+        "planos",
+        "colocar"
+       ]
+      },
+      "file": {
+       "type": "string"
+      },
+      "path": {
+       "type": "string"
+      },
+      "connection": {
+       "type": "string"
+      },
+      "language": {
+       "type": "string"
+      },
+      "cada": {
+       "enum": [
+        "",
+        "golpe",
+        "compas",
+        "seccion"
+       ]
+      },
+      "min": {},
+      "max": {},
+      "cortes": {},
+      "medida": {},
+      "sensibilidad": {},
+      "efectos": {},
+      "palabras": {},
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "op"
+     ]
+    },
+    {
+     "properties": {
+      "kind": {
+       "const": "browser"
+      },
+      "perfil": {
+       "type": "string",
+       "description": "Vacío para leer una pestaña compartida del navegador habitual. Un nombre selecciona ese perfil separado de Pradera."
+      },
+      "dominios": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "items": {
+        "type": "string"
+       },
+       "description": "Dominios permitidos; vacío = el de la primera dirección. Navegar o enviar formularios fuera de ellos se bloquea"
+      },
+      "visible": {
+       "type": [
+        "boolean",
+        "string"
+       ]
+      },
+      "maxPasos": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "timeoutMs": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "pasos": {
+       "type": [
+        "array",
+        "string"
+       ],
+       "maxItems": 40,
+       "items": {
+        "type": "object",
+        "properties": {
+         "op": {
+          "enum": [
+           "abrir",
+           "esperar",
+           "leer",
+           "contar",
+           "clic",
+           "escribir",
+           "elegir",
+           "tecla",
+           "desplazar",
+           "captura",
+           "datos_de_red",
+           "iniciar_sesion"
+          ]
+         },
+         "url": {
+          "type": "string"
+         },
+         "selector": {
+          "type": [
+           "string",
+           "array"
+          ]
+         },
+         "texto": {
+          "type": "string"
+         },
+         "rol": {
+          "type": "string"
+         },
+         "nombre": {
+          "type": "string"
+         },
+         "como": {
+          "enum": [
+           "texto",
+           "html",
+           "tabla",
+           "lista",
+           "atributo"
+          ]
+         },
+         "attr": {
+          "type": "string"
+         },
+         "valor": {},
+         "tecla": {
+          "type": "string"
+         },
+         "path": {
+          "type": "string"
+         },
+         "patron": {
+          "type": "string"
+         },
+         "usuario": {
+          "type": "string"
+         },
+         "clave": {
+          "type": "string",
+          "pattern": "^{{s*(vars|global).[A-Za-z_][w-]*s*}}$",
+          "description": "SIEMPRE una referencia a una variable secreta; nunca un texto"
+         },
+         "sitio": {
+          "type": "string"
+         },
+         "exito": {
+          "type": "object",
+          "properties": {
+           "selector": {
+            "type": "string"
+           },
+           "url_contiene": {
+            "type": "string"
+           }
+          }
+         },
+         "ruta": {
+          "type": "string",
+          "description": "Con datos_de_red: ruta con puntos dentro del JSON (items, data.chats) que se entrega"
+         }
+        },
+        "required": [
+         "op"
+        ]
+       }
+      },
+      "saveAs": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "pasos"
+     ]
+    }
+   ]
+  }
+ }
+}

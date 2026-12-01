@@ -1,0 +1,80 @@
+{
+  "id": "bloque-grande",
+  "nombre": "Bloque grande",
+  "descripcion": "Una frase entera por pantalla, la palabra clave resaltada con una caja de color.",
+  "usos": [
+    "anuncio",
+    "marca",
+    "narrativo"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts",
+    "linkedin"
+  ],
+  "formatoNativo": "bloque",
+  "miniaturaT": 1.8,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#14102a",
+    "texto": "#fff7e6",
+    "acento": "#ffcf4a",
+    "acento2": "#ff6b9d",
+    "tenue": "#2c2457",
+    "borde": "#000000",
+    "tarjeta": "#201a45"
+  },
+  "fuentes": {
+    "display": "Anton",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 600,
+    "mono": 400
+  },
+  "fondo": {
+    "tipo": "puntos",
+    "color": "tenue",
+    "alpha": 1
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.04
+    }
+  ],
+  "caja": {
+    "borde": 0,
+    "radio": 16,
+    "sombra": false
+  },
+  "movimiento": {
+    "entrada": "pop",
+    "stagger": 0.08,
+    "energia": "media"
+  },
+  "transicion": {
+    "tipo": "deslizar",
+    "dur": 0.35
+  },
+  "audio": {
+    "genero": "corporativo",
+    "energia": "media",
+    "kit": "medio"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "texto": "Tu negocio *trabaja* aunque tú descanses",
+    "firma": "example.com"
+  },
+  "version": 1
+}

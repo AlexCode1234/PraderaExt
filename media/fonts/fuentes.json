@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "_nota": "Solo familias con licencia verificada, obtenidas del repositorio oficial google/fonts (ofl/<familia>), subconjunto latino (ñ, tildes, ¿ ¡, $, %, €) en woff2. El archivo de licencia de cada una está en LICENSES/. Ninguna lleva «Reserved Font Name» en su aviso de copyright, así que el subconjunto es una versión legítima.",
+  "familias": {
+    "Anton": {
+      "archivos": [
+        {
+          "file": "Anton-Regular.woff2",
+          "weight": "400"
+        }
+      ],
+      "licencia": "OFL-1.1",
+      "origen": "https://github.com/google/fonts/tree/main/ofl/anton"
+    },
+    "Archivo Black": {
+      "archivos": [
+        {
+          "file": "ArchivoBlack-Regular.woff2",
+          "weight": "400"
+        }
+      ],
+      "licencia": "OFL-1.1",
+      "origen": "https://github.com/google/fonts/tree/main/ofl/archivoblack"
+    },
+    "Space Grotesk": {
+      "archivos": [
+        {
+          "file": "SpaceGrotesk-VF.woff2",
+          "weight": "300 700"
+        }
+      ],
+      "licencia": "OFL-1.1",
+      "origen": "https://github.com/google/fonts/tree/main/ofl/spacegrotesk"
+    },
+    "Instrument Serif": {
+      "archivos": [
+        {
+          "file": "InstrumentSerif-Regular.woff2",
+          "weight": "400"
+        }
+      ],
+      "licencia": "OFL-1.1",
+      "origen": "https://github.com/google/fonts/tree/main/ofl/instrumentserif"
+    },
+    "JetBrains Mono": {
+      "archivos": [
+        {
+          "file": "JetBrainsMono-VF.woff2",
+          "weight": "100 800"
+        }
+      ],
+      "licencia": "OFL-1.1",
+      "origen": "https://github.com/google/fonts/tree/main/ofl/jetbrainsmono"
+    },
+    "Space Mono": {
+      "archivos": [
+        {
+          "file": "SpaceMono-Regular.woff2",
+          "weight": "400"
+        },
+        {
+          "file": "SpaceMono-Bold.woff2",
+          "weight": "700"
+        }
+      ],
+      "licencia": "OFL-1.1",
+      "origen": "https://github.com/google/fonts/tree/main/ofl/spacemono"
+    }
+  },
+  "licencias": {
+    "Anton": "Anton.OFL.txt",
+    "Archivo Black": "ArchivoBlack.OFL.txt",
+    "Space Grotesk": "SpaceGrotesk.OFL.txt",
+    "Instrument Serif": "InstrumentSerif.OFL.txt",
+    "JetBrains Mono": "JetBrainsMono.OFL.txt",
+    "Space Mono": "SpaceMono.OFL.txt"
+  }
+}

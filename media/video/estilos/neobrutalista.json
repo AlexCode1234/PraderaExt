@@ -1,0 +1,89 @@
+{
+  "id": "neobrutalista",
+  "nombre": "Neobrutalista",
+  "descripcion": "Colores planos saturados, bordes negros gruesos y sombras duras desplazadas. Anuncios llamativos y jóvenes.",
+  "usos": [
+    "anuncio",
+    "marca",
+    "dato"
+  ],
+  "redes": [
+    "reels",
+    "tiktok",
+    "shorts"
+  ],
+  "formatoNativo": "gancho",
+  "miniaturaT": 1.5,
+  "costo": "bajo",
+  "paleta": {
+    "fondo": "#fff3b0",
+    "texto": "#111111",
+    "acento": "#ff4d6d",
+    "acento2": "#4cc9f0",
+    "tenue": "#ffd166",
+    "borde": "#111111",
+    "tarjeta": "#ffffff"
+  },
+  "fuentes": {
+    "display": "Archivo Black",
+    "sans": "Space Grotesk",
+    "mono": "Space Mono"
+  },
+  "pesos": {
+    "display": 400,
+    "sans": 700,
+    "mono": 700
+  },
+  "fondo": {
+    "tipo": "puntos",
+    "color": "tenue",
+    "alpha": 1,
+    "paso": 60
+  },
+  "textura": [
+    {
+      "tipo": "grano",
+      "cantidad": 0.03
+    }
+  ],
+  "caja": {
+    "borde": 8,
+    "radio": 0,
+    "sombra": {
+      "dx": 14,
+      "dy": 14,
+      "color": "#111111"
+    }
+  },
+  "textoSombra": {
+    "dx": 6,
+    "dy": 6,
+    "color": "#ffffff"
+  },
+  "movimiento": {
+    "entrada": "sello",
+    "stagger": 0.1,
+    "energia": "alta"
+  },
+  "transicion": {
+    "tipo": "whip-pan",
+    "dur": 0.28
+  },
+  "audio": {
+    "genero": "percusion-anuncio",
+    "energia": "alta",
+    "kit": "seco"
+  },
+  "aspectos": [
+    "9:16",
+    "1:1",
+    "4:5",
+    "16:9"
+  ],
+  "mayusculas": true,
+  "datosMuestra": {
+    "frase": "¿Pagas de más por *tu café*?",
+    "promesa": "Tenemos un precio mejor"
+  },
+  "version": 1
+}

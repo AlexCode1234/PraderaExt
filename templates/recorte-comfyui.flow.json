@@ -1,0 +1,38 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "recorte-comfyui",
+  "name": "Quitar el fondo de una imagen",
+  "version": 1,
+  "description": "Suelta una imagen sobre el bot. ComfyUI local separa el sujeto con BiRefNet y guarda un PNG transparente.",
+  "categoria": "Imágenes",
+  "vars": {
+    "RECORTES": {
+      "description": "Carpeta para los PNG transparentes",
+      "default": "~/Pradera/recortes",
+      "tipo": "carpeta"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "Me sueltan una imagen",
+      "trigger": "drop"
+    },
+    {
+      "id": "recorte",
+      "kind": "cutout",
+      "title": "Quitar fondo con ComfyUI",
+      "file": "{{trigger.file}}",
+      "path": "{{vars.RECORTES}}/{{trigger.stem}}-recorte.png",
+      "saveAs": "recorte",
+      "writes": true
+    },
+    {
+      "id": "aviso",
+      "kind": "notify",
+      "title": "Avisar que el recorte está listo",
+      "message": "PNG transparente listo en {{steps.recorte.archivo}}"
+    }
+  ]
+}
