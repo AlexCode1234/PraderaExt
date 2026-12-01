@@ -210,6 +210,8 @@ export interface Connection {
   /** Modelos cargados al crear la conexión (o con «Actualizar modelos») y cuándo (ISO). */
   models?: ConnModel[];
   modelsAt?: string;
+  /** Solo CLI Kiro: por qué no se pudo listar los modelos la última vez y cuándo se intentó (ISO). Se borra al lograrlo. La ficha del bot lo dice en claro. */
+  modelsError?: { mensaje: string; kind: "sesion" | "noEncontrado" | "error"; at: string };
   /** Solo ElevenLabs: las voces de la cuenta (GET /v1/voices), guardadas como los modelos. */
   voices?: ConnVoice[];
   /** Biblioteca personal: alias elegidos por la persona. No la reemplaza Actualizar voces. */
@@ -787,6 +789,7 @@ export interface VideoCatalog {
 export interface ResultadoEnvioVista { botId: string; runId: string; titulo: string; resultados: Array<{ red: import("./publicaciones").RedVideo; estado: "publicado" | "en-cupo" | "fallido" | "omitido"; motivo?: string }>; mensaje: string; nivel: "info" | "warn" | "error" }
 export type ToWebview =
   | ({ type: "publicaciones:resultado" } & ResultadoEnvioVista)
+  | { type: "publicaciones:opcionesTiktok"; botId: string; opciones?: string[]; error?: string }   // las que TikTok devolvió para ESA cuenta (o por qué no se pudo consultar)
   | { type: "publicacion:audio"; id:string; index:number; src?:string; error?:string }
   | { type: "publicaciones"; items: import("./publicaciones").PublicacionVista[]; /** Lo eliminado tras publicarse: huella del video + red, para no ofrecer reenviarlo. */ marcas?: { botId: string; red: string; hashes: string[] }[]; /** Redes con destino en la plantilla de cada bot (por id de bot). */ redes?: Record<string, import("./publicaciones").RedVideo[]>; /** Conexión de HOY de cada red por bot (cuentas de su marca). */ conexiones?: Record<string, Partial<Record<import("./publicaciones").RedVideo, import("./publicaciones").ConexionRed>>>; /** Cupos de hoy de la cadencia por canal (src/cadencia.ts); las piezas de la cola vienen en `items` (pantalla única). */ agenda?: Pick<import("./cadencia").AgendaVista, "fecha" | "filas" | "archivadas">; /** Racha y modo automático por bot y canal (src/confianza.ts). */ confianza?: import("./confianza").EstadoConfianza }
   | { type: "pong"; v: string } | { type: "version"; actual: string; nueva?: string } | { type: "op:fin"; op: string; ok: boolean; error?: string }
@@ -845,6 +848,7 @@ export type FromWebview =
   | { type: "publicaciones:devolverJuez"; ids: string[]; texto: string; /** persona/juez: devuelve la pieza; aceptar/editar/correr: decisiones de una pieza que agotó sus correcciones (o «Correr el bot ahora» del respaldo). */ origen: "persona" | "juez" | "aceptar" | "editar" | "correr" }
   | { type: "publicaciones:texto"; id: string; red: import("./publicaciones").RedVideo; texto: string }
   | { type: "publicaciones:privacidadTiktok"; botId: string; privacidad: string }
+  | { type: "publicaciones:opcionesTiktok"; botId: string }          // pide a TikTok las opciones de privacidad de la cuenta del bot (creator_info)
   | { type: "cadencia:guardar"; id: string; cadencia: unknown }
   | { type: "cadencia:aprobar"; id: string; texto?: string }
   | { type: "cadencia:descartar"; id: string }
@@ -967,7 +971,7 @@ export type FromWebview =
   | { type: "conn:aislamiento"; id: string; modo: "limpio" | "carpeta" | "global" }
   | { type: "conn:perfil"; id: string; uso: "chat" | "objetivo" | "tarjeta" | "juez"; perfil: import("./runner/perfilAgente").PerfilEditable | null }
   | { type: "conn:cerrarProcesos" }
-  | { type: "conn:models"; id: string }                                     // «Actualizar modelos»
+  | { type: "conn:models"; id: string; /** Carga automática de la ficha del bot: usa la caché corta y no avisa con un toast. */ auto?: boolean }                                     // «Actualizar modelos»
   | { type: "conn:voiceTest"; id: string }                                 // ElevenLabs: sintetizar una frase mínima (gasta caracteres; el host pide confirmar)
   | { type: "conn:voices"; id: string }                                     // «Actualizar voces» (ElevenLabs)
   | { type: "conn:voiceSave"; id: string; voice: { id: string; name: string; idioma?: string } }

@@ -18,12 +18,12 @@ const [canal, carpeta, ...flags] = process.argv.slice(2);
 if (!canal || !carpeta) { console.error("uso: node scripts/editorial-prueba.mjs <canelo|bruno> <carpeta> [--sin-render] [--sin-musica] [--local] [--director-real] [--reusar-director]"); process.exit(2); }
 // ritmo = palabras habladas por segundo medidas de la voz de cada canal (el presupuesto de palabras del guion se ajusta a él)
 const CANALES = {
-  canelo: { ritmo: 2.59, plantilla: "canelo-arquitectura", tema: "Inside GitHub's new Git storage architecture", voz: "VVBVYefvg7r5n2yHrobQ", meta: { titulo: "Inside GitHub's new Git storage architecture", medio: "GitHub Engineering", url: "https://github.blog/engineering/architecture-optimization/inside-githubs-new-git-storage-architecture/" }, pie: "FUENTE: GITHUB ENGINEERING · K. RAMAN Y B. CELENZA" },
-  bruno: { ritmo: 2.31, plantilla: "bruno-taller", tema: "Amazon EC2 Detailed Monitoring para instancias de cómputo acelerado", voz: "F3pPb09f6SpwgQJHax6h", meta: { titulo: "Monitor the efficiency and availability of accelerated computing instances with Amazon EC2 Detailed Monitoring and performance status checks", medio: "AWS Compute Blog", url: "https://aws.amazon.com/blogs/compute/monitor-the-efficiency-and-availability-of-accelerated-computing-instances-with-amazon-ec2-detailed-monitoring-and-performance-status-checks/" }, pie: "FUENTE: AWS COMPUTE BLOG" },
+  canelo: { ritmo: 2.59, plantilla: "canelo-arquitectura", tema: "Inside GitHub's new Git storage architecture", meta: { titulo: "Inside GitHub's new Git storage architecture", medio: "GitHub Engineering", url: "https://github.blog/engineering/architecture-optimization/inside-githubs-new-git-storage-architecture/" }, pie: "FUENTE: GITHUB ENGINEERING · K. RAMAN Y B. CELENZA" },
+  bruno: { ritmo: 2.31, plantilla: "bruno-taller", tema: "Amazon EC2 Detailed Monitoring para instancias de cómputo acelerado", meta: { titulo: "Monitor the efficiency and availability of accelerated computing instances with Amazon EC2 Detailed Monitoring and performance status checks", medio: "AWS Compute Blog", url: "https://aws.amazon.com/blogs/compute/monitor-the-efficiency-and-availability-of-accelerated-computing-instances-with-amazon-ec2-detailed-monitoring-and-performance-status-checks/" }, pie: "FUENTE: AWS COMPUTE BLOG" },
   // canales de IDEA (sin noticia ni fuente.txt): el tema es la idea (PRADERA_TEMA la cambia); el laboratorio lo escribe el modelo y lo corre el host
-  arcade: { ritmo: 2.59, plantilla: "codigo-arcade-un-minuto", idea: true, tema: "Pong donde la pelota rebota y acelera con cada golpe de pala", voz: "VVBVYefvg7r5n2yHrobQ", meta: {}, pie: undefined },
-  tucanaldev: { ritmo: 2.59, plantilla: "software-construccion", idea: true, tema: "Aislar los datos de cada empresa en un sistema multi-tenant", voz: "VVBVYefvg7r5n2yHrobQ", meta: {}, pie: undefined },
-  homura: { ritmo: 2.24, plantilla: "video-diario-tecnologia", tema: "Detectores de IA: qué hábitos hacen detectable un texto, por qué marcan a humanos y qué hacer", voz: "VOZ_HOMURA", meta: { titulo: "GPTZero y Pangram se pelean por ser el mejor detector de textos hechos con IA. Los he probado y basta cambiar unas frases para engañarlos", medio: "Xataka", autor: "Iván Linares", fecha: "2026-11-27", url: "https://www.xataka.com/robotica-e-ia/gptzero-pangram-se-pelean-ser-mejor-detector-textos-hechos-ia-he-probado-basta-cambiar-unas-frases-para-enganarlos" }, pie: "FUENTE: XATAKA · IVÁN LINARES" },
+  arcade: { ritmo: 2.59, plantilla: "codigo-arcade-un-minuto", idea: true, tema: "Pong donde la pelota rebota y acelera con cada golpe de pala", meta: {}, pie: undefined },
+  tucanaldev: { ritmo: 2.59, plantilla: "software-construccion", idea: true, tema: "Aislar los datos de cada empresa en un sistema multi-tenant", meta: {}, pie: undefined },
+  homura: { ritmo: 2.24, plantilla: "video-diario-tecnologia", tema: "Detectores de IA: qué hábitos hacen detectable un texto, por qué marcan a humanos y qué hacer", meta: { titulo: "GPTZero y Pangram se pelean por ser el mejor detector de textos hechos con IA. Los he probado y basta cambiar unas frases para engañarlos", medio: "Xataka", autor: "Iván Linares", fecha: "2026-11-27", url: "https://www.xataka.com/robotica-e-ia/gptzero-pangram-se-pelean-ser-mejor-detector-textos-hechos-ia-he-probado-basta-cambiar-unas-frases-para-enganarlos" }, pie: "FUENTE: XATAKA · IVÁN LINARES" },
 }[canal];
 if (!CANALES) { console.error("canal desconocido"); process.exit(2); }
 // PRADERA_TEMA / PRADERA_MEDIO / PRADERA_URL: prueba con otro tema sin tocar los canales de fábrica (p. ej. un tema que provoque defectos conocidos)
@@ -41,9 +41,9 @@ async function llave() {
   try { const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": k } }); if (r.ok) return k; } catch {}
   console.log("  [voz] ELEVENLABS_API_KEY no respondió: voz local"); return undefined;
 }
+// voz: ELEVENLABS_VOICE_ID; sin ella, voz local
+const VOZ_ID = process.env.ELEVENLABS_VOICE_ID || undefined;
 const key = flags.includes("--local") ? undefined : await llave();
-// Homura: la voz «Valeria» de su conexión se busca por nombre en el catálogo de la cuenta (si no está, se usa la de Bruno)
-if (key && CANALES.voz === "VOZ_HOMURA") { try { const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": key } }), j = await r.json(); CANALES.voz = (j.voices ?? []).find(v => /valeria/i.test(v.name))?.voice_id ?? "F3pPb09f6SpwgQJHax6h"; } catch { CANALES.voz = "F3pPb09f6SpwgQJHax6h"; } }
 const cfg = key ? { key, base: M.ELEVEN_BASE } : undefined;
 const musicaArchivo = path.join(carpeta, "musica.mp3");
 // Director real: la misma firma que usa el bot (system, prompt, fase) → texto. Sin llaves nuevas: CLI ya autenticada (claude, o codex si no hay claude).
@@ -64,7 +64,7 @@ async function iaReal(system, prompt, fase) {
 const deps = {
   ia: flags.includes("--director-real") ? iaReal : async (_s, _p, fase) => JSON.stringify(fase === "investigacion" ? { fuentes: [] } : fase === "angulo" ? lee("angulo.json") : lee("plan.json")),
   laboratorio: true, mediaDir: path.join(raiz, "media", "video"), log: s => console.log(s), renderVideo: !flags.includes("--sin-render"),
-  voz: { ...(cfg ? { eleven: { cfg, voiceId: CANALES.voz } } : {}), permitirLocal: true },
+  voz: { ...(cfg && VOZ_ID ? { eleven: { cfg, voiceId: VOZ_ID } } : {}), permitirLocal: true },
   musica: flags.includes("--sin-musica") ? undefined : async ({ segundos, prompt }) => {
     if (fs.existsSync(musicaArchivo)) return musicaArchivo;
     if (!cfg) return undefined;

@@ -27,6 +27,7 @@ export interface BorradorPublicacion {
 }
 export interface Publicacion extends BorradorPublicacion {
   id: string; huella: string; estado: EstadoPublicacion; at: string;
+  /** El envío falló y SEGURO no salió (la red rechazó la cuenta o faltó un dato antes de subir): no es «resultado incierto». `reconectar` = 401/403, hay que volver a conectar la cuenta. */ sinSalida?: boolean; reconectar?: boolean;
   /** Último cambio (r5, fusión entre ventanas de VS Code): gana el más reciente. */ mod?: string;
   publicadaEn?: string;
   contenido?: string;
@@ -167,8 +168,33 @@ export function conflictoDeMarca(pieza: Pick<Publicacion, "marcaId" | "marcaNomb
   return `Esta pieza se preparó para la marca «${pieza.marcaNombre || pieza.marcaId}»; el bot ${marcaActual ? `ahora es de la marca «${marcaActual.nombre}»` : "ahora no tiene marca"}. Vuelve a preparar la pieza con el bot actual o devuelve el bot a su marca.`;
 }
 
+/**
+ * ¿Un envío fallido SEGURO no salió? Un 401/403 de la red, o un dato que faltaba ANTES de subir, es un NO cierto. «Incierto» queda solo para cortes de red o respuestas ambiguas tras subir.
+ * `reconectar`: 401/403 = token vencido o sin permiso, hay que volver a conectar la cuenta.
+ */
+export function clasificarFalloEnvio(mensaje: string): { sinSalida: boolean; reconectar: boolean } {
+  const m = mensaje ?? "";
+  if (/\bHTTP (401|403)\b/.test(m) && !/subida|Comprueba YouTube Studio/i.test(m)) return { sinSalida: true, reconectar: true };
+  if (/^(YouTube necesita|YouTube: |Falta elegir|Elige explícitamente|Falta el MP4|Falta el token)/.test(m)) return { sinSalida: true, reconectar: false };
+  return { sinSalida: false, reconectar: false };
+}
+/** Título de un video de YouTube: máximo 100 caracteres. Si el de la pieza es más largo, se corta en un límite de palabra y termina en «…» (nunca a media palabra). Un título corto propio de la pieza manda si cabe. */
+export const MAX_TITULO_YOUTUBE = 100;
+export function tituloYoutube(titulo: string, corto?: string, max = MAX_TITULO_YOUTUBE): string {
+  const limpio = (v?: string) => String(v ?? "").replace(/\s+/g, " ").trim();
+  const c = limpio(corto), t = limpio(titulo);
+  if (c && c.length <= max) return c;
+  const base = t || c;
+  if (base.length <= max) return base;
+  let corte = base.slice(0, max - 1);
+  const ult = corte.charCodeAt(corte.length - 1);
+  if (ult >= 0xd800 && ult <= 0xdbff) corte = corte.slice(0, -1);          // no partir un emoji por la mitad
+  const sp = corte.lastIndexOf(" ");
+  if (sp >= Math.floor(max / 2)) corte = corte.slice(0, sp);               // límite de palabra (si la última palabra no es gigante)
+  return corte.replace(/[\s,;:.\-–—¿¡(]+$/u, "") + "…";
+}
 export type EstadoRed = "publicada" | "pendiente" | "enviando" | "revisar" | "preparada" | "sin-conexion" | "sin-destino" | "apagada" | "eliminada" | "libre";
-export interface RedDeFicha { red: RedVideo; estado: EstadoRed; etiqueta: string; enlace?: string; puedePublicar: boolean; motivo?: string; registro?: string; cuenta?: string; /** Revisión pendiente de una corrida antigua sin punto de control: se publica «igual» por el camino manual, con el video y el texto de la pieza. */ sinPunto?: boolean }
+export interface RedDeFicha { /** 401/403: el botón de la ficha dice «Reconectar <red>». */ reconectar?: boolean; red: RedVideo; estado: EstadoRed; etiqueta: string; enlace?: string; puedePublicar: boolean; motivo?: string; registro?: string; cuenta?: string; /** Revisión pendiente de una corrida antigua sin punto de control: se publica «igual» por el camino manual, con el video y el texto de la pieza. */ sinPunto?: boolean }
 /** Una revisión pendiente sin punto de control que lleva más de esto guardada ya no lo está esperando: nadie lo va a enlazar. */
 export const ESPERA_PUNTO_MS = 120_000;
 const sinPuntoViejo = (p: Pick<Publicacion, "estado" | "at"> & { retomable?: boolean }, ahora: number): boolean => p.estado === "pendiente" && !p.retomable && ahora - Date.parse(p.at) > ESPERA_PUNTO_MS;
@@ -199,6 +225,7 @@ export function estadoDeRed<T extends Pick<Publicacion, "id" | "red" | "redElegi
   if (ultimo && sinPuntoViejo(ultimo, ahora)) return base("libre", true, { registro: ultimo.id, sinPunto: true, etiqueta: "Publicar igual", motivo: `Esta revisión viene de una ejecución antigua del bot que no dejó guardado dónde iba, así que no se puede aprobar aquí. Puedes publicarla igual en ${nombre} con el video y el texto de la pieza.` });
   if (ultimo && EN_CURSO.includes(ultimo.estado)) return base("pendiente", false, { registro: ultimo.id, motivo: ultimo.estado === "aprobada" ? "Se está procesando la aprobación." : ultimo.estado === "incompleta" ? "El envío quedó a medias: continúalo con el botón de abajo." : `Revisa el texto y apruébalo: sale en ${nombre} de inmediato.` });
   if (ultimo?.estado === "publicando") return base("enviando", false, { registro: ultimo.id, motivo: "Se está enviando." });
+  if (ultimo?.estado === "error" && (ultimo as { sinSalida?: boolean }).sinSalida) { const rec = !!(ultimo as { reconectar?: boolean }).reconectar; return base("sin-conexion", true, { registro: ultimo.id, reconectar: rec, etiqueta: rec ? "No salió: reconecta la cuenta" : "No salió", motivo: `No salió${rec ? ": hay que reconectar la cuenta (token vencido o sin permiso)" : ""}. ${(ultimo as { motivo?: string }).motivo ?? ""}`.trim() }); }
   if (ultimo?.estado === "error") return base("revisar", false, { registro: ultimo.id, motivo: "El envío quedó con resultado incierto. Revisa la red y confirma en esta ficha si se publicó o no antes de reintentar." });
   if (ultimo?.estado === "preparada") return base("preparada", false, { registro: ultimo.id, motivo: "Ya está preparada para publicarla a mano." });
   if (o.sinDestino) return base("sin-destino", false, { motivo: `Este bot no tiene un destino de ${nombre}: agrégalo en su plantilla o en Destinos activos.` });
@@ -248,6 +275,8 @@ export const PRIVACIDAD_TIKTOK = [
   { id: "FOLLOWER_OF_CREATOR", etiqueta: "Solo mis seguidores" },
   { id: "SELF_ONLY", etiqueta: "Solo yo (privado)" },
 ] as const;
+/** Las opciones de privacidad que TikTok devolvió para la cuenta (`privacy_level_options`), en su orden y con etiqueta en español; un valor que no conocemos se muestra tal cual. */
+export const opcionesPrivacidadTikTok = (ids: readonly string[]): Array<{ id: string; etiqueta: string }> => [...new Set(ids)].map(id => ({ id, etiqueta: PRIVACIDAD_TIKTOK.find(x => x.id === id)?.etiqueta ?? id }));
 export const esPrivacidadTikTok = (v: unknown): v is (typeof PRIVACIDAD_TIKTOK)[number]["id"] => PRIVACIDAD_TIKTOK.some(x => x.id === v);
 /** ¿Este motivo de una red bloqueada es la falta de privacidad de TikTok? (la ficha ofrece elegirla ahí mismo). */
 export const faltaPrivacidadTikTok = (motivo: string | undefined) => /privacidad de TikTok/i.test(motivo ?? "");

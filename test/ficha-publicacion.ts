@@ -344,7 +344,7 @@ test("A2: la ficha, el cuadro de confirmación y el envío usan el MISMO texto d
 });
 
 // ---------------------------------------------------------------- 2026-12-01 · estado de envío por red, estado corto y privacidad de TikTok
-import { vivoDeCanal } from "../webview/publicaciones";
+import { vivoDeCanal, opcionesTt } from "../webview/publicaciones";
 import { estadoPorRed, estadoCorto } from "../webview/fichaPublicacion";
 const fichaDe = (...r: PublicacionVista[]) => agruparPublicaciones(r)[0];
 test("vivoDeCanal: enviando, publicada (con enlace) y no salió (con motivo) por red; sin dato no inventa nada", () => {
@@ -385,8 +385,14 @@ test("TikTok sin privacidad: la ficha ofrece elegirla ahí mismo; con otra causa
   const sin = registro("TikTok", { estado: "sin-conexion", motivo: "Falta elegir la privacidad de TikTok." });
   const html = fichaHtml(fichaDe(registro("Instagram", { estado: "pendiente", retomable: true }), sin), { conexiones: { tiktok: { estado: "falta", motivo: "Falta la privacidad de TikTok en la tarjeta: elige una de las opciones que devuelve TikTok." } as never } });
   const p = panel(html, "tiktok");
-  assert.match(p, /pub-tt-priv/); assert.match(p, /data-pub-tt-guardar="can"/);
-  for (const v of ["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"]) assert.match(p, new RegExp(`value="${v}"`));
+  // 0.37.9: el selector NO ofrece valores fijos: primero consulta a TikTok y después muestra SOLO las opciones que devolvió para la cuenta
+  assert.match(p, /pub-tt-priv/); assert.match(p, /Consultando a TikTok/); assert.doesNotMatch(p, /value="PUBLIC_TO_EVERYONE"/);
+  opcionesTt.set("can", { estado: "ok", opciones: ["SELF_ONLY"] });
+  const con = panel(fichaHtml(fichaDe(registro("Instagram", { estado: "pendiente", retomable: true }), sin), { conexiones: { tiktok: { estado: "falta", motivo: "Falta la privacidad de TikTok en la tarjeta." } as never } } as never), "tiktok");
+  assert.match(con, /data-pub-tt-guardar="can"/); assert.match(con, /value="SELF_ONLY"/); assert.doesNotMatch(con, /value="PUBLIC_TO_EVERYONE"/);
+  opcionesTt.set("can", { estado: "error", error: "No pude consultar a TikTok" });
+  assert.match(panel(fichaHtml(fichaDe(registro("Instagram", { estado: "pendiente", retomable: true }), sin), { conexiones: { tiktok: { estado: "falta", motivo: "Falta la privacidad de TikTok en la tarjeta." } as never } } as never), "tiktok"), /No pude consultar a TikTok/);
+  opcionesTt.delete("can");
   assert.doesNotMatch(panel(fichaHtml(fichaDe(registro("TikTok", { estado: "sin-conexion", motivo: "Falta autorizar la cuenta seleccionada." }))), "tiktok"), /pub-tt-priv/);
 });
 

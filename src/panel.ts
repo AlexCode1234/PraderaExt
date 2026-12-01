@@ -1,5 +1,5 @@
 import { cadenciaBot } from "./cadencia";
-import { esPrivacidadTikTok, PRIVACIDAD_TIKTOK, destinosBot, destinosEfectivos, destinoApagado, puedeEliminar, textoEliminar, textoPublicarEn, TEXTO_ACEPTAR_PIEZA, redesDePlantilla, NOMBRES_REDES_VIDEO, esIdCupo, idDeCola, type Publicacion, type RedVideo, type ConexionRed } from "./publicaciones";
+import { opcionesPrivacidadTikTok, destinosBot, destinosEfectivos, destinoApagado, puedeEliminar, textoEliminar, textoPublicarEn, TEXTO_ACEPTAR_PIEZA, redesDePlantilla, NOMBRES_REDES_VIDEO, esIdCupo, idDeCola, type Publicacion, type RedVideo, type ConexionRed } from "./publicaciones";
 import { unificarPublicaciones, redesDeRegistros, clavePiezaRacha, textoConfirmarLote, resumenLote, LOTE_MAXIMO, type ResultadoLote } from "./publicacionesUnificada";
 import { ofreceAuto, rachaDe, textoActivarAuto, RACHA_MINIMA, type EventoRacha } from "./confianza";
 import { aConexionRed } from "./canalListo";
@@ -22,13 +22,14 @@ import * as fsSync from "node:fs";
 import { catalogo, construirAnuncio, guionDeFormato, ejemploAnuncio, GENEROS_MUSICA, tamanoAspecto, type Guion } from "./runner/guion";
 import { renderVideoDetailed, probeGuiones } from "./runner/video";
 import { tipografiasDisponibles } from "./runner/direccion";
-import type { ToWebview, FromWebview, RuntimeLocalVista } from "./types";
+import type { ToWebview, FromWebview, RuntimeLocalVista, Bot } from "./types";
 import { MCP_PRESETS } from "./runner/mcp";
 import { loadSkills } from "./agent/skills";
 import { AgentChatPanel, type Services } from "./agent/chatPanel";
 import { validateFlow } from "./agent/contract";
 import { HOOK_TOKEN_HEADER } from "./runner/webhook";
 import { testAccount } from "./runner/connectors";
+import { redesVideoApi } from "./runner/redesVideo";
 import { scrub } from "./runner/http";
 import { SERVICES } from "./services";
 import { gestionarRedesHost } from "./runner/redesHost";
@@ -169,6 +170,20 @@ export class PraderaPanel {
     await this.s.runner.confianzaReady;
     // agenda: solo los cupos de hoy (enviado / hueco / esperando) y las marcas archivadas; las piezas ya vienen en `items`
     this.post({type:"publicaciones",items:todos,marcas:this.s.runner.publicaciones.marcas(),redes,conexiones,agenda:{fecha:ag.fecha,filas:ag.filas,archivadas:ag.archivadas},confianza:this.s.runner.confianza?.estado});
+  }
+  private opcionesTiktokCache = new Map<string, { at: number; ids: string[] }>();
+  /** `privacy_level_options` que TikTok devuelve para la cuenta TikTok del bot (consulta creator_info; caché de 60 s por cuenta). Si no se puede consultar, lanza el motivo. */
+  private async opcionesTiktok(bot: Bot): Promise<string[]> {
+    const canal = (await this.s.runner.canalesDeBot(bot)).tiktok, cuenta = canal?.cuentaRef;
+    if (!cuenta) throw new Error(canal?.motivo || "El bot no tiene una cuenta de TikTok conectada.");
+    const hit = this.opcionesTiktokCache.get(cuenta.id);
+    if (hit && Date.now() - hit.at < 60_000) return hit.ids;
+    let info: { privacy_level_options?: string[] };
+    try { const r = await this.s.accounts.resolve(cuenta.id, "tiktok"); info = await redesVideoApi("tiktok", "cuenta", r.account.fields, { token: r.secrets.token }, {}, { expand: p => p }) as typeof info; }
+    catch (e) { throw new Error(`No pude consultar a TikTok las opciones de privacidad de «${cuenta.name}»: ${e instanceof Error ? e.message : String(e)}`); }
+    const ids = (info.privacy_level_options ?? []).filter(x => typeof x === "string");
+    if (!ids.length) throw new Error("TikTok no devolvió opciones de privacidad para esta cuenta.");
+    this.opcionesTiktokCache.set(cuenta.id, { at: Date.now(), ids }); return ids;
   }
   /** Racha de confianza del bot en esos canales (src/confianza.ts): aprobar directo suma; rechazar, devolver, editar o aceptar con observaciones la reinicia. */
   private racha(botId:string,redes:readonly RedVideo[],ev:EventoRacha,runId?:string){
@@ -667,12 +682,18 @@ export class PraderaPanel {
       }
       case "cadencia:reencolar": await runner.cupos.reencolar(m.id);this.toast("La pieza vuelve a esperar su cupo.");return;
       case "publicaciones:devolverJuez": return this.devolverAlJuez(m.ids,m.texto,(["juez","aceptar","editar","correr"] as const).find(x=>x===m.origen)??"persona");
+      case "publicaciones:opcionesTiktok": {
+        const bot = store.bot(m.botId);
+        try { if (!bot) throw new Error("No encuentro el bot de esta publicación."); this.post({ type: "publicaciones:opcionesTiktok", botId: m.botId, opciones: await this.opcionesTiktok(bot) }); }
+        catch (e) { this.post({ type: "publicaciones:opcionesTiktok", botId: m.botId, error: e instanceof Error ? e.message : String(e) }); }
+        return; }
       case "publicaciones:privacidadTiktok": {
         // La privacidad de TikTok la elige la persona (TikTok no admite un valor por defecto): se guarda en la variable del bot que usa su plantilla y el próximo envío la toma.
         const bot = store.bot(m.botId); if (!bot) throw new Error("No encuentro el bot de esta publicación.");
-        if (!esPrivacidadTikTok(m.privacidad)) throw new Error("Elige una de las opciones de privacidad de TikTok.");
+        const vigentes = await this.opcionesTiktok(bot);      // solo vale lo que TikTok devuelve para ESA cuenta
+        if (!vigentes.includes(String(m.privacidad))) throw new Error("TikTok no ofrece esa privacidad para esta cuenta. Elige una de la lista que devuelve TikTok.");
         await store.updateBot({ id: bot.id, vars: { ...bot.vars, TIKTOK_PRIVACIDAD: m.privacidad } });
-        this.toast(`Privacidad de TikTok guardada para ${bot.name}: ${PRIVACIDAD_TIKTOK.find(x => x.id === m.privacidad)!.etiqueta}. Ya puedes publicar en TikTok.`); return; }
+        this.toast(`Privacidad de TikTok guardada para ${bot.name}: ${opcionesPrivacidadTikTok([m.privacidad])[0].etiqueta}. Ya puedes publicar en TikTok.`); return; }
       case "publicaciones:texto": await runner.publicaciones.guardarTexto(m.id,m.red,m.texto);{const p=runner.publicaciones.lista().find(x=>x.id===m.id);if(p&&(m.texto??"").trim())this.racha(p.botId,[m.red],{tipo:"editada"},p.runId);}this.toast((m.texto??"").trim()?"Texto de "+NOMBRES_REDES_VIDEO[m.red]+" guardado.":"Texto de "+NOMBRES_REDES_VIDEO[m.red]+" vuelto al de la plantilla.");return;
       case "publicaciones:noPublicado": await runner.publicaciones.resolverIncierta(m.id,false);return;
       case "publicaciones:sePublico": {
@@ -1131,7 +1152,8 @@ export class PraderaPanel {
       case "conn:voiceSave": try { await conns.guardarVoz(m.id, m.voice); this.toast(`Voz «${m.voice.name}» guardada para reutilizarla.`); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;
       case "conn:voiceRemove": try { await conns.quitarVozGuardada(m.id, m.voice); this.toast("Voz quitada de tus guardadas."); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;
       case "conn:voiceDefault": try { await conns.vozPorDefecto(m.id, m.voice); this.toast("Voz predeterminada guardada."); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;
-      case "conn:models": try { const ms = await conns.cargarModelos(m.id); this.toast(ms.length ? `${ms.length} modelos cargados.` : "Esta conexión no publica una lista de modelos: agrégalos a mano."); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;
+      case "conn:models": if (m.auto) { await conns.cargarModelos(m.id, { cache: true }).catch(() => { /* el motivo queda en la conexión (modelsError) y la ficha lo muestra */ }); return; }
+        try { const ms = await conns.cargarModelos(m.id); this.toast(ms.length ? `${ms.length} modelos cargados.` : "Esta conexión no publica una lista de modelos: agrégalos a mano."); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;
       case "conn:modelAdd": try { await conns.agregarModelo(m.id, m.model); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;
       case "conn:modelTest": { const r = await conns.probarModelo(m.id, m.model).catch(e => ({ ok: false, mensaje: e instanceof Error ? e.message : String(e) })); this.toast(r.ok ? `El modelo «${m.model}» respondió: queda marcado como probado.` : `El modelo «${m.model}» no respondió: ${r.mensaje ?? ""}`, r.ok ? "info" : "warn"); return; }
       case "conn:modelDefault": try { await conns.modeloPorDefecto(m.id, m.model); } catch (e) { this.toast(e instanceof Error ? e.message : String(e), "warn"); } return;

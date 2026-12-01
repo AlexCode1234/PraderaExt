@@ -13,7 +13,7 @@ Pasos del asistente: tipo → nombre → iniciar sesión (CLI) o clave (API) →
 
 Modelos: `model` en la tarjeta (`ai` o `llm`) manda; si falta, el de la conexión; si tampoco, el del programa o servicio. Usa solo modelos de la lista de la conexión: la lista dice su origen (del servicio, del programa, de fábrica o escrito por la persona) y solo los marcados «probado» se verificaron con una llamada real.
 
-Kiro usa el catálogo de `kiro-cli chat --list-models` y pasa la selección con `--model`. Si el CLI no aparece en el IDE, configura su ruta absoluta en `pradera.engines.kiro`. Si pide sesión, pulsa «Iniciar sesión» y luego «Actualizar modelos».
+Kiro usa el catálogo de `kiro-cli chat --list-models` y pasa la selección con `--model`. Si el CLI no aparece en el IDE, configura su ruta absoluta en `pradera.engines.kiro`. Si pide sesión, pulsa «Iniciar sesión» y luego «Actualizar modelos». En la ficha del bot el selector de Modelo de Kiro siempre aparece: «Automático» + esa lista (se pide sola al abrir la ficha, con caché de 5 min; «Actualizar lista» la fuerza) + escribir el id a mano; si no se pudo listar (sin CLI o sin sesión) la ficha dice el motivo. El comando `kiro` del editor Kiro NO es el CLI: no tiene `--model` ni lista modelos.
 
 Arranque limpio y perfiles (0.23). Cada conexión de Claude Code o Codex tiene un modo de arranque (Tools y MCP → Conexiones de IA → «Modo de arranque»):
 - **Limpio** (por defecto): usa la sesión global de la persona pero NO carga su configuración (hooks, plugins, memoria, instrucciones personales ni otros servidores MCP); solo recibe lo que Pradera le pasa y trabaja en una carpeta neutra de Pradera, no en el proyecto abierto. No hace falta volver a iniciar sesión.

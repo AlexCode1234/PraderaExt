@@ -36,6 +36,7 @@ import { copiarMarcaHtml, copiarMarcaWire, avisoCopiado } from "./copiarMarca";
 import { esAtajoLimpio, indicadorHtml, limpioGuardado } from "./modoLimpio";
 import { esRedMarca, type GrupoCuentas } from "../src/gruposCuentas";
 import { renderMarcas, marcasUI } from "./marcas";
+import { modeloBotHtml, kiroNecesitaLista } from "./modeloBot";
 import { LINKEDIN_CANAL, SERVICES, SERVICE_IDS, type AccountInfo, type AccountService } from "../src/services";
 import { GUIAS_REDES, REDES_CON_CUENTA } from "../src/redesSociales";
 
@@ -56,6 +57,8 @@ const run = (op: string, desc: string, btn: HTMLElement | null, msg: Record<stri
   if (!carga.iniciar(op, desc, (btn ?? undefined) as never, aviso)) return false;
   vscode.postMessage({ ...msg, op } as unknown as FromWebview); return true;
 };
+/** Conexiones Kiro cuya lista ya se pidió sola en esta sesión de la ficha (evita repetir el pedido en cada repintado). */
+const kiroPedido = new Set<string>();
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 // La barra crece al envolver opciones en un panel estrecho; las praderas van debajo de su altura real.
 if(typeof ResizeObserver!=="undefined")new ResizeObserver(([e])=>document.documentElement.style.setProperty("--top-h",`${e.target.getBoundingClientRect().height}px`)).observe($("#top"));
@@ -83,6 +86,7 @@ const pubUI=montarPublicaciones($("#publicaciones"),(id,aprobar,btn,red)=>{run(`
     run("agent:open","abrir el chat con el agente",btn,{type:"agent:open",prompt:pedido?.prompt??`Quiero un cambio en la pieza «${p.titulo}» del bot «${p.bot}» (corrida ${p.runId}). Lo que quiero cambiar de esta pieza: `,...(pedido?{foco:pedido.foco}:{})});},
   rechazarPieza:(ids,btn)=>{run(`publicacion:${ids[0]}`,"rechazar la pieza",btn,{type:"publicaciones:rechazarPieza",ids});},
   devolverJuez:(ids,texto,origen,btn)=>{run(`publicacion:${ids[0]}:juez`,({juez:"enviar los ajustes del juez",aceptar:"aceptar la pieza",editar:"abrir la edición del video",correr:"correr el bot"} as Record<string,string>)[origen]??"devolver la pieza al juez",btn,{type:"publicaciones:devolverJuez",ids,texto,origen});},
+  pedirOpcionesTiktok:botId=>post({type:"publicaciones:opcionesTiktok",botId}),
   privacidadTiktok:(botId,privacidad,btn)=>{run(`publicacion:${botId}:tiktok:privacidad`,"guardar la privacidad de TikTok",btn,{type:"publicaciones:privacidadTiktok",botId,privacidad});},
   guardarTexto:(id,red,texto,btn)=>{run(`publicacion:${id}:${red}:texto`,`guardar el texto de ${NOMBRES_REDES_VIDEO[red]}`,btn,{type:"publicaciones:texto",id,red,texto});},
   // piezas de la cola de cupos y modo automático: el mismo camino del host, con el botón en carga hasta que responde
@@ -311,7 +315,7 @@ let inspector: InspectorHandle | undefined;      // inspector de ejecuciones abi
 const TRIG_TXT: Record<string, string> = { manual: "a mano", cron: "por horario", folder: "llegó un archivo", drop: "archivo soltado", onSave: "al guardar", webhook: "webhook", rss: "entrada nueva del RSS", email: "llegó un correo", telegram: "mensaje de Telegram", error: "por una falla" };
 const dur = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
 const when = (iso: string) => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return (today ? "hoy " : d.toLocaleDateString("es-CL", { day: "numeric", month: "short" }) + " ") + d.toLocaleTimeString("es-CL", { hour12: false, hour: "2-digit", minute: "2-digit" }); };
-function select(id: string | null) { selected = id; confirmDel = false; openRun = ""; world.select(id); renderPanel(true); if (id && drawer) openDrawer(""); renderRoster(); if (id) post({ type: "runs:get", id }); }
+function select(id: string | null) { if (id && !bots.some(b => b.id === id)) id = null; selected = id; confirmDel = false; openRun = ""; world.select(id); renderPanel(true); if (id && drawer) openDrawer(""); renderRoster(); if (id) post({ type: "runs:get", id }); }
 world.onSelect = select;
 
 // ---------------------------------------------------------------- lista de bots (derecha)
@@ -342,12 +346,13 @@ function renderRosterLista() {
   if (selected || drawer || (!vis().length && !cumplidos.length)) { roster.hidden = true; rosterKey = ""; return; }
   const list = [...vis()].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   const rows = list.map(b => ({ b, st: statusOf(b), t: tplOf(b) }));
-  const key = JSON.stringify([rosterOpen, cumplidos.map(c => [c.botId, c.fecha]), rows.map(r => [r.b.id, r.b.name, r.b.pinned, r.st, r.t?.name, whenText(r.b)])]);
+  const key = JSON.stringify([rosterOpen, [...world.sinFigura], praderas.length > 1 ? bots.length : 0, cumplidos.map(c => [c.botId, c.fecha]), rows.map(r => [r.b.id, r.b.name, r.b.pinned, r.st, r.t?.name, whenText(r.b)])]);
   roster.hidden = false;
   if (key === rosterKey) return; rosterKey = key;
   const working = rows.filter(r => r.st.cls === "run").length;
+  const sinFig = rows.filter(r => world.sinFigura.has(r.b.id)).length;
   const keep = roster.querySelector<HTMLElement>(".rlist")?.scrollTop ?? 0;
-  roster.innerHTML = `<button class="rhead" id="rToggle" aria-expanded="${rosterOpen}"><b>Bots</b><span>${vis().length}${working ? ` · ${working} trabajando` : ""}</span><i class="chev ${rosterOpen ? "up" : ""}"></i></button>
+  roster.innerHTML = `<button class="rhead" id="rToggle" aria-expanded="${rosterOpen}" title="${praderas.length > 1 ? `Bots de «${esc(nombrePraderaActiva())}» (hay ${bots.length} en total, en ${praderas.length} praderas)` : "Bots de esta pradera"}"><b>Bots</b><span>${vis().length}${working ? ` · ${working} trabajando` : ""}${sinFig ? ` · ${sinFig} sin figura` : ""}</span><i class="chev ${rosterOpen ? "up" : ""}"></i></button>
     ${rosterOpen ? `<div class="rlist">${rows.map(({ b, st, t }) => `<div class="rrow ${st.cls}" data-id="${esc(b.id)}">
       <button class="rmain" data-open="${esc(b.id)}" title="Ver detalle de ${esc(b.name)}"><i class="dot"></i><span class="rtxt"><b>${esc(b.name)}</b><span>${t ? esc(t.name) : "sin plantilla"}</span></span><em>${esc(st.cls === "run" ? st.text.replace(/^Trabajando ?/, "") || "trabajando" : st.text)}</em></button>
       <button class="rpin ${b.pinned ? "on" : ""}" data-pin="${esc(b.id)}" aria-pressed="${!!b.pinned}" title="${b.pinned ? "Quitar ancla" : "Anclar: priorizar su etiqueta"}" aria-label="${b.pinned ? "Quitar ancla de" : "Anclar a"} ${esc(b.name)}">${PIN_SVG}</button>
@@ -384,7 +389,7 @@ function renderPanel(force = false) {
   // "Darle un archivo" solo tiene sentido si algún flujo espera uno (disparador de archivo o usa {{trigger.…}})
   const wantsFile = fl.some(f => ["folder", "drop", "onSave"].includes(trigOf(f)?.trigger ?? "") || JSON.stringify(f.steps).includes("{{trigger."));
   const myRuns = runsOf[b.id] ?? [];
-  const key = JSON.stringify([myRuns.map(r => r.id), b, st, lr, templates.map(x => [x.id, x.version, x.name]), connections.map(c => c.id), confirmDel, world.clips(b.id), secrets[b.id], t?.vars, fl.map(f => f.name), webhooks?.hooks[b.id], webhooks?.listening, webhooks?.error, connections.map(c => [c.id, c.name, c.kind, c.voice, c.voices, c.savedVoices, c.models?.length]), tools.accounts, tools.gruposCuentas, tools.perfiles, tools.databases?.map(d => d.id)]);
+  const key = JSON.stringify([myRuns.map(r => r.id), b, st, lr, templates.map(x => [x.id, x.version, x.name]), connections.map(c => c.id), confirmDel, world.clips(b.id), secrets[b.id], t?.vars, fl.map(f => f.name), webhooks?.hooks[b.id], webhooks?.listening, webhooks?.error, connections.map(c => [c.id, c.name, c.kind, c.voice, c.voices, c.savedVoices, c.models?.length, c.modelsError?.at]), tools.accounts, tools.gruposCuentas, tools.perfiles, tools.databases?.map(d => d.id)]);
   if (!force && key === panelKey) return;
   // no pisar lo que se está escribiendo: solo se pospone si hay un campo de texto con cambios sin confirmar
   const ae = document.activeElement as HTMLInputElement | null;
@@ -401,7 +406,8 @@ function renderPanel(force = false) {
       ${goalHeaderHtml(b.goal)}
       <button class="rpin ${b.pinned ? "on" : ""}" id="pPin" aria-pressed="${!!b.pinned}" title="${b.pinned ? "Quitar ancla" : "Anclar: priorizar su etiqueta"}" aria-label="Anclar">${PIN_SVG}</button><button class="x" id="pClose" aria-label="Cerrar panel">×</button></div>
     <input id="pName" class="name" value="${esc(b.name)}" maxlength="24" aria-label="Nombre del bot" spellcheck="false">
-    <div class="sub">${esc(KIND_LABEL[b.kind] ?? b.kind)}${lr ? ` · última vez ${ago(lr.at)}${lr.ajusteEditorial ? " (montaje observado)" : lr.ok ? "" : " (falló)"}` : " · aún no ha trabajado"}</div>
+    <div class="sub">${esc(KIND_LABEL[b.kind] ?? b.kind)}${lr ? ` · última vez ${ago(lr.at)}${lr.ajusteEditorial ? " (montaje observado)" : lr.ok ? "" : " (falló)"}` : (b.goal?.estado === "trabajando" ? " · trabajando en su objetivo" : " · aún no ha trabajado")}</div>
+    ${b.goal?.text ? `<div class="sub goal-line" title="Objetivo del bot">Objetivo: ${esc(b.goal.text.length > 160 ? b.goal.text.slice(0, 159) + "…" : b.goal.text)}</div>` : ""}
     ${lr && !lr.ok && lr.error ? `<div class="errbox">${esc(lr.error)}</div>` : ""}
     <div class="acts" style="${wantsFile ? "" : "grid-template-columns:1fr"}">
       <button class="btn pri" id="pRun" data-op="bot:run:${esc(b.id)}" ${busy || !t ? "disabled" : ""}>${busy ? "Trabajando…" : "Ejecutar ahora"}</button>
@@ -442,7 +448,7 @@ function renderPanel(force = false) {
           <div class="rfoot">${r.retomable && !r.ok ? `<button class="btn sm pri" data-retomar="${esc(r.id)}" title="Vuelve a ejecutar la tarjeta que falló y sigue; lo ya hecho se conserva">Retomar desde donde falló</button><button class="btn sm" data-retomar-desde="${esc(r.id)}">Retomar desde…</button>` : ""}<button class="btn sm" data-runopen="${esc(r.id)}">Ver completo</button></div></div></details>`).join("")
         : `<p class="rnone">Aún no hay ejecuciones. Aquí verás qué trajo cada tarjeta y cómo le fue.</p>`}</div>
     <label>Conexión de IA<select id="pEngine">${connections.filter(c => c.kind !== "image" && c.kind !== "voice" && c.kind !== "elevenlabs" && c.kind !== "imagelocal").map(c => `<option value="${esc(c.id)}" ${c.id === b.engine ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
-    ${(() => { const ec = connections.find(c => c.id === b.engine), ms = ec?.models ?? []; return ms.length || b.engineModel ? `<label>Modelo<select id="pModel"><option value="">El de la conexión${ec?.model ? ` (${esc(ec.model)})` : ""}</option>${ms.map(m => `<option value="${esc(m.id)}" ${m.id === b.engineModel ? "selected" : ""}>${esc(m.label || m.id)}${m.cargado ? " ● cargado" : ""}${m.probado ? " ✓ probado" : m.origin === "fabrica" ? " · de fábrica" : m.origin === "manual" ? " · escrito por ti" : ""}</option>`).join("")}${b.engineModel && !ms.some(m => m.id === b.engineModel) ? `<option value="${esc(b.engineModel)}" selected>${esc(b.engineModel)} (escrito)</option>` : ""}</select></label>` : ""; })()}
+    ${modeloBotHtml(connections.find(c => c.id === b.engine), b.engineModel)}
     <div class="foot">
       <button class="btn" id="pSleep">${b.asleep ? "Despertar" : "Dormir"}</button>
       <button class="btn" id="pEdit" ${t ? "" : "disabled"}>Editar flujo</button>
@@ -470,7 +476,7 @@ function renderPanel(force = false) {
   if (runs) wrapSection("runs", `Ejecuciones${myRuns.length ? ` · ${myRuns.length}` : ""}`, [runs], false);
   const engineLabel = panel.querySelector<HTMLElement>("#pEngine")?.closest("label");
   const modelLabel = panel.querySelector<HTMLElement>("#pModel")?.closest("label");
-  wrapSection("engine", "Conexión y modelo", [engineLabel, modelLabel].filter((x): x is HTMLLabelElement => x instanceof HTMLLabelElement), false);
+  wrapSection("engine", "Conexión y modelo", [engineLabel, modelLabel, ...Array.from(panel.querySelectorAll<HTMLElement>("#pModelExtra, #pModelEstado"))].filter((x): x is HTMLElement => x instanceof HTMLElement), false);
   const up = (patch: Partial<Bot>) => post({ type: "bot:update", bot: { id: b.id, ...patch } });
   $<HTMLSelectElement>("#pPublication").onchange=e=>up({publicacion:(e.target as HTMLSelectElement).value as Bot["publicacion"]});
   { const casillas = Array.from(document.querySelectorAll<HTMLInputElement>("[data-destino]")); for (const c of casillas) c.onchange = () => up({ destinos: Object.fromEntries(casillas.filter(x => x.disabled ? b.destinos?.[x.dataset.destino as keyof typeof NOMBRES_REDES_VIDEO] === false : !x.checked).map(x => [x.dataset.destino!, false])) }); }
@@ -538,6 +544,13 @@ function renderPanel(force = false) {
   panel.querySelectorAll<HTMLButtonElement>("#pAnims button").forEach(a => (a.onclick = () => { const v = a.dataset.a!; if (v !== "auto") world.preview(b.id, v); up({ idleAnim: v as Bot["idleAnim"] }); }));
   $<HTMLSelectElement>("#pEngine").onchange = e => up({ engine: (e.target as HTMLSelectElement).value, engineModel: "" });     // otra conexión = otros modelos: vuelve al de la conexión
   const pModel = document.getElementById("pModel") as HTMLSelectElement | null; if (pModel) pModel.onchange = () => up({ engineModel: pModel.value });
+  { // Kiro: «Actualizar lista» y escribir el id a mano; la lista se pide sola una vez al abrir la ficha (el servicio guarda una caché corta)
+    const kc = connections.find(c => c.id === b.engine);
+    $("#pModelRefresh")?.addEventListener("click", () => { const st = document.getElementById("pModelEstado"); if (st) st.textContent = "Pidiéndole los modelos a Kiro CLI…"; post({ type: "conn:models", id: b.engine }); });
+    const manual = document.getElementById("pModelManual") as HTMLInputElement | null, usar = () => { const v = manual?.value.trim(); if (v && /^[\w.:/@+-]{1,100}$/.test(v)) up({ engineModel: v }); else if (manual) manual.setCustomValidity("Letras, números y . : / @ + - _"), manual.reportValidity(); };
+    $("#pModelManualOk")?.addEventListener("click", usar); manual?.addEventListener("keydown", e => { if (e.key === "Enter") usar(); }); manual?.addEventListener("input", () => manual.setCustomValidity(""));
+    if (kiroNecesitaLista(kc) && !kiroPedido.has(b.engine)) { kiroPedido.add(b.engine); post({ type: "conn:models", id: b.engine, auto: true }); }
+  }
   $("#pSleep").onclick = () => up({ asleep: !b.asleep });
   $("#pEdit").onclick = () => t && editarPlantillaDeBot(b, t);
   $("#pTplEdit").onclick = () => t && editarPlantillaDeBot(b, t);
@@ -1106,15 +1119,18 @@ function alcanceCambioPradera() {
 }
 const barra = montarBarra($("#pbar"), post, id => {
   praderaActiva = id; selected = null; world.select(null);
-  syncing = syncing.then(async () => { applyEntorno(); await world.sync(vis(), running); chips(); renderPanel(true); renderRoster(); });
+  syncing = syncing.then(async () => { applyEntorno(); try { await world.sync(vis(), running); } catch (e) { console.error("escena", e); } chips(); renderPanel(true); renderRoster(); });
   alcanceCambioPradera();
 });
+/** UNA sola cuenta de bots para la barra y la lista (los de la pradera que se mira; la barra cuenta los de cada pradera). Se pinta apenas llega el estado, sin esperar a la escena 3D: si la escena se atasca, los números siguen diciendo la verdad. */
+const pintarConteos = () => barra.update({ praderas, activa: praderaActiva, conteo: Object.fromEntries(praderas.map(p => [p.id, bots.filter(b => praderaDe(praderas, b).id === p.id).length])), actividad: actividadPraderas, marcas: marcaNombres });
 // ---------------------------------------------------------------- host
 let booted = false, framedOnLoad = false, syncing = Promise.resolve();
 window.addEventListener("message", (ev: MessageEvent<ToWebview>) => {
   const m = ev.data;
   if(m.type==="publicacion:audio")pubUI.audio(m.id,m.index,{src:m.src,error:m.error});
   if(m.type==="publicaciones:resultado")pubUI.resultado(m);
+  if(m.type==="publicaciones:opcionesTiktok")pubUI.opcionesTiktok(m);
   if (m.type === "marcas:tablero") { if ((m.pradera ?? "") !== (alcance === "pradera" ? praderaActiva : "")) return; tablero.recibir(m.tablero); if (drawer === "marcas") renderDrawer(); }   // una respuesta de otro alcance (se cambió de pradera) no se pinta
   if(m.type==="publicaciones"){
     publicaciones=m.items;redesPorBot=m.redes??{};conexionesPorBot=m.conexiones??{};const n=pubUI.actualizar(m.items,m.marcas,m.agenda,m.confianza);   // pantalla única: la cola de cupos ya viene en items y se cuenta una vez por pieza
@@ -1129,16 +1145,17 @@ window.addEventListener("message", (ev: MessageEvent<ToWebview>) => {
     destinosGlobales = m.destinosApagados ?? []; fabrica = m.fabrica ?? fabrica; bots = m.bots; templates = m.templates; lastRuns = m.lastRuns; connections = m.connections; secrets = m.secrets ?? {}; webhooks = m.webhooks;
     editor?.update({ templates, bots, connections, running: m.running });
     running = [...new Set([...m.running, ...progress.keys()])].filter(id => m.running.includes(id) || progress.has(id));
+    pintarConteos(); renderRoster();
     syncing = syncing.then(async () => {
       if (!booted) { booted = true; await world.boot(m.modelBase); $("#load").classList.add("gone"); setTimeout(() => $("#load").remove(), 600); }
       applyEntorno();
-      await world.sync(vis(), running);
+      try { await world.sync(vis(), running); } catch (e) { console.error("escena", e); }      // si la escena falla, la barra, la lista y la ficha igual se actualizan
       if (!framedOnLoad && world.actors.size) {
         framedOnLoad = true;
         if (innerWidth <= innerHeight && (!praderas.find(p => p.id === praderaActiva)?.entorno || praderas.find(p => p.id === praderaActiva)?.entorno === "pradera")) world.frameBots();
       }
       if (selected && !vis().some(b => b.id === selected)) { selected = null; world.select(null); }
-      barra.update({ praderas, activa: praderaActiva, conteo: Object.fromEntries(praderas.map(p => [p.id, bots.filter(b => praderaDe(praderas, b).id === p.id).length])), actividad: actividadPraderas, marcas: marcaNombres });
+      pintarConteos();
       if (praderaAntes !== praderaActiva) alcanceCambioPradera(); else pubUI.repintar();
       chips(); renderPanel(); renderRoster(); if (drawer === "tpl" || drawer === "marcas") renderDrawer();
     }).catch(e => { $("#loadmsg").textContent = "No se pudo cargar la escena: " + (e?.message ?? e); console.error(e); });

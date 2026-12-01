@@ -18,6 +18,7 @@ import { conexionesHtml, origenLista, modelosHtml, newWiz, estadoHtml, ingresoHt
 import { extraerUrlAuth, extraerCodigoDispositivo, guionNavegador, hostPermitido, hayDirecciones, codigoPegadoValido, pideCodigoPegado, HOSTS_AUTH } from "../src/runner/ingreso";
 import { EventEmitter, config, hooks, shown, terminales, workspace, externos, portapapeles, entorno } from "./vscode-stub";
 import type { Bot, ConnectionInfo, FlowTemplate, IngresoVista, RunRecord } from "../src/types";
+import { modeloBotHtml, kiroNecesitaLista } from "../webview/modeloBot";
 
 type Ok = (name: string, cond: unknown, extra?: string) => void;
 type Eq = (name: string, a: unknown, b: unknown) => void;
@@ -242,6 +243,28 @@ export async function conexionesCliTests(ok: Ok, eq: Eq, tmp: string, root: stri
         eq("Codex: el catálogo que entrega el propio programa (`debug models --bundled`), sin los ocultos, marcado «del programa»", mx.map(m => [m.id, m.label, m.origin]), [["gpt-falso-1", "GPT Falso 1", "programa"], ["gpt-falso-2", undefined, "programa"]]);
         eq("Kiro: lee el catálogo de texto si el programa no admite JSON", (await conns.cargarModelos("kiro")).map(m => [m.id, m.origin]), [["auto", "programa"], ["gpt-prueba", "programa"]]);
         eq("Kiro: la ejecución envía el modelo elegido", JSON.parse((await conns.runDetailed("kiro", "hola", { model: "gpt-prueba" })).text), ["chat", "--no-interactive", "--model", "gpt-prueba"]);
+        // Kiro sin CLI: el motivo queda en la conexión (la ficha del bot lo muestra), la caché corta no repite el intento y se puede escribir el id a mano
+        const kn = await conns.add({ name: "Kiro sin CLI", type: "cli", cli: "kiro", bin: path.join(dir, "no-existe", "kiro-cli") });
+        const ek = await rej(conns.cargarModelos(kn.id));
+        eq("Kiro sin CLI: «no se pudo listar» con su clase y motivo guardados en la conexión", [ek instanceof Error, conns.get(kn.id)?.modelsError?.kind, /no encontré kiro-cli/.test(conns.get(kn.id)?.modelsError?.mensaje ?? ""), conns.get(kn.id)?.models], [true, "noEncontrado", true, undefined]);
+        eq("…con la caché corta no vuelve a ejecutar nada ni lanza (la ficha lo pide sola al abrirse)", await conns.cargarModelos(kn.id, { cache: true }), []);
+        await conns.agregarModelo(kn.id, "mi-modelo-kiro");
+        eq("…y el id escrito a mano queda en la lista como «escrito por ti»", conns.get(kn.id)?.models?.map(m => [m.id, m.origin]), [["mi-modelo-kiro", "manual"]]);
+        const kb = await conns.add({ name: "Kiro bueno", type: "cli", cli: "kiro", bin: kiroBin });
+        await conns.cargarModelos(kb.id);
+        eq("Kiro: un id escrito a mano se envía tal cual como --model", JSON.parse((await conns.runDetailed(kb.id, "hola", { model: "mi-modelo-kiro" })).text), ["chat", "--no-interactive", "--model", "mi-modelo-kiro"]);
+        eq("Kiro: sin modelo elegido (Automático) no se envía --model", JSON.parse((await conns.runDetailed(kb.id, "hola")).text), ["chat", "--no-interactive"]);
+        eq("Kiro con CLI: lista leída, sin error y la caché corta devuelve lo mismo", [conns.get(kb.id)?.modelsError, (await conns.cargarModelos(kb.id, { cache: true })).map(m => m.id)], [undefined, ["auto", "gpt-prueba"]]);
+        // selector de modelo del bot (webview/modeloBot.ts)
+        const kv = (p: Record<string, unknown> = {}) => ({ id: "kiro", name: "Kiro", type: "cli", cli: "kiro", ...p }) as never;
+        const hl = modeloBotHtml(kv({ models: [{ id: "auto", origin: "programa" }, { id: "claude-sonnet-4", origin: "programa" }], modelsAt: "2026-12-01T10:00:00Z" }), "claude-sonnet-4");
+        ok("ficha del bot, Kiro con lista: Automático + modelos del CLI + elegido marcado + Actualizar lista + id a mano", /<option value="">Automático \(el que elija Kiro\)<\/option>/.test(hl) && /<option value="auto" >auto<\/option>/.test(hl) && /<option value="claude-sonnet-4" selected>/.test(hl) && /id="pModelRefresh"[^>]*>Actualizar lista/.test(hl) && /id="pModelManual"/.test(hl) && /2 modelos que ofrece Kiro CLI/.test(hl));
+        const he = modeloBotHtml(kv({ modelsError: { mensaje: "Kiro: no encontré kiro-cli.", kind: "noEncontrado", at: "2026-12-01T10:00:00Z" } }), undefined);
+        ok("ficha del bot, Kiro sin lista: el selector no desaparece, dice el motivo y deja escribir el id", /<select id="pModel">/.test(he) && /No pude listar los modelos de Kiro: Kiro: no encontré kiro-cli\./.test(he) && /id="pModelManual"/.test(he));
+        ok("ficha del bot, Kiro aún sin intento: dice que carga; un modelo escrito antes sigue seleccionado", /Cargando la lista de modelos de Kiro/.test(modeloBotHtml(kv(), undefined)) && /<option value="mi-modelo" selected>mi-modelo \(escrito\)<\/option>/.test(modeloBotHtml(kv(), "mi-modelo")));
+        eq("kiroNecesitaLista: solo sin lista ni intento previo", [kiroNecesitaLista(kv()), kiroNecesitaLista(kv({ modelsAt: "x" })), kiroNecesitaLista(kv({ modelsError: { mensaje: "x", kind: "error", at: "x" } })), kiroNecesitaLista({ cli: "claude" } as never)], [true, false, false, false]);
+        const clh = { id: "claude", name: "Claude Code", type: "cli", cli: "claude" };
+        ok("ficha del bot, Claude/Codex sin cambios: sin lista ni modelo no hay selector; con lista, «El de la conexión» y sin Actualizar lista", modeloBotHtml(clh as never, undefined) === "" && /El de la conexión<\/option><option value="opus" selected>opus · de fábrica/.test(modeloBotHtml({ ...clh, models: [{ id: "opus", origin: "fabrica" }] } as never, "opus")) && !/pModelRefresh/.test(modeloBotHtml({ ...clh, models: [{ id: "opus" }] } as never, "")));
         // a mano
         const ag = await conns.agregarModelo("claude", "claude-opus-5-1");
         ok("«Agregar modelo»: queda «escrito por ti» y sin verificar", ag.find(m => m.id === "claude-opus-5-1")?.origin === "manual" && !ag.find(m => m.id === "claude-opus-5-1")?.probado);

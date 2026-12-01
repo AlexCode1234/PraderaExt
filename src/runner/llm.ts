@@ -59,7 +59,7 @@ export function envTerminal(c: Pick<Connection, "cli" | "configDir">, envBase: N
 /** El texto de un fallo que dice «no hay sesión» (vencida o sin iniciar) o «la clave no sirve». */
 export const esErrorDeSesion = (t: string) => /session expired|oauth|not logged in|not authenticated|please (run )?\/?login|run \/login|log ?in|login|failed to authenticate|authentication[_ ](error|failed|required)|\b401\b|unauthorized|invalid[ _-]?(api[ _-]?key|x-api-key)|incorrect api key/i.test(t);
 /** El sistema no encontró el programa (cmd.exe, PowerShell y sh lo dicen distinto). */
-const esProgramaFaltante = (t: string) => /no se reconoce|is not recognized|command not found|no such file or directory|cannot find the (path|file)|ENOENT/i.test(t);
+const esProgramaFaltante = (t: string) => /no se reconoce|no puede encontrar (la ruta|el archivo)|ruta de acceso especificada no se encuentra|is not recognized|command not found|no such file or directory|cannot find the (path|file)|ENOENT/i.test(t);
 /** Lo que el CLI instalado sabe hacer (se mira su ayuda una vez). */
 export interface Capacidades { noEncontrado: boolean; ingreso: boolean; claudeai: boolean; deviceAuth: boolean; estado: boolean }
 /** Error de una conexión con su clase, para que la interfaz sepa si ofrecer «Iniciar sesión». */
@@ -109,6 +109,8 @@ export interface LlmResult { text: string; connection: string; connectionName?: 
 type Raw = Omit<LlmResult, "connection" | "ms">;
 const RUTA_MCP = "@@MCP@@", RUTA_SIS = "@@SIS@@", RUTA_AGE = "@@AGE@@";
 const MODEL_OK = /^[\w.:/@+-]{1,100}$/;
+/** Kiro: cuánto vale la lista ya pedida (o el error ya visto) antes de volver a ejecutar el CLI sin que la persona lo pida. */
+export const CACHE_MODELOS_KIRO_MS = 5 * 60_000;
 
 /** Lista de Kiro CLI. En texto solo acepta filas de modelos, no avisos del programa. */
 export function modelosDeKiro(out: string): ConnModel[] {
@@ -995,7 +997,7 @@ ${msg0}` : msg0;
     }
     if (modelos.length) return modelos;
     const detalle = r.err + "\n" + r.out;
-    if (esProgramaFaltante(detalle)) throw new ConnError(`${c.name}: no encontré kiro-cli. Instálalo o indica su ruta en pradera.engines.kiro.`, "noEncontrado", c.id);
+    if (esProgramaFaltante(detalle)) throw new ConnError(`${c.name}: no encontré kiro-cli (el comando «kiro» de este equipo suele ser el editor, no el CLI y no lista modelos). Instala Kiro CLI o indica su ruta en pradera.engines.kiro.`, "noEncontrado", c.id);
     if (/(unexpected|unknown|unrecognized|unsupported)[^\n]*(list-models|chat)/i.test(detalle)) throw new ConnError(`${c.name}: este ejecutable no admite «chat --list-models». Verifica que sea kiro-cli y actualízalo si hace falta.`, "error", c.id);
     if (esErrorDeSesion(detalle)) throw new ConnError(`${c.name}: inicia sesión en Kiro CLI y luego pulsa «Actualizar modelos».`, "sesion", c.id);
     throw new ConnError(`${c.name}: no pude cargar los modelos. Comprueba «kiro-cli chat --list-models» en la terminal.`, "error", c.id);
@@ -1049,11 +1051,24 @@ ${msg0}` : msg0;
     return [];
   }
   /** Carga (o recarga) los modelos de la conexión. Si el servicio no responde, la lista que había se conserva y el error sube. */
-  async cargarModelos(id: EngineId): Promise<ConnModel[]> {
+  async cargarModelos(id: EngineId, o: { cache?: boolean } = {}): Promise<ConnModel[]> {
     const c = this.get(id); if (!c) throw new Error(`Conexión de IA "${id}" no existe.`);
-    const nuevos = await this.consultarModelos(c);
+    // Kiro: la lista sale de ejecutar el CLI. La ficha del bot la pide sola al abrirse (`cache`): dentro de la caché corta, con éxito o con error, no se vuelve a ejecutar.
+    if (o.cache && c.cli === "kiro") {
+      const ultimo = Math.max(Date.parse(c.modelsAt ?? "") || 0, Date.parse(c.modelsError?.at ?? "") || 0);
+      if (ultimo && Date.now() - ultimo < CACHE_MODELOS_KIRO_MS && ((c.models ?? []).length || c.modelsError)) return c.models ?? [];
+    }
+    let nuevos: ConnModel[];
+    try { nuevos = await this.consultarModelos(c); }
+    catch (e) {
+      if (c.cli === "kiro") {
+        const kind = e instanceof ConnError ? e.kind : "error";
+        await this.patch(id, { modelsError: { mensaje: cortoMsg(e), kind, at: new Date().toISOString() } });
+      }
+      throw e;
+    }
     const models = this.mezclar(c.models, nuevos);
-    await this.patch(id, { models, modelsAt: new Date().toISOString() });
+    await this.patch(id, { models, modelsAt: new Date().toISOString(), ...(c.modelsError ? { modelsError: undefined } : {}) });
     return models;
   }
   /** ElevenLabs: pide las voces de la cuenta (GET /v1/voices) y las guarda en la conexión, como los modelos. Sin red o sin llave el error sube y la lista previa se conserva. */

@@ -15,6 +15,7 @@ type Canal = { id: string; snippet: { title: string }; contentDetails: { related
 type Video = { id: string; snippet: { title: string; publishedAt: string; channelId?: string }; status?: { privacyStatus?: string }; processingDetails?: { processingStatus?: string }; statistics?: { viewCount?: string; likeCount?: string; commentCount?: string } };
 type Comentario = { id: string; snippet: { textDisplay: string; publishedAt: string; likeCount: number } };
 type Hilo = { snippet: { topLevelComment: Comentario; totalReplyCount: number } };
+import { tituloYoutube } from "../publicaciones";
 const identificador = (v: unknown) => String(v ?? "").trim();
 const limite = (v: unknown) => Math.max(1, Math.min(100, Math.floor(Number(v) || 25)));
 
@@ -191,8 +192,11 @@ export async function youtubeApi(op: string, cuenta: Conexion, canalEsperado: st
 }
 
 async function subirYoutube(token:string,canalId:string,p:Record<string,unknown>,expand:(ruta:string)=>string,request:typeof fetch,clock:YoutubeClock){
-  const titulo=identificador(p.titulo), privacidad=identificador(p.privacidad)||"private", ruta=identificador(p.video);
-  if (!titulo || titulo.length>100 || !ruta || !/\.mp4$/i.test(ruta) || !["private","unlisted","public"].includes(privacidad)) throw new Error("YouTube necesita un MP4 local, un título de hasta 100 caracteres y una visibilidad válida.");
+  const titulo=tituloYoutube(identificador(p.titulo),identificador(p.tituloCorto)), privacidad=identificador(p.privacidad)||"private", ruta=identificador(p.video);
+  // cada falta se dice por separado (antes salían las tres juntas y no se sabía cuál era)
+  if (!titulo) throw new Error("YouTube necesita un título: la pieza no trae ninguno.");
+  if (!ruta || !/\.mp4$/i.test(ruta)) throw new Error(`YouTube necesita un MP4 local: ${ruta ? `«${ruta.split(/[\/]/).pop()}» no es un .mp4` : "la pieza no trae video"}.`);
+  if (!["private","unlisted","public"].includes(privacidad)) throw new Error(`YouTube necesita una visibilidad válida (private, unlisted o public); llegó «${privacidad.slice(0,20)}».`);
   const video=expand(ruta), archivo=await stat(video);
   if(!archivo.isFile()||!archivo.size)throw new Error("El video de YouTube está vacío.");
   const headers={Authorization:`Bearer ${token}`};

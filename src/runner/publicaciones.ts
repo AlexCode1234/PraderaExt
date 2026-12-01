@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import * as path from "node:path";
 import { ListaCompartida, archivoLista, type ArchivoLista } from "./listaCompartida";
-import { MOTIVO_SIN_PUNTO, esMotivoSinPunto, NOMBRES_REDES_VIDEO, puedeEliminar, yaPublicadaEn, marcaEliminadaEn, esIdPublicacion, type BorradorPublicacion, type Publicacion, type MedioPublicacion, type RedVideo, type OrigenEnvio } from "../publicaciones";
+import { clasificarFalloEnvio, MOTIVO_SIN_PUNTO, esMotivoSinPunto, NOMBRES_REDES_VIDEO, puedeEliminar, yaPublicadaEn, marcaEliminadaEn, esIdPublicacion, type BorradorPublicacion, type Publicacion, type MedioPublicacion, type RedVideo, type OrigenEnvio } from "../publicaciones";
 
 export class RevisionPendiente extends Error {
   constructor(readonly id: string) { super("Publicación pendiente de revisión. Ábrela en Pradera → Publicaciones; se conserva lo ya generado."); }
@@ -67,6 +67,7 @@ export class RevisionesPublicacion {
     for(const p of this.items){
       if(p.estado==="aprobada")p.estado=p.resultado?"incompleta":"pendiente";
       if(p.estado==="publicando"){p.estado="error";p.motivo="El IDE se cerró durante el envío. Comprueba la red antes de volver a publicar.";}
+      if(p.estado==="error"&&p.sinSalida===undefined&&p.motivo){const c=clasificarFalloEnvio(p.motivo);if(c.sinSalida){p.sinSalida=true;p.reconectar=c.reconectar;}}   // registros anteriores: un 401/403 o un dato que faltaba era un NO seguro, no «incierto»
     }
     this.cambio();
   }
@@ -149,7 +150,7 @@ export class RevisionesPublicacion {
   /** `origen`: quién hace salir la pieza si sale directo (persona a mano, modo automático o el modo del bot); no entra en la huella. */
   async preparar(b: BorradorPublicacion,directo=false,origen?:OrigenEnvio): Promise<{ id: string; carga: Record<string, unknown>; redElegida?: RedVideo; resultadoAnterior?: unknown }> {
     return this.exclusivo(async()=>{
-      if(this.items.some(p=>p.botId===b.botId&&p.runId===b.runId&&p.stepId===b.stepId&&p.estado==="error"))throw new Error("Hay un envío con resultado incierto. Abre Publicaciones y comprueba en la red si se publicó antes de repetirlo.");
+      if(this.items.some(p=>p.botId===b.botId&&p.runId===b.runId&&p.stepId===b.stepId&&p.estado==="error"&&!p.sinSalida))throw new Error("Hay un envío con resultado incierto. Abre Publicaciones y comprueba en la red si se publicó antes de repetirlo.");
       if(b.destinos&&this.items.some(p=>p.botId===b.botId&&p.runId===b.runId&&p.stepId===b.stepId&&["publicando","publicada","preparada"].includes(p.estado)))throw new Error("Esta revisión ya se procesó. Comprueba su estado en Publicaciones.");
       const medios:MedioPublicacion[]=[];
       for(const m of b.medios) {
@@ -179,7 +180,7 @@ export class RevisionesPublicacion {
       // Ni la huella ni el contenido llevan la cuenta del registro: así un envío incierto o incompleto de antes de guardarla se sigue reconociendo.
       const destinosSinCuenta=b.destinos?.map(({cuentaId:_i,cuentaNombre:_n,...d})=>d);
       const contenido=sha(serializar({red:b.red,destino:b.destino,texto:b.texto,titulo:b.titulo,enlace:b.enlace,destinos:destinosSinCuenta,carga:efectiva}));
-      if(this.items.some(p=>p.botId===b.botId&&(p.contenido===contenido||!p.contenido)&&p.estado==="error"))throw new Error("Hay un envío equivalente con resultado incierto, incluso de una ejecución anterior. Comprueba en Publicaciones si llegó a publicarse antes de repetirlo.");
+      if(this.items.some(p=>p.botId===b.botId&&(p.contenido===contenido||!p.contenido)&&p.estado==="error"&&!p.sinSalida))throw new Error("Hay un envío equivalente con resultado incierto, incluso de una ejecución anterior. Comprueba en Publicaciones si llegó a publicarse antes de repetirlo.");
       const {cuentaId:_c,cuentaNombre:_cn,marcaId:_m,marcaNombre:_mn,...sinCuenta}=b;
       const huella=sha(serializar({...sinCuenta,...(b.destinos?{destinos:destinosSinCuenta}:{}),medios}));
       if(this.items.some(p=>p.botId===b.botId&&p.runId!==b.runId&&p.contenido===contenido&&p.estado==="incompleta"))throw new Error("Esta pieza ya tiene un envío incompleto. Continúa su revisión existente antes de iniciar otra subida.");
@@ -294,7 +295,7 @@ export class RevisionesPublicacion {
     }
     p.estado=aprobar?"aprobada":"rechazada";p.motivo=aprobar?undefined:"Rechazada: no se publicó nada.";if(aprobar)p.origen="persona";await this.guardar();return clonar(p);
   });}
-  async terminar(id:string,error?:string,resultado?:string,manual=false){return this.exclusivo(async()=>{const p=this.items.find(x=>x.id===id);if(!p)return;p.estado=error?"error":manual?"preparada":"publicada";if(p.estado==="publicada")p.publicadaEn=new Date().toISOString();p.motivo=error;p.resultado=resultado;await this.guardar();});}
+  async terminar(id:string,error?:string,resultado?:string,manual=false){return this.exclusivo(async()=>{const p=this.items.find(x=>x.id===id);if(!p)return;p.estado=error?"error":manual?"preparada":"publicada";if(error){const c=clasificarFalloEnvio(error);if(c.sinSalida){p.sinSalida=true;p.reconectar=c.reconectar;}else{delete p.sinSalida;delete p.reconectar;}}else{delete p.sinSalida;delete p.reconectar;}if(p.estado==="publicada")p.publicadaEn=new Date().toISOString();p.motivo=error;p.resultado=resultado;await this.guardar();});}
   async incompleta(id:string,resultado:unknown,motivo:string){return this.exclusivo(async()=>{const p=this.items.find(x=>x.id===id);if(!p)return;p.estado="incompleta";p.resultado=JSON.stringify(resultado);p.motivo=motivo;await this.guardar();});}
   async devolver(id:string,motivo:string){return this.exclusivo(async()=>{const p=this.items.find(x=>x.id===id);if(p?.estado==="aprobada"){p.estado="pendiente";p.motivo=motivo;await this.guardar();}});}
   /**

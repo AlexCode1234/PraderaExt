@@ -441,7 +441,7 @@ export class World {
   private load(u: string) { return new Promise<GLTF>((res, rej) => this.loader.load(u, res, undefined, rej)); }
   private proto(file: string) {
     const f = /^(https?:|vscode-|file:)/.test(file) ? file : `${this.modelBase}/${file}`;
-    if (!this.protos.has(f)) this.protos.set(f, this.load(f));
+    if (!this.protos.has(f)) this.protos.set(f, this.load(f).catch(e => { this.protos.delete(f); throw e; }));   // un fallo pasajero no se guarda: la próxima sync lo reintenta (antes ese personaje no volvía a aparecer jamás)
     return this.protos.get(f)!;
   }
 
@@ -574,16 +574,20 @@ export class World {
   }
 
   // ------------------------------------------------------------ actores
+  /** Bots de la última sync que NO tienen figura en la escena (su modelo no cargó): la lista y la barra lo dicen en vez de callar. */
+  sinFigura: ReadonlySet<string> = new Set();
   async sync(bots: Bot[], running: string[]) {
     const ids = new Set(bots.map(b => b.id));
     for (const id of [...this.actors.keys()]) if (!ids.has(id)) this.remove(id);
+    const sin = new Set<string>();
     for (const b of bots) {
       const a = await this.ensure(b).catch(e => { console.error("modelo", b.model.file, e); return null; });
-      if (!a) continue;
+      if (!a) { sin.add(b.id); continue; }
       if (running.includes(b.id) && a.mode !== "working") this.startWork(a);
     }
-    this.layoutFaunaProps();
-    for (const a of this.actors.values()) this.onChip(a);
+    this.sinFigura = sin;
+    try { this.layoutFaunaProps(); } catch (e) { console.error("fauna", e); }
+    for (const a of this.actors.values()) { try { this.onChip(a); } catch (e) { console.error("etiqueta", a.bot.id, e); } }
   }
 
   private async ensure(bot: Bot): Promise<Actor> {

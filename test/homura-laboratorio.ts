@@ -47,20 +47,14 @@ test("la reserva del episodio ejecuta cien intentos concurrentes y admite un sol
   assert.ok(Number(r.salida.titular) >= 1 && Number(r.salida.titular) <= 100);
 });
 
-test("la voz editorial migra en las dos plantillas elegidas y respeta las personalizaciones", () => {
-  const liz = "F3pPb09f6SpwgQJHax6h";
-  const elegida = "VVBVYefvg7r5n2yHrobQ";
-  for (const [id, voz, esperada] of [
-    ["video-diario-tecnologia", liz, elegida], ["canelo-arquitectura", liz, elegida],
-    ["bruno-taller", liz, liz], ["canelo-arquitectura", "personalizada", "personalizada"],
-  ]) {
+test("la voz editorial de la plantilla no se toca al actualizar: la elige cada persona", () => {
+  const ejemplo = "VOZ_DE_EJEMPLO_0000000";
+  for (const [id, voz] of [["video-diario-tecnologia", ""], ["canelo-arquitectura", ejemplo], ["bruno-taller", ejemplo], ["canelo-arquitectura", "personalizada"]]) {
     const plantilla = { id, version: 1, vars: { VOZ_HOMURA: { default: voz } },
       flows: [{ id: "principal", steps: [{ kind: "director", serie: "homura-noticias" }] }],
     } as unknown as FlowTemplate;
-    const actualizada = actualizarEditorialTuCanal(plantilla)!;
-    assert.equal(actualizada.vars!.VOZ_HOMURA.default, esperada);
-    assert.equal(actualizarEditorialTuCanal(actualizada), undefined);
-    assert.equal(plantilla.vars!.VOZ_HOMURA.default, voz);
+    const actualizada = actualizarEditorialTuCanal(plantilla);
+    assert.equal((actualizada ?? plantilla).vars!.VOZ_HOMURA.default, voz);
   }
 });
 

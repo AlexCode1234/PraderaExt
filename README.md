@@ -1,5 +1,7 @@
 # Pradera
 
+> **Versión temprana: puede tener defectos.** Si ves bots duplicados, revisa que no tengas dos Pradera instaladas.
+
 ![La pradera 3D de Pradera: una casita, un samoyedo, una gata y un robot que son bots, con el menú arriba y la lista de bots a la derecha](docs/img/pradera-3d.jpg)
 
 **Pradera** es una extensión de [Visual Studio Code](https://code.visualstudio.com/) donde creas «bots» que automatizan tareas de verdad: leer correos, procesar archivos, investigar un tema, producir un video con voz y subtítulos, y dejarlo listo para que tú lo revises y lo publiques. Cada bot tiene una *plantilla* (un flujo por pasos, parecido a n8n) que corre a mano, por horario, cuando llega un archivo o cuando se lo pides.
@@ -68,7 +70,7 @@ Dilo claro: **Pradera es software joven y de un solo autor.** Lo más experiment
 
 **Pasos**
 
-**Forma rápida, sin compilar:** descarga [`releases/pradera-0.37.7.vsix`](releases/pradera-0.37.7.vsix) y ve directo al paso 3.
+**Forma rápida, sin compilar:** descarga [`releases/pradera-0.37.9.vsix`](releases/pradera-0.37.9.vsix) y ve directo al paso 3.
 
 **Compilando tú mismo:**
 
@@ -123,6 +125,8 @@ Todo pasa por **Publicaciones**: ves el texto completo, el video y las cuentas d
 ## Con qué lo probamos
 
 Honestamente. Entorno de pruebas principal: **Windows 11, VS Code, GPU NVIDIA** para el render local. No se ha probado en Linux.
+
+**0.37.9:** arreglos de identificadores de bots, título de YouTube, privacidad de TikTok y reconexión; en prueba por el autor en macOS (Kiro).
 
 | Red | Estado |
 |---|---|

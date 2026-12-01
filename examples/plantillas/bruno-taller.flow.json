@@ -86,7 +86,7 @@
   },
   "VOZ_ID": {
    "description": "Qué voz usa: una de las voces de la conexión elegida arriba. Si no eliges ninguna, usa la voz que esa conexión trae por defecto.",
-   "default": "JddqVF50ZSIR7SRbJE6u",
+   "default": "",
    "tipo": "voz",
    "etiqueta": "Qué voz usa",
    "grupo": "Voz y música",
@@ -95,7 +95,7 @@
   },
   "VOCES": {
    "description": "Solo para los días de historia con personajes: los ids de voces de ElevenLabs, separados por coma, una por personaje. Vacío = la misma voz con una velocidad distinta por personaje",
-   "default": "JddqVF50ZSIR7SRbJE6u,lLsDvdl6OjtZfLJPM2HA",
+   "default": "",
    "etiqueta": "Voces de los personajes",
    "grupo": "Avanzado",
    "tipo": "voces",
@@ -252,10 +252,10 @@
    "description": "Sitios oficiales consultados en paralelo editorial a los medios habituales."
   },
   "VOZ_HOMURA": {
-   "default": "F3pPb09f6SpwgQJHax6h",
+   "default": "",
    "tipo": "texto",
    "grupo": "Audio",
-   "description": "Voz de Homura en ElevenLabs. Predeterminada: Liz con Eleven v4."
+   "description": "Voz de ElevenLabs para la narración editorial: pega aquí el id de tu voz. Vacía = la voz de la conexión o la local."
   },
   "LI_CUENTA": {
    "tipo": "cuenta",

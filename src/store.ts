@@ -12,6 +12,7 @@ import { acumularLlm } from "./llmAcum";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Bot, FlowTemplate, LastRun, LlmTotal, LlmUsage, RegistroCumplido, RunRecord } from "./types";
 import { agregarCumplido } from "./agent/objetivoRutas";
+import { idLibre, repararIds } from "./botsIds";
 import { validateFlow } from "./agent/contract";
 import { confirmarSinLlaves } from "./seguridadCompartir";
 import { flowsOf } from "./types";
@@ -28,7 +29,7 @@ import { ordenar, praderaDe, migrar, validarNombre, idNuevo, eliminar as elimina
  */
 const NAMES: Record<string, string[]> = {
   samoyedo: ["Lia", "Nieve", "Mochi", "Shiro", "Kuma"],
-  gata: ["Homura", "revisión", "Rei", "Luna", "Kuro"],
+  gata: ["Homura", "Mishi", "Rei", "Luna", "Kuro"],
   robot: [PERSONAJES.robot.nombre, "Bolt", "Tako", "Pascal", "Momo", "Nori"],
   zorro: [PERSONAJES.zorro.nombre, "Canelo", "Ámbar", "Fuego", "Tilo"],
   mapache: [PERSONAJES.mapache.nombre, "Bruno", "Trufa", "Mota", "Sombra"],
@@ -65,6 +66,12 @@ export class Store {
   /** « (pradera «X»)» si hay más de una; para los avisos de aprobación. */
   praderaLabel(bot: Pick<Bot, "pradera">): string { return ubicacion(this.praderas, bot); }
   /** Store viejo → praderas: queda «Pradera 1» con todos los bots que ya existían, sin perder nada. Se llama una vez al activar. */
+  /** Bots con el mismo id (o sin id) se separan: el primero conserva el suyo y los demás reciben uno nuevo. Se llama una vez al activar. Devuelve los cambios. */
+  async repararBots() {
+    const r = repararIds(this.bots, () => randomUUID().slice(0, 8));
+    if (r.cambios.length) await this.saveBots(r.bots);
+    return r.cambios;
+  }
   async migrarPraderas() {
     const before = this.bots, m = migrar(this.ctx.globalState.get<Pradera[]>("praderas", []), before);
     if (!m.cambio) return;
@@ -133,13 +140,14 @@ export class Store {
     const numbered = () => { for (let i = 2; ; i++) for (const n of pool) if (!used.has(`${n} ${i}`)) return `${n} ${i}`; };
     const name = partial.name ?? pool.find(n => !used.has(n)) ?? numbered();
     const bot: Bot = {
-      schema: "pradera.bot/1", id: randomUUID().slice(0, 8), name,
+      schema: "pradera.bot/1", id: idLibre(new Set(this.bots.map(b => b.id)), () => randomUUID().slice(0, 8)), name,
       model: { file: `${kind}.glb`, anims: [...MODEL_ANIMS, ...(ANIM_FAUNA[kind] ?? [])] },
       engine: vscode.workspace.getConfiguration("pradera").get<string>("agent.connection", "claude"), vars: {},
       position: [(Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6],
       pradera: this.praderaActiva.id,                       // un bot nuevo cae en la pradera que se está mirando
       ...partial, kind,
     };
+    if (!bot.id || this.bots.some(b => b.id === bot.id)) bot.id = idLibre(new Set(this.bots.map(b => b.id)), () => randomUUID().slice(0, 8));   // un `id` que viene en el pedido tampoco puede repetir el de otro bot
     // un bot nuevo en una pradera con marca nace con esa marca (sus cuentas); una marca que ya viene en el pedido manda
     if (partial.grupoCuentas === undefined) { const m = marcaParaBotNuevo(this.praderas, bot.pradera ?? this.praderaActiva.id, this.gruposCuentas); if (m) bot.grupoCuentas = m; }
     await this.saveBots([...this.bots, bot]);

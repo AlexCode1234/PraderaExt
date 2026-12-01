@@ -174,12 +174,6 @@ export function actualizarEditorialTuCanal(actual: FlowTemplate): FlowTemplate |
   if (sinTopeLegado(plantilla)) cambios = true;
   if (conTemaDeRespaldo(plantilla)) cambios = true;
   if (conFuentesEnTexto(plantilla)) cambios = true;
-  const voz = plantilla.vars?.VOZ_HOMURA;
-  if (voz && ["video-diario-tecnologia", "canelo-arquitectura"].includes(plantilla.id) && voz.default === "F3pPb09f6SpwgQJHax6h") {
-    voz.default = "VVBVYefvg7r5n2yHrobQ";
-    voz.description = "Voz de ElevenLabs para la narración editorial. Puedes elegir otra en este bot.";
-    cambios = true;
-  }
   // Un relato corrido necesita aire: 38 s dejaban nueve palabras por escena.
   const duracion = plantilla.vars?.DURACION;
   if (duracion && plantilla.id === "video-diario-tecnologia" && duracion.default === "38") {

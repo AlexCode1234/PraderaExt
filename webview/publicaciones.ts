@@ -1,4 +1,4 @@
-import { NOMBRES_REDES_VIDEO, esMotivoSinPunto, PREFIJO_CUPO, PRIVACIDAD_TIKTOK, esIdCupo, faltaPrivacidadTikTok, estadoDeRed, puedeEliminar, textoDeCanal, type ConexionRed, type CupoVista, type DestinosBot, type EstadoRed, type PublicacionVista, type RedDeFicha, type RedVideo } from "../src/publicaciones";
+import { NOMBRES_REDES_VIDEO, esMotivoSinPunto, PREFIJO_CUPO, opcionesPrivacidadTikTok, MAX_TITULO_YOUTUBE, tituloYoutube, esIdCupo, faltaPrivacidadTikTok, estadoDeRed, puedeEliminar, textoDeCanal, type ConexionRed, type CupoVista, type DestinosBot, type EstadoRed, type PublicacionVista, type RedDeFicha, type RedVideo } from "../src/publicaciones";
 import { LOTE_MAXIMO, redesDeRegistros, rotuloCupo, textoCupo } from "../src/publicacionesUnificada";
 import { RACHA_MINIMA, autoDe, ofreceAuto, rachaDe, type EstadoConfianza } from "../src/confianza";
 import type { AgendaVista, FilaAgenda } from "../src/cadencia";
@@ -331,12 +331,19 @@ function entregaHtml(p: PublicacionVista, red: RedVideo) {
 }
 
 /** TikTok exige que la persona elija la privacidad del video. Si es lo que falta, se elige AQUÍ (queda guardada para ese bot), en vez de dejar la pieza sin salida. */
+/** Opciones de privacidad que TikTok devolvió para la cuenta de cada bot (creator_info). Se piden al abrir el canal y se guardan: el selector NUNCA ofrece valores fijos. */
+export const opcionesTt = new Map<string, { estado: "cargando" | "ok" | "error"; opciones?: string[]; error?: string }>();
+let pedirOpcionesTt: ((botId: string) => void) | undefined;
 function privacidadTiktokHtml(k: CanalFicha, botId: string, idp: string, soloLectura: boolean): string {
   if (k.red !== "tiktok" || soloLectura || k.e.estado === "publicada" || !faltaPrivacidadTikTok([k.e.motivo, k.registro?.motivo, ...k.entregas.map(p => p.motivo)].join(" "))) return "";
-  return `<div class="pub-tt-priv" role="group" aria-labelledby="${idp}-ttl"><label id="${idp}-ttl" for="${idp}-tts">¿Quién puede ver este video en TikTok?</label>
-    <div class="pub-botones"><select id="${idp}-tts"><option value="">Elige una opción…</option>${PRIVACIDAD_TIKTOK.map(o => `<option value="${o.id}">${esc(o.etiqueta)}</option>`).join("")}</select>
+  let o = opcionesTt.get(botId);
+  if (!o) { o = { estado: "cargando" }; opcionesTt.set(botId, o); queueMicrotask(() => pedirOpcionesTt?.(botId)); }
+  const cuerpo = o.estado === "cargando" ? `<p class="pub-red-motivo" role="status">Consultando a TikTok qué opciones admite tu cuenta…</p>`
+    : o.estado === "error" ? `<p class="pub-red-motivo" role="alert">${esc(o.error ?? "No pude consultar a TikTok.")}</p><button class="btn" type="button" data-pub-tt-reintentar="${esc(botId)}">Volver a consultar</button>`
+    : `<div class="pub-botones"><select id="${idp}-tts"><option value="">Elige una opción…</option>${opcionesPrivacidadTikTok(o.opciones ?? []).map(x => `<option value="${esc(x.id)}">${esc(x.etiqueta)}</option>`).join("")}</select>
     <button class="btn pri" type="button" data-pub-tt-guardar="${esc(botId)}" data-sel="${idp}-tts">Guardar y usar siempre en este bot</button></div>
-    <small class="pub-red-motivo">TikTok pide que lo decidas tú. Si tu cuenta no admite la opción elegida, al publicar te dice cuáles sí puedes usar. Después pulsa «Publicar en TikTok».</small></div>`;
+    <small class="pub-red-motivo">Estas son las opciones que TikTok admite para tu cuenta. TikTok pide que lo decidas tú. Después pulsa «Publicar en TikTok».</small>`;
+  return `<div class="pub-tt-priv" role="group" aria-labelledby="${idp}-ttl"><label id="${idp}-ttl" for="${idp}-tts">¿Quién puede ver este video en TikTok?</label>${cuerpo}</div>`;
 }
 function canalesHtml(f: FichaPublicacion, canales: CanalFicha[], soloLectura: boolean, envio?: EnvioFicha) {
   const fid = esc(f.id);
@@ -387,7 +394,7 @@ function canalesHtml(f: FichaPublicacion, canales: CanalFicha[], soloLectura: bo
       if (k.e.puedePublicar && k.fuente && !k.bloqueo) acciones.push(`<button class="btn${k.e.estado === "libre" ? " pri" : ""}" data-pub-en="${esc(k.fuente.id)}" data-red="${k.red}" aria-label="${k.e.sinPunto ? "Publicar igual" : "Publicar"} en ${esc(k.nombre)}">${k.e.sinPunto ? "Publicar igual" : "Publicar"} en ${esc(k.nombre)}</button>${k.e.sinPunto ? `<small class="pub-red-motivo" role="status">${esc(k.e.motivo ?? "")}</small>` : ""}`);
       // un canal con motivo a la vista (apagada, sin destino…) deja el botón apagado JUNTO a su explicación; una pieza sin video no pinta botón: el porqué y qué hacer van en su lugar
       else if (!["publicada", "eliminada"].includes(k.e.estado) && !acciones.length && k.e.estado !== "libre") acciones.push(`<button class="btn" disabled aria-describedby="${motivoId}">Publicar en ${esc(k.nombre)}</button>`);
-      if (k.e.estado === "sin-conexion") acciones.push(`<button class="btn" data-pub-conexiones="${k.red}">Configurar conexión</button>`);
+      if (k.e.estado === "sin-conexion") acciones.push(`<button class="btn${k.e.reconectar ? " pri" : ""}" data-pub-conexiones="${k.red}">${k.e.reconectar ? "Reconectar " + esc(k.nombre) : "Configurar conexión"}</button>`);
     }
     // el texto del canal se EXPANDE (sin scroll interno): los cuadros de texto crecen con su contenido (data-crece)
     const texto = k.editable && k.cupo && !soloLectura
@@ -403,7 +410,9 @@ function canalesHtml(f: FichaPublicacion, canales: CanalFicha[], soloLectura: bo
     return `<section class="pub-canal-panel pub-red pub-red-${k.e.estado}" id="${idp}" data-pub-panel="${k.red}" aria-label="Canal ${esc(k.nombre)}" hidden>
       <header>${logoCanal(k.red, "pub-logo sm")}<b>${esc(k.nombre)}</b><span class="pill">${esc(k.e.etiqueta)}</span></header>
       ${motivo}
+      ${k.cupo?.estado === "aprobada" ? `<p class="pub-red-motivo pub-cupo-aviso" role="status"><b>Aún no salió.</b> Está aprobada y ${k.cupo.sinCupo || !k.cupo.hora ? "espera su cupo" : `sale ${k.cupo.manana ? "mañana" : "hoy"} a las ${esc(k.cupo.hora)}`} (con el IDE abierto). Si no quieres esperar, pulsa «Publicar ahora en ${esc(k.nombre)}».</p>` : ""}
       ${privacidadTiktokHtml(k, f.registros[0].botId, idp, soloLectura)}
+      ${k.red === "youtube" && !soloLectura && k.e.estado !== "publicada" && f.titulo.length > MAX_TITULO_YOUTUBE ? `<p class="pub-red-motivo" role="status">El título de la pieza pasa de ${MAX_TITULO_YOUTUBE} caracteres: a YouTube irá <b>${esc(tituloYoutube(f.titulo))}</b></p>` : ""}
       ${acciones.length ? `<div class="pub-botones pub-canal-acciones">${acciones.join("")}</div>` : ""}
       ${k.bloqueo && !k.cupo && ["libre", "sin-conexion"].includes(k.e.estado) ? `<p id="${motivoId}-b" class="pub-red-motivo">${esc(k.bloqueo)}</p>` : ""}
       ${aviso}${sinTexto}
@@ -629,7 +638,7 @@ export interface AccionesExtra {
   redesDe?:(botId:string)=>RedVideo[]|undefined; publicarEn?:(id:string,red:RedVideo,button:HTMLButtonElement)=>void; apagadasDe?:(botId:string)=>DestinosBot|undefined;
   conexionesDe?:(botId:string)=>Partial<Record<RedVideo,ConexionRed>>|undefined;
   publicarTodos?:(pasos:PasoPublicarTodos[],button:HTMLButtonElement,fuera:{red:RedVideo;motivo:string}[],confirmado?:boolean)=>void; rastro?:(accion:string,detalle:string)=>void; rechazarPieza?:(ids:string[],button:HTMLButtonElement)=>void;
-  devolverJuez?:(ids:string[],texto:string,origen:"persona"|"juez"|"aceptar"|"editar"|"correr",button:HTMLButtonElement)=>void; guardarTexto?:(id:string,red:RedVideo,texto:string,button:HTMLButtonElement)=>void; privacidadTiktok?:(botId:string,privacidad:string,button:HTMLButtonElement)=>void;
+  devolverJuez?:(ids:string[],texto:string,origen:"persona"|"juez"|"aceptar"|"editar"|"correr",button:HTMLButtonElement)=>void; guardarTexto?:(id:string,red:RedVideo,texto:string,button:HTMLButtonElement)=>void; pedirOpcionesTiktok?:(botId:string)=>void; privacidadTiktok?:(botId:string,privacidad:string,button:HTMLButtonElement)=>void;
   /** Alcance por pradera (solo de vista): `ids()` = bots que se muestran (null = todos); el resto de piezas pendientes se avisa y se puede ver con «Todas». */
   alcance?:{ids:()=>ReadonlySet<string>|null;modo:()=>Alcance;pradera:()=>string;hayVarias:()=>boolean;cambiar:(m:Alcance)=>void};
   /** Pradera de un bot (id y nombre): alimenta el selector de pradera y la columna de la fila. */
@@ -945,6 +954,8 @@ export function montarPublicaciones(el:HTMLElement,decidir:(id:string,si:boolean
     main.querySelectorAll<HTMLButtonElement>("[data-pub-canal]").forEach(b=>b.onclick=()=>abrirCanal(canalAbierto===b.dataset.pubCanal?"":b.dataset.pubCanal as RedVideo,true));
     const guardar=(b:HTMLButtonElement,vaciar:boolean)=>{const t=main.querySelector<HTMLTextAreaElement>(`#${b.dataset.pubGuardar??b.dataset.pubRestaurar}`);if(!t)return;extra.guardarTexto?.(t.dataset.pubTexto!,t.dataset.red as RedVideo,vaciar?"":t.value,b);};
     main.querySelectorAll<HTMLButtonElement>("[data-pub-guardar]").forEach(b=>b.onclick=()=>guardar(b,false));
+    pedirOpcionesTt=extra.pedirOpcionesTiktok;
+    main.querySelectorAll<HTMLButtonElement>("[data-pub-tt-reintentar]").forEach(b=>b.onclick=()=>{opcionesTt.delete(b.dataset.pubTtReintentar!);keyFicha="";render();});
     main.querySelectorAll<HTMLButtonElement>("[data-pub-tt-guardar]").forEach(b=>b.onclick=()=>{const sl=main.querySelector<HTMLSelectElement>(`#${CSS.escape(b.dataset.sel??"")}`);if(!sl?.value){sl?.focus();sl?.setAttribute("aria-invalid","true");return;}extra.privacidadTiktok?.(b.dataset.pubTtGuardar!,sl.value,b);});
     main.querySelectorAll<HTMLButtonElement>("[data-pub-restaurar]").forEach(b=>b.onclick=()=>guardar(b,true));
     main.querySelectorAll<HTMLButtonElement>("[data-conf-activar]").forEach(b=>b.onclick=()=>extra.confianza?.({type:"confianza:activar",botId:b.dataset.bot!,redes:b.dataset.confActivar!.split(" ").filter(Boolean) as RedVideo[]},b));
@@ -1020,6 +1031,6 @@ export function montarPublicaciones(el:HTMLElement,decidir:(id:string,si:boolean
     esperan.forEach(p=>avisados.add(p.id));
     if(nueva&&el.hidden){sel=nueva.id;fijada=true;filtro.vista="pendientes";abrir();}else render();   // la ficha solo se repinta si cambió (no se pierde un texto a medio editar)
     return fichas.filter(pideAutorizacion).length;
-  },fallo(){enCurso.clear();keyFicha="";render();}};
+  },fallo(){enCurso.clear();keyFicha="";render();},opcionesTiktok(m:{botId:string;opciones?:string[];error?:string}){opcionesTt.set(m.botId,m.opciones?{estado:"ok",opciones:m.opciones}:{estado:"error",error:m.error});keyFicha="";render();}};
 }
 const normalizar=(s:unknown)=>String(s??"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();

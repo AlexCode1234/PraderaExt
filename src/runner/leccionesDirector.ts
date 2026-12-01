@@ -96,6 +96,7 @@ export function nivelInicial(l: LeccionesDirector, peldanos: number): number {
 }
 
 /** Segundos de voz estimados (2,4 palabras por segundo, como pide la regla editorial). */
+/** Ritmo único para todas las voces (no hay tabla por voz). Por medir con la voz por defecto; hasta medirlo se conserva 2,4. */
 export const PALABRAS_POR_SEG = 2.4;
 export function segundosDeVoz(escenas: Array<{ voz?: unknown }>): number {
   const palabras = escenas.reduce((a, e) => a + (typeof e.voz === "string" ? e.voz.trim().split(/\s+/).filter(Boolean).length : 0), 0);

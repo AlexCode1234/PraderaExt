@@ -7,6 +7,7 @@ import { registrarBibliotecaVideo } from "./bibliotecaVideoCmd";
 import { distribuirHomura } from "./homuraRedes";
 import { actualizarTallerBruno } from "./brunoTalleres";
 import * as vscode from "vscode";
+import { otrasPraderas, textoDobleInstalacion } from "./dobleInstalacion";
 import { PERSONAJES, PERSONA_IDS } from "./personajes";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -35,6 +36,15 @@ let herramientas: { cerrar(): Promise<void> } | undefined;
 
 export async function activate(ctx: vscode.ExtensionContext) {
   const out = vscode.window.createOutputChannel("Pradera");
+  // dos Pradera con otro id (datos separados, bots duplicados en pantalla): aviso una vez por sesión, sin esperar ni bloquear el arranque
+  try {
+    const otras = otrasPraderas(vscode.extensions.all, ctx.extension.id);
+    if (otras.length) {
+      out.appendLine(`[aviso] ${textoDobleInstalacion(ctx.extension.id, otras)}`);
+      void Promise.resolve(vscode.window.showWarningMessage(textoDobleInstalacion(ctx.extension.id, otras), "Abrir Extensiones"))
+        .then(r => { if (r === "Abrir Extensiones") void vscode.commands.executeCommand("workbench.view.extensions", { query: "pradera" }); }, () => undefined);
+    }
+  } catch { /* el aviso nunca debe impedir el arranque */ }
   const storage = ctx.globalStorageUri.fsPath;
   const editDir = path.join(storage, "plantillas");
   const skillsUser = path.join(storage, "skills");
@@ -70,6 +80,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const deFabrica = async (): Promise<FlowTemplate[]> => { const r: FlowTemplate[] = []; for (const id of PLANTILLAS_DE_IDEA) { try { const t = JSON.parse(await fs.readFile(path.join(ctx.extensionPath, "templates", `${id}.flow.json`), "utf8")) as FlowTemplate; if (!validateFlow(t)) r.push(t); } catch { /* sin plantilla de fábrica: no se migra */ } } return r; };
   const reaplicarPlantillas = async () => { for (const l of await reaplicarEditorialTuCanal(store, await deFabrica())) out.appendLine(`[plantillas] ${l}`); };
   await reaplicarPlantillas();
+  for (const c of await store.repararBots()) out.appendLine(`[bots] id repetido: «${c.nombre}» recibió el id ${c.a}`);   // dos bots con el mismo id se veían como uno solo en la escena
   await store.migrarPraderas();          // store viejo → «Pradera 1» con todo lo que ya había
   const conns = new Connections(ctx);
   conns.onLog = line => out.appendLine(line);               // las líneas propias del inicio de sesión (nunca lo que escribe el programa)
