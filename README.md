@@ -7,7 +7,6 @@
 **Pradera** es una extensión de [Visual Studio Code](https://code.visualstudio.com/) donde creas «bots» que automatizan tareas de verdad: leer correos, procesar archivos, investigar un tema, producir un video con voz y subtítulos, y dejarlo listo para que tú lo revises y lo publiques. Cada bot tiene una *plantilla* (un flujo por pasos, parecido a n8n) que corre a mano, por horario, cuando llega un archivo o cuando se lo pides.
 
 > **Por qué existe.** Pradera es una contribución de código abierto de Ivan Rojas, con una intención simple, en sus palabras: *«que las personas puedan automatizar, aprender y monetizar contenido o sus automatizaciones, y ayudar a las personas que no han podido encontrar trabajo»*.
-> Pradera es una herramienta, no una promesa de ingresos: ver [Honestidad sobre monetizar](#honestidad-sobre-monetizar).
 
 Licencia Apache-2.0 (ver [LICENSE](LICENSE) y [NOTICE](NOTICE)). Los componentes de terceros y sus licencias están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -51,10 +50,6 @@ Capturas de la vista previa del propio repositorio, con datos de ejemplo.
 - **Revisión antes de publicar**: todo lo que se publica pasa primero por la bandeja **Publicaciones**, donde ves el texto completo, el video y el destino. Tú apruebas. También existe un modo automático, que debes activar tú, por bot y por red, y que solo funciona si la pieza ya pasó la revisión del «juez» interno.
 - **Publicación por las vías oficiales** de YouTube, LinkedIn, TikTok, Instagram y Threads (ver tabla más abajo).
 - **La pradera 3D**: una escena three.js con tus bots (samoyedo, gata, robot, zorro, mapache) caminando. Los modelos son propios, generados por los scripts de este repositorio (`blender/gen.py` y `scripts/gen-fauna.mjs`).
-
-### Qué es experimental
-
-Dilo claro: **Pradera es software joven y de un solo autor.** Lo más experimental es la producción de video con IA (calidad variable: siempre hay que mirar el resultado), la publicación en Instagram, TikTok y Threads (aún no confirmada de punta a punta), el modo automático de publicación, la generación de imágenes y clips con servicios de terceros, y todo lo que dependa de que las redes mantengan sus APIs. Pueden cambiar sin aviso. Hay pruebas automáticas (más de 3.000), pero no sustituyen mirar cada pieza antes de publicarla.
 
 ---
 
@@ -119,45 +114,6 @@ Si algo no compila, mira la [referencia técnica](docs/REFERENCIA-TECNICA.md) (s
 ### Cómo se revisa y se publica
 
 Todo pasa por **Publicaciones**: ves el texto completo, el video y las cuentas de destino, y apruebas, devuelves o descartas cada pieza. Antes de eso, conecta tus cuentas en **Tools y MCP → Cuentas** (y agrupa las de una misma marca en **Marcas**), siguiendo la [guía de cuentas para IA](docs/GUIA-CUENTAS-PARA-IA.md). Detalles en [docs/publicaciones-revision.md](docs/publicaciones-revision.md).
-
----
-
-## Con qué lo probamos
-
-Honestamente. Entorno de pruebas principal: **Windows 11, VS Code, GPU NVIDIA** para el render local. No se ha probado en Linux.
-
-**0.37.9:** arreglos de identificadores de bots, título de YouTube, privacidad de TikTok y reconexión; en prueba por el autor en macOS (Kiro).
-
-| Red | Estado |
-|---|---|
-| **YouTube** | **Publicado de verdad desde Pradera** (un video corto, confirmado por registro el 2026-12-01). |
-| **LinkedIn** | **Publicado de verdad desde Pradera** (video y texto; publicaciones previas del autor). |
-| **Instagram** | Conexión hecha; hay arreglos recientes y **la publicación aún no está confirmada de punta a punta**. Exige una URL pública del video (almacenamiento propio). |
-| **TikTok** | Conexión hecha; hay arreglos recientes y **la publicación aún no está confirmada de punta a punta**. TikTok exige elegir la privacidad en cada publicación, y la publicación pública por API requiere que TikTok audite tu app. |
-| **Threads** | Conexión hecha; hay arreglos recientes y **la publicación aún no está confirmada de punta a punta**. Exige una URL pública del video. |
-| **macOS** | Instalación probada por el autor (detalle de versión y alcance por confirmar). |
-| **Facebook** | **Sin probar.** |
-
-Todas las pruebas se hicieron con la **app de desarrollador del autor, que no se incluye**: tú registras la tuya.
-
-Que algo funcione para un autor, una vez, en su máquina, no quiere decir que funcione en la tuya. Reporta lo que encuentres.
-
----
-
-## Honestidad sobre monetizar
-
-- Las redes **exigen marcar el contenido hecho o alterado con IA**. Pradera ofrece el campo para marcarlo; usarlo es tu responsabilidad.
-- **YouTube no monetiza contenido repetitivo o producido en masa sin aporte propio.** Un canal que solo publica videos automáticos iguales entre sí no cumple esa política. Tu criterio, tu voz y lo que aportes tú son lo que cuenta.
-- Los requisitos de monetización (suscriptores, horas vistas, revisión de la plataforma) **toman meses**, aunque publiques todos los días.
-- Pradera ayuda a **producir con investigación y fuentes citadas** y a ahorrar horas de trabajo repetitivo. **No promete ingresos** ni audiencia.
-- Respeta los límites de publicación y las condiciones de cada red. Las altas masivas de cuentas, o saltarse verificaciones, van contra las reglas y cierran cuentas.
-
----
-
-## Lo que falta / límites
-
-- **Modelos 3D**: los seis modelos de la pradera son **propios y se regeneran con los scripts del repositorio** (`blender/gen.py`, que necesita Blender, y `node scripts/gen-fauna.mjs`). Las animaciones de video usan además modelos CC0 de Quaternius y KayKit. Si falta `scene.glb`, la pradera usa un prado plano de respaldo.
-- **Capturas de pantalla**: aún no hay, a propósito (no queremos mostrar cuentas ni datos reales).
 
 ---
 
