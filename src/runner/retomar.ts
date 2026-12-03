@@ -140,6 +140,30 @@ export interface Plan {
   /** Si la retomada se movió hacia atrás porque un resultado era demasiado grande. */ ajuste?: string;
 }
 export interface OpcionesPlan { desde?: string; aceptarObsoletos?: boolean; confirmado?: boolean; saleATerceros: (s: Step) => boolean }
+
+export function esRetomaFallidaDeSubflujo(p: PuntoControl): boolean {
+  return p.hechas.length === 0 && p.fallo.mensaje === "La tarjeta desde la que se quería retomar ya no está en el flujo";
+}
+
+/** Los reintentos del bug conservan el punto original. Recupera el anterior del mismo bot y tarjeta. */
+export function recuperarPuntoDeRetomaFallida(p: PuntoControl, candidatos: readonly PuntoControl[]): PuntoControl {
+  if (!esRetomaFallidaDeSubflujo(p)) return p;
+  const huella = p.huellas[p.fallo.stepId];
+  if (!huella) return p;
+  const compatibles = candidatos.filter(c => c.at < p.at && !esRetomaFallidaDeSubflujo(c) &&
+    c.botId === p.botId && c.tplId === p.tplId && c.tplVersion === p.tplVersion && c.flowId === p.flowId &&
+    c.fallo.stepId === p.fallo.stepId && c.huellas[c.fallo.stepId] === huella);
+  return compatibles.length === 1 ? compatibles[0] : p;
+}
+
+function subflujoConEfectos(flujos: readonly Flow[], paso: Step, saleATerceros: OpcionesPlan["saleATerceros"], vistos = new Set<string>()): boolean {
+  if (paso.kind !== "logic" || paso.op !== "call") return false;
+  const destino = flujos.find(f => f.id === paso.flow);
+  if (!destino) return true;
+  if (vistos.has(destino.id)) return false;
+  vistos.add(destino.id);
+  return destino.steps.some(s => s.writes || saleATerceros(s) || subflujoConEfectos(flujos, s, saleATerceros, vistos));
+}
 /** Compara el punto de control con la plantilla de HOY y decide: retomar tal cual, avisar de resultados obsoletos, pedir confirmación o proponer ejecutar completo. */
 export function planificar(p: PuntoControl, tpl: FlowTemplate | undefined, o: OpcionesPlan): Plan {
   const flow = tpl ? flowsOf(tpl).find(f => f.id === p.flowId) : undefined;
@@ -149,10 +173,11 @@ export function planificar(p: PuntoControl, tpl: FlowTemplate | undefined, o: Op
   if (!porId.has(dondeFallo)) return { tipo: "estructura", desde: dondeFallo, conservadas: [], mensaje: `La tarjeta ${o.desde ? "elegida" : `que falló («${p.fallo.titulo}»)`} ya no está en el flujo: la estructura cambió y no se puede retomar desde ahí. Puedes ejecutar completo.` };
   let desde = dondeFallo, ajuste: string | undefined;
   // un resultado muy grande no se guardó: se retoma desde la tarjeta que lo produjo (la última retomable)
-  const producida = p.hechas.find(id => (p.claves[id] ?? []).some(k => p.noRetomables.includes(k)));
-  const esFalla = () => desde === p.fallo.stepId, posDesde = (d: string) => (d === p.fallo.stepId ? -1 : p.hechas.indexOf(d));       // retomar desde la falla conserva TODO lo hecho (aunque esa tarjeta ya hubiera corrido bien en una vuelta anterior de un ciclo)
+  const hechas = p.hechas.filter(id => Object.hasOwn(p.huellas, id));
+  const producida = hechas.find(id => (p.claves[id] ?? []).some(k => p.noRetomables.includes(k)));
+  const posDesde = (d: string) => (d === p.fallo.stepId ? -1 : hechas.indexOf(d));       // retomar desde la falla conserva TODO lo hecho (aunque esa tarjeta ya hubiera corrido bien en una vuelta anterior de un ciclo)
   if (producida && (posDesde(desde) < 0 || posDesde(desde) > posDesde(producida))) { desde = producida; ajuste = `El resultado de «${titulo(producida)}» era demasiado grande para guardarlo: se retoma desde esa tarjeta.`; }
-  void esFalla; const pos = posDesde(desde), conservadas = pos >= 0 ? p.hechas.slice(0, pos) : [...p.hechas];
+  const pos = posDesde(desde), conservadas = pos >= 0 ? hechas.slice(0, pos) : hechas;
   // tarjetas conservadas que cambiaron (o ya no existen) → sus resultados quedan obsoletos
   const cambiadas = conservadas.filter(id => !porId.has(id) || huellaDe(porId.get(id)!) !== p.huellas[id]);
   if (cambiadas.length && !o.aceptarObsoletos) {
@@ -160,7 +185,15 @@ export function planificar(p: PuntoControl, tpl: FlowTemplate | undefined, o: Op
       mensaje: `Cambiaste ${cambiadas.length === 1 ? "una tarjeta anterior" : `${cambiadas.length} tarjetas anteriores`} (${cambiadas.map(id => `«${titulo(id)}»`).join(", ")}): ${cambiadas.length === 1 ? "su resultado guardado quedó obsoleto" : "sus resultados guardados quedaron obsoletos"}. Puedes retomar desde la primera que cambió.` };
   }
   // tarjetas que ya salieron a terceros y se volverían a ejecutar (solo si se retoma desde antes de la falla)
-  const repetidas = pos >= 0 ? p.hechas.slice(pos).filter(id => { const s = porId.get(id); return !!s && (s.writes === true || o.saleATerceros(s)); }) : [];
+  const pasoFalla = porId.get(p.fallo.stepId);
+  if (pasoFalla && !o.confirmado && subflujoConEfectos(flowsOf(tpl), pasoFalla, o.saleATerceros)) {
+    return { tipo: "confirmar", desde, conservadas, confirmar: [{ id: pasoFalla.id, titulo: pasoFalla.title }],
+      mensaje: `Se retomará «${pasoFalla.title}» desde el inicio del subflujo. Sus tarjetas pueden volver a escribir, consumir créditos o enviar contenido. ¿Quieres continuar?` };
+  }
+  const repetidas = pos >= 0 ? hechas.slice(pos).filter(id => {
+    const s = porId.get(id);
+    return !!s && (s.writes === true || o.saleATerceros(s) || subflujoConEfectos(flowsOf(tpl), s, o.saleATerceros));
+  }) : [];
   if (repetidas.length && !o.confirmado) {
     return { tipo: "confirmar", desde, conservadas, ...(ajuste ? { ajuste } : {}), confirmar: repetidas.map(id => ({ id, titulo: titulo(id) })),
       mensaje: `Esto volvería a ejecutar ${repetidas.length === 1 ? "una tarjeta que ya salió a terceros" : `${repetidas.length} tarjetas que ya salieron a terceros`}: ${repetidas.map(id => `«${titulo(id)}»`).join(", ")} (volvería a enviar o publicar). ¿Seguro?` };

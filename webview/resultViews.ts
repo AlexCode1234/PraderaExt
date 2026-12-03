@@ -1,7 +1,7 @@
 import type { AutoKind, AutoWidget, TemplateView, ViewState, ViewStates, ViewTable, ViewValue } from "../src/resultViews";
 import { autoResultView, sourceOf, vistasEfectivas } from "../src/resultViews";
 import type { Bot, FlowTemplate, FromWebview, LlmTotal, RunRecord } from "../src/types";
-import { fmtCost, fmtDate, fmtMs, fmtTokens, perfDashboard, type PerfDashboard } from "./inspector";
+import { fmtCost, fmtDate, fmtGastoIA, fmtMs, fmtTokens, perfDashboard, type PerfDashboard } from "./inspector";
 
 const number = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("es-CL", { dateStyle: "short", timeStyle: "short" });
@@ -152,33 +152,59 @@ function perfTable(headers: string[], rows: Array<Array<string | HTMLElement>>, 
   const wrap = node("div", undefined, "insp-tblwrap"); wrap.tabIndex = 0; wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", caption); wrap.append(table);
   return wrap;
 }
-const costCell = (cost: number | undefined, noCost: number, hadCalls: boolean): string =>
-  !hadCalls ? "—" : cost === undefined ? NI : fmtCost(cost) + (noCost ? ` · ${noCost} sin costo informado` : "");
+const costCell = (cost: number | undefined, noCost: number, hadCalls: boolean, estimado?: number): string =>
+  fmtGastoIA(cost, Number(hadCalls), noCost, estimado);
 
-export function renderPerf(perf: PerfDashboard): HTMLElement {
+export function renderPerf(perf: PerfDashboard, bot?: Pick<Bot, "goal" | "goalHistory">): HTMLElement {
   const root = node("div", undefined, "rv-perf");
+  const metas = [...(bot?.goal && bot.goal.estado !== "inactivo" ? [bot.goal] : []), ...(bot?.goalHistory ?? []).slice().reverse()];
+  const mostrarMetas = () => {
+    if (!metas.length) return;
+    const area = node("section", undefined, "rv-section");
+    area.append(node("h3", "Objetivos"), perfTable(["Objetivo", "Estado", "Tiempo activo", "Modelo y juez", "Tarjetas"],
+      metas.map(g => [g.text, g.estado, fmtMs(g.msUsados), g.llamadas ? fmtCost(g.usd) : "—",
+        g.gastoPlantillas?.llamadas ? costCell(g.gastoPlantillas.costUsd, g.gastoPlantillas.sinCosto, true, g.gastoPlantillas.estimadoUsd) : "—"]), "Rendimiento de objetivos"));
+    root.append(area);
+  };
   const chatKpi = (): HTMLElement | undefined => perf.chat?.llamadas ? kpi("Chat visual", `${perf.chat.llamadas} ${perf.chat.llamadas === 1 ? "llamada" : "llamadas"} · ${perf.chat.costUsd === undefined ? "costo " + NI : fmtCost(perf.chat.costUsd)}${perf.chat.costUsd !== undefined && perf.chat.sinCosto ? ` (+${perf.chat.sinCosto} sin costo informado)` : ""}`, perf.chat.costUsd === undefined) : undefined;
   if (!perf.runs) {
     root.append(node("p", "Aún no hay ejecuciones guardadas. Ejecuta el bot una vez y aquí verás su rendimiento y su gasto.", "rv-empty"));
     const c = chatKpi(); if (c) { const k = node("div", undefined, "rv-kpis"); k.append(c); root.append(k); }
+    mostrarMetas();
     return root;
   }
   const kpis = node("div", undefined, "rv-kpis");
   const calls = perf.cost.callsWithCost + perf.cost.callsNoCost;
+  const usaCreditos = perf.cost.creditosHiggs !== undefined;
+  const colCreditos = usaCreditos ? ["Créditos Higgsfield"] : [];
+  const creditos = (n?: number): string[] => usaCreditos ? [n === undefined ? "—" : String(Number(n.toFixed(6)))] : [];
   kpis.append(
     kpi("Ejecuciones", String(perf.runs)), kpi("Éxito", `${perf.okPct}% (${perf.ok} de ${perf.runs})`), kpi("Duración media", fmtMs(perf.avgMs)),
     kpi("Última ejecución", perf.last ? `${fmtDate(perf.last.at)} · ${perf.last.ok ? "bien" : "falló"} · ${fmtMs(perf.last.ms)}` : "—"),
-    kpi("Gasto total", calls ? (perf.cost.totalUsd === undefined ? NI : fmtCost(perf.cost.totalUsd) + (perf.cost.callsNoCost ? ` (+${perf.cost.callsNoCost} llamadas sin costo informado)` : "")) : "Sin llamadas a la IA", calls > 0 && perf.cost.totalUsd === undefined),
+    kpi("Gasto de corridas", costCell(perf.cost.totalUsd, perf.cost.callsNoCost, calls > 0, perf.cost.estimadoUsd), calls > 0 && perf.cost.totalUsd === undefined),
   );
+  if (usaCreditos) kpis.append(kpi("Higgsfield · créditos cotizados", creditos(perf.cost.creditosHiggs)[0]));
   const chatEl = chatKpi(); if (chatEl) kpis.append(chatEl);
   root.append(kpis);
+  mostrarMetas();
   const costPoints = perf.perRun.flatMap(r => (r.costUsd === undefined ? [] : [{ at: r.at, value: r.costUsd }]));
   const charts = node("div", undefined, "rv-grid");
   const c1 = node("article", undefined, "rv-widget rv-trend"); c1.append(node("h3", "Gasto por ejecución (US$)"), costPoints.length ? trend(costPoints, "US$") : node("p", calls ? "El proveedor no informó el costo de estas ejecuciones." : "Estas ejecuciones no usaron IA.", "help"));
   const c2 = node("article", undefined, "rv-widget rv-trend"); c2.append(node("h3", "Duración por ejecución"), trend(perf.perRun.map(r => ({ at: r.at, value: r.ms / 1000 })), "s"));
-  charts.append(c1, c2); root.append(charts);
+  if (calls) charts.append(c1); charts.append(c2); root.append(charts);
   const sec = (title: string, body: HTMLElement) => { const s = node("section", undefined, "rv-section"); s.append(node("h3", title), body); root.append(s); };
-  sec("Por paso", perfTable(["Paso", "Veces", "Tiempo medio", "Fallos", "Costo"], perf.steps.map(s => [s.title, String(s.count), fmtMs(s.avgMs), String(s.failures), costCell(s.costUsd, s.callsNoCost, s.costUsd !== undefined || s.callsNoCost > 0)]), "Rendimiento por paso"));
+  sec("Por plantilla y versión", perfTable(["Plantilla", "Corridas", "Tiempo medio", "Máximo", "Costo", ...colCreditos],
+    perf.plantillas.map(p => [p.nombre, String(p.corridas), fmtMs(p.ms / p.corridas), fmtMs(p.maxMs), costCell(p.costUsd, p.callsNoCost, p.costUsd !== undefined || p.callsNoCost > 0, p.estimadoUsd), ...creditos(p.creditosHiggs)]), "Rendimiento por plantilla"));
+  const masCostosa = [...perf.steps].filter(s => s.costUsd !== undefined && s.costUsd > 0).sort((a,b) => (b.costUsd ?? 0) - (a.costUsd ?? 0))[0];
+  if (masCostosa) root.append(node("p", "Mayor gasto registrado · " + masCostosa.title + " · " + masCostosa.plantilla + " · " + fmtCost(masCostosa.costUsd), "help"));
+  if (perf.steps.length) sec("Por tarjeta", perfTable(["Tarjeta", "Plantilla · flujo", "Veces", "Tiempo medio", "Máximo", "Fallos", ...(calls ? ["Tokens entrada / salida", "Costo"] : []), ...colCreditos],
+    perf.steps.map(s => [s.title, [s.plantilla, s.ruta].filter(Boolean).join(" · "), String(s.count), fmtMs(s.avgMs), fmtMs(s.maxMs), String(s.failures),
+      ...(calls ? [s.tokensIn === undefined && s.tokensOut === undefined ? "—" : fmtTokens(s.tokensIn) + " / " + fmtTokens(s.tokensOut),
+        costCell(s.costUsd, s.callsNoCost, s.costUsd !== undefined || s.callsNoCost > 0, s.estimadoUsd)] : []), ...creditos(s.creditosHiggs)]), "Tarjetas ordenadas por tiempo medio"));
+  const corridas = [...perf.perRun].sort((a,b) => b.ms - a.ms);
+  sec("Corridas ordenadas por duración", perfTable(["Corrida", "Origen", "Plantilla", "Duración", "Estado", "Costo", ...colCreditos],
+    corridas.map(r => [fmtDate(r.at), r.objetivoDesde ? (metas.find(g => g.startedAt === r.objetivoDesde)?.text ?? r.origen) : r.origen, r.plantilla, fmtMs(r.ms), r.ok ? "Correcta" : "Con observaciones",
+      costCell(r.costUsd, r.callsNoCost, r.costUsd !== undefined || r.callsNoCost > 0, r.estimadoUsd), ...creditos(r.creditosHiggs)]), "Corridas y costo", 0));
   if (perf.models.length) {
     const rows = perf.models.map(m => {
       const pct = node("span", undefined, "rv-pct");
@@ -186,11 +212,11 @@ export function renderPerf(perf: PerfDashboard): HTMLElement {
       else pct.append(node("span", NI, "ni"));
       const name = node("span"); name.append(node("span", `${m.connection} · ${m.model ?? "modelo de la conexión"}`));
       if (m.top) name.append(node("span", "Gasta más", "rv-badge rv-badge-top"));
-      return [name, String(m.calls), fmtTokens(m.input), fmtTokens(m.output), costCell(m.costUsd, m.callsNoCost, true), pct];
+      return [name, String(m.calls), fmtTokens(m.input), fmtTokens(m.output), costCell(m.costUsd, m.callsNoCost, true, m.estimadoUsd), pct];
     });
     sec("Por modelo", perfTable(["Conexión · modelo", "Llamadas", "Tokens de entrada", "Tokens de salida", "Costo", "% del gasto"], rows, "Gasto por modelo", perf.models.findIndex(m => m.top)));
     if (!perf.topModel) root.append(node("p", "Ningún modelo informó costo: no se puede decir cuál gasta más.", "help"));
-  } else root.append(node("p", "Ninguna tarjeta de estas ejecuciones usó un modelo de IA.", "help"));
+  }
   root.append(node("p", `Basado en las últimas ${perf.runs} ejecuciones guardadas (Pradera conserva hasta 30 por bot). Un costo que el proveedor no informa se muestra como «${NI}»: no se cuenta como gratis.`, "help"));
   return root;
 }
@@ -334,8 +360,8 @@ export function mountResultViews(
     if (tab === "result") paintResult();
     else {
       title.textContent = "Dashboard";
-      const runs = opts.runs(botId), key = JSON.stringify(["perf", runs.length, runs[0]?.id, runs[0]?.at, chatSpend]);
-      if (displayed !== key) { displayed = key; perfPanel.replaceChildren(renderPerf(perfDashboard(runs, chatSpend))); }
+      const runs = opts.runs(botId), key = JSON.stringify(["perf", runs.length, runs[0]?.id, runs[0]?.at, chatSpend, bot?.goal?.estado, bot?.goal?.llamadas, bot?.goal?.gastoPlantillas, bot?.goalHistory?.length]);
+      if (displayed !== key) { displayed = key; perfPanel.replaceChildren(renderPerf(perfDashboard(runs, chatSpend), bot)); }
     }
   };
 

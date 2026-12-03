@@ -8,6 +8,7 @@
  */
 import type { Step } from "../src/types";
 import { alcanceRama, esParalelo, luegoDe, ramasDe } from "../src/runner/paralelo";
+import { resultadoPublicacionRun } from "./resultadoPublicacionRun";
 
 type Rec = Record<string, unknown>;
 export interface Pos { x: number; y: number }
@@ -282,6 +283,7 @@ export function haceTexto(iso: string, ahora: number) {
 export function resumenRun(run: RunLike, ahora: number, esUltima = true): { texto: string; fallo?: { id: string; titulo: string; error?: string } } {
   const bad = run.steps.find(x => x.status === "error");
   const fallo = bad ? { id: bad.id, titulo: bad.title || bad.id, error: bad.error } : undefined;
-  const fin = run.ajusteEditorial ? "montaje pendiente de ajustes" : fallo ? `falló en «${fallo.titulo}»` : run.ok === false ? `falló${run.error ? `: ${run.error.slice(0, 80)}` : ""}` : "terminó bien";
+  const editorial = resultadoPublicacionRun(run);
+  const fin = run.ajusteEditorial ? "montaje pendiente de ajustes" : editorial?.etiqueta.toLowerCase() ?? (fallo ? `falló en «${fallo.titulo}»` : run.ok === false ? `falló${run.error ? `: ${run.error.slice(0, 80)}` : ""}` : "terminó bien");
   return { texto: `${esUltima ? "última ejecución" : "ejecución"} ${haceTexto(run.at, ahora)} · tardó ${duracionTexto(run.ms ?? run.steps.reduce((a, x) => a + (x.ms ?? 0), 0))} · ${fin}`, fallo };
 }

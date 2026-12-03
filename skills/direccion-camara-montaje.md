@@ -21,3 +21,10 @@ triggers: paralaje, foco, empuje-dato, dolly-zoom, paneo-inercia, seguimiento, t
 - **Respiro antes del clímax**: una o dos escenas de baja densidad y el golpe más fuerte en el compás siguiente.
 
 Basado en DirectorSKILL (MIT), reescrito.
+
+## Trayectorias y actuación de personajes
+- **Seguimiento lateral**: acompaña pasos o desplazamiento, conserva el lado de avance y el espacio de mirada. **Revelado lateral**: usa un elemento cercano como oclusión inicial, desplázate hasta descubrir al personaje. En 2D es un deslizamiento; la separación de planos es la que produce profundidad.
+- **Órbita**: cambia la perspectiva alrededor de un sujeto volumétrico; usa un arco corto si debe mantener legible su cara. **Giro cenital**: la toma empieza casi vertical y rota alrededor del eje óptico. Úsalo en `capa3d` con un modelo y sin cámara ya asignada, o como instrucción para un generador que acepte una vista inicial cenital. En material 2D, parte de arte ya visto desde arriba.
+- **Dirección de actores**: anota posición inicial, mirada, desplazamiento, contacto con el objeto, reacción y pose de salida por actor. Separa el movimiento del personaje del movimiento de cámara. En diálogo fija primero la voz final y usa sincronización labial en planos con boca visible; alterna esos planos con reacción, manos y ambiente. Da a cada toma una acción clara y guarda el plano de salida para dar continuidad a la toma siguiente.
+
+En [DÁKITI a 0:30](https://www.youtube.com/watch?v=TmKh7lAwnBI&t=30s) el horizonte hace legible la escala; a [1:00](https://www.youtube.com/watch?v=TmKh7lAwnBI&t=60s) la sobreimpresión enlaza rostros y a [2:45](https://www.youtube.com/watch?v=TmKh7lAwnBI&t=165s) el perfil llena el cuadro. En VÆLUNE compara [la consola completa](https://www.youtube.com/watch?v=Nip249hBI8Y&t=4s), [la interpretación con el micrófono como utilería](https://www.youtube.com/watch?v=Nip249hBI8Y&t=23s) y [la coreografía con el escenario como referencia](https://www.youtube.com/watch?v=zh4Q8irWyrg&t=24s).

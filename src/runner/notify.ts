@@ -179,41 +179,44 @@ export class Notifier {
     return { author: c.author, token, version: c.version };
   }
 
-  async linkedinPublish(text: string, media?: string | { image?: string; video?: string; videoTitle?: string; log?: (l: string) => void }): Promise<LinkedInPostResult> {
+  async linkedinPublish(text: string, media?: string | { image?: string; images?: readonly string[]; video?: string; videoTitle?: string; log?: (l: string) => void }): Promise<LinkedInPostResult> {
     if(this.cambiandoLinkedIn)throw new Error("LinkedIn se está conectando o desconectando. Espera a que termine antes de publicar.");
     const o = typeof media === "string" ? { image: media } : media ?? {};
-    const imagePath = o.image, video = o.video;
+    const imagePath = o.image, video = o.video, paths = o.images?.length ? [...o.images] : imagePath ? [imagePath] : [];
+    if (imagePath && o.images?.length || video && paths.length) throw new Error("Usa solo uno de «image», «images» o «video» para LinkedIn.");
+    if (paths.length > 20) throw new Error("LinkedIn admite un máximo de 20 imágenes por publicación.");
     if (video) {
       // elección automática: con la API lista se usa; si no, el error dice las dos salidas
       const lista = await this.linkedinApiLista();
       if (typeof lista === "string") throw new Error(`LinkedIn: ${lista}. Abre Tools y MCP → Canales de aviso → LinkedIn → Conectar LinkedIn. Se conserva el video; al conectar podrás retomar esta tarjeta.`);
-      if (imagePath) throw new Error("Una publicación de LinkedIn lleva un video o una imagen, no los dos: deja solo uno de «video» e «image».");
       return publishLinkedInVideo({ token: lista.token, author: lista.author, version: lista.version, text, video, title: o.videoTitle, base: this.linkedinBase, log: o.log, ...this.linkedinTiming });
     }
     const c = this.config.linkedin, token = await this.ctx.secrets.get(this.key("linkedin"));
     if (!c) throw new Error("LinkedIn no está configurado: Tools y MCP → Canales de aviso");
     const fs = await import("node:fs/promises"), path = await import("node:path");
-    const image = imagePath ? await fs.readFile(imagePath) : undefined;
+    const images = await Promise.all(paths.map(f => fs.readFile(f)));
     if (c.mode === "webhook") {
+      if (paths.length > 1) throw new Error("El envío de varias imágenes requiere la conexión oficial de LinkedIn.");
+      const image = images[0];
       if (!c.url) throw new Error("Falta la URL del webhook de LinkedIn");
       const res = await fetch(c.url, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ text, ...(image ? { imageBase64: image.toString("base64"), imageName: path.basename(imagePath!) } : {}) }) });
+        body: JSON.stringify({ text, ...(image ? { imageBase64: image.toString("base64"), imageName: path.basename(paths[0]) } : {}) }) });
       if (!res.ok) throw new Error(`El webhook de LinkedIn respondió ${res.status}: ${scrub((await res.text()).slice(0, 240), token)}`);
       return { id: "", mensaje: "Publicación enviada al webhook de LinkedIn" };
     }
     if (!c.author) throw new Error("Falta el URN del autor de LinkedIn (urn:li:person:… o urn:li:organization:…)");
     if (!token) throw new Error("Falta el token de LinkedIn: Tools y MCP → Canales de aviso → Token");
     const headers = linkedinHeaders(token, c.version), base = this.linkedinBase;
-    let imageUrn: string | undefined;
-    if (image) {
+    const imageUrns: string[] = [];
+    for (const image of images) {
       const init = await fetch(`${base}/rest/images?action=initializeUpload`, { method: "POST", headers, body: JSON.stringify({ initializeUploadRequest: { owner: c.author } }) });
       const ij = await init.json().catch(() => ({})) as { value?: { uploadUrl?: string; image?: string }; message?: string };
-      if (!init.ok || !ij.value?.uploadUrl) throw new Error(`LinkedIn no aceptó la imagen (${init.status}): ${scrub(ij.message ?? "", token)}`);
+      if (!init.ok || !ij.value?.uploadUrl || !ij.value.image?.startsWith("urn:li:image:")) throw new Error(`LinkedIn no aceptó la imagen (${init.status}): ${scrub(ij.message ?? "", token)}`);
       const up = await fetch(ij.value.uploadUrl, { method: "PUT", headers: { authorization: `Bearer ${token}` }, body: new Uint8Array(image) });
       if (!up.ok) throw new Error(`LinkedIn rechazó la subida de la imagen (${up.status})`);
-      imageUrn = ij.value.image;
+      imageUrns.push(ij.value.image);
     }
-    const res = await fetch(`${base}/rest/posts`, { method: "POST", headers, body: JSON.stringify(buildLinkedInPost(c.author, text, imageUrn)) });
+    const res = await fetch(`${base}/rest/posts`, { method: "POST", headers, body: JSON.stringify(buildLinkedInPost(c.author, text, imageUrns.length > 1 ? imageUrns : imageUrns[0])) });
     if (!res.ok) throw new Error(`LinkedIn respondió ${res.status}: ${scrub((await res.text()).slice(0, 300), token)}`);
     const id = res.headers.get("x-restli-id") ?? "";
     return { id, url: id ? `https://www.linkedin.com/feed/update/${id}/` : undefined, mensaje: `Publicado en LinkedIn${id ? ` (${id})` : ""}` };

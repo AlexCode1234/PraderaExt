@@ -135,7 +135,10 @@ export async function runToolLoop(d: LoopDeps): Promise<{ text: string; trace: L
     trace.connection = r.connection; if (r.connectionName) trace.connectionName = r.connectionName; if (r.model) trace.model = r.model;
     trace.tokens = sumUsage(trace.tokens, r.tokens); const c = sumCost(trace.costUsd, r.costUsd); if (c !== undefined) trace.costUsd = c; else delete trace.costUsd;
     if (!trace.tokens) delete trace.tokens;
-    turns.push({ prompt, response: r.text, tokens: r.tokens, costUsd: r.costUsd, ms: r.ms });
+    turns.push({ connection: r.connection, connectionName: r.connectionName, model: r.model, costoEstimado: r.costoEstimado, modelos: r.modelos,
+      prompt, response: r.text, tokens: r.tokens, costUsd: r.costUsd, ms: r.ms });
+    if (r.skills?.length) trace.skills = [...new Set([...(trace.skills ?? []), ...r.skills])];
+    if (r.tools?.length) calls.push(...r.tools);
     trace.response = r.text; finish();
     const p = parseToolCall(r.text);
     if (p.kind === "final") return { text: p.text, trace };

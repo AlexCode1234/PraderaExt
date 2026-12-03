@@ -67,7 +67,7 @@ export function llmForLevel(t: LlmTrace | undefined, secrets: readonly string[],
   if (!t || level === "apagado") return undefined;
   const m = (s?: string, n: number = LIMITS.prompt) => (s === undefined ? undefined : clip(mask(s, secrets), n));
   const tools: LlmToolCall[] | undefined = t.tools?.slice(0, LIMITS.tools).map(c => ({ ...c, args: m(c.args, 500), result: level === "basico" ? undefined : m(c.result, 1000), error: m(c.error, 300) }));
-  const base: LlmTrace = { connection: t.connection, ...(t.connectionName ? { connectionName: t.connectionName } : {}), ...(t.model ? { model: t.model } : {}), ms: t.ms, ...(t.tokens ? { tokens: t.tokens } : {}), ...(typeof t.costUsd === "number" ? { costUsd: t.costUsd } : {}), ...(t.rounds ? { rounds: t.rounds } : {}), ...(tools?.length ? { tools } : {}) };
+  const base: LlmTrace = { connection: t.connection, ...(t.connectionName ? { connectionName: t.connectionName } : {}), ...(t.model ? { model: t.model } : {}), ms: t.ms, ...(t.tokens ? { tokens: t.tokens } : {}), ...(typeof t.costUsd === "number" ? { costUsd: t.costUsd, ...(t.costoEstimado ? { costoEstimado: true } : {}) } : {}), ...(t.skills ? { skills: t.skills } : {}), ...(t.rounds ? { rounds: t.rounds } : {}), ...(tools?.length ? { tools } : {}) };
   if (level === "basico") { if (base.tools) base.tools = base.tools.map(c => ({ ...c, args: undefined })); return base; }
   const turns = t.turns && t.turns.length > 1 ? t.turns.map(u => ({ ...u, prompt: m(u.prompt, 6000), response: m(u.response, 6000) })) : undefined;
   return { ...base, ...(t.system ? { system: m(t.system) } : {}), ...(t.prompt !== undefined ? { prompt: m(t.prompt) } : {}), ...(t.response !== undefined ? { response: m(t.response) } : {}), ...(turns ? { turns } : {}) };

@@ -10,7 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HiggsCliError, perfilGen, type HiggsCli, type Params, type ResultadoGen, type TipoGen } from "../higgsCli";
-import type { PlanEditorial, PlanEscena, TemaCanal } from "./editorialGuion";
+import { CAMARA_GENERADA, type PlanEditorial, type PlanEscena, type TemaCanal } from "./editorialGuion";
 import type { Clip } from "./editorialMaterial";
 
 export const MAX_GENERADOS = 2;
@@ -39,7 +39,11 @@ export function estiloDelCanal(t: Pick<TemaCanal, "colores" | "nombre">): string
 }
 const limpiarToma = (t: unknown): string => String(t ?? "").replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
 export const promptImagen = (toma: string, t: Pick<TemaCanal, "colores" | "nombre">): string => `${limpiarToma(toma)}. ${estiloDelCanal(t)}. Vertical 9:16 frame, one clear subject, shallow depth of field. No text, no letters, no numbers, no logos, no watermark, no captions.`;
-export const promptClip = (toma: string, t: Pick<TemaCanal, "colores" | "nombre">): string => `${limpiarToma(toma)}. Slow cinematic push-in, the subject moves naturally, stable camera, a single continuous shot. ${estiloDelCanal(t)}. No text, no subtitles, no logos, no watermark.`;
+export const promptClip = (toma: string, t: Pick<TemaCanal, "colores" | "nombre">, camara?: unknown): string => {
+  const c = typeof camara === "string" && Object.prototype.hasOwnProperty.call(CAMARA_GENERADA, camara)
+    ? CAMARA_GENERADA[camara as keyof typeof CAMARA_GENERADA] : CAMARA_GENERADA.fija;
+  return `${limpiarToma(toma)}. ${c} A single continuous shot; preserve the subject identity and natural motion. ${estiloDelCanal(t)}. No text, no subtitles, no logos, no watermark.`;
+};
 
 // ---------- plan: qué escenas quedan como «generado»
 const vozPlana = (voz: string): string => voz.split(/\s+/).filter(Boolean).map(w => w.replace(/#\w*/, "").split("|")[0].replace(/_/g, " ")).join(" ");
@@ -110,7 +114,7 @@ export async function producirGenerados(plan: PlanEditorial, d: DepsGenerado): P
     let movimiento: "clip" | "camara" = "camara", clip: Clip | undefined;
     if (quiereClip) {
       try {
-        const v = await conCache(d.cli, "video", vid.modelo, { prompt: promptClip(toma, d.tema), ...vid.params }, { carpeta: d.carpeta, nombre: `${base}-clip`, imagenInicio: imagen.id });
+        const v = await conCache(d.cli, "video", vid.modelo, { prompt: promptClip(toma, d.tema, e.visual.p?.camara), ...vid.params }, { carpeta: d.carpeta, nombre: `${base}-clip`, imagenInicio: imagen.id });
         usos.push({ escena: e.id, tipo: "video", modelo: v.modelo, creditos: v.creditos, segundos: v.segundos, id: v.id, archivo: v.archivo, ...(v.reusado ? { reusado: true } : {}) });
         const c = await cuadros(v.archivo, { fps: FPS_CLIP, ancho: ANCHO_CLIP }); clip = { fps: FPS_CLIP, w: c.w, h: c.h, segundos: c.segundos, cuadros: c.cuadros }; movimiento = "clip";
       } catch (x) { const m = `el clip no se generó (${x instanceof HiggsCliError ? x.message : (x as Error).message}); se usa la imagen con movimiento de cámara`; omitidas.push(`${n}: ${m}`); obs.push(`${n}: ${m}`); }

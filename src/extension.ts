@@ -1,5 +1,5 @@
 import { configurarRedes } from "./runner/configurarRedes";
-import { actualizarLeccionesLunita, actualizarDireccionLunita, actualizarSuministroLunita, actualizarFuenteLunita } from "./leccionesLunita";
+import { actualizarLeccionesLunita, actualizarDireccionLunita, actualizarSuministroLunita, actualizarFuenteLunita, actualizarNoticiasLunita, actualizarLaminasLunita } from "./leccionesLunita";
 import { destinoPorDefecto } from "./archivarPublicaciones";
 import { planMigracionCadencia, MIGRACION_CADENCIA_HECHA, MIGRACION_CADENCIA_REPARADA, MIGRACION_CADENCIA_REPARADA_V2 } from "./cadencia";
 import { reaplicarEditorialTuCanal, actualizarEditorialTuCanal, PLANTILLAS_DE_IDEA } from "./editorialTuCanal";
@@ -71,6 +71,10 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // el post de lunita cierra con «Fuente: <url>»; la ficha interna de verificación queda en el .md de la corrida
   const lunitaFuente = store.template("lunita-ia-explicada"), fuente = lunitaFuente && actualizarFuenteLunita(lunitaFuente);
   if (fuente) await store.upsertTemplate(fuente);
+  const lunitaNoticias = store.template("lunita-ia-explicada"), noticias = lunitaNoticias && actualizarNoticiasLunita(lunitaNoticias);
+  if (noticias) await store.upsertTemplate(noticias);
+  const lunitaLaminas = store.template("lunita-ia-explicada"), laminas = lunitaLaminas && actualizarLaminasLunita(lunitaLaminas);
+  if (laminas) await store.upsertTemplate(laminas);
   const homura = store.template("video-diario-tecnologia");
   const distribuida = homura && distribuirHomura(homura);
   if (distribuida) await store.upsertTemplate(distribuida);
@@ -83,7 +87,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
   const reaplicarPlantillas = async () => { for (const l of await reaplicarEditorialTuCanal(store, await deFabrica())) out.appendLine(`[plantillas] ${l}`);
     // las copias propias de los bots siguen a su plantilla de origen: la idéntica vuelve a la original; las demás reciben las mismas actualizaciones en lo que la persona no tocó
     for (const l of await repararCopiasIdenticas(store)) out.appendLine(`[plantillas] ${l}`);
-    for (const l of await migrarCopias(store, [actualizarLeccionesLunita, actualizarDireccionLunita, actualizarSuministroLunita, actualizarFuenteLunita, distribuirHomura, actualizarTallerBruno, actualizarEditorialTuCanal])) out.appendLine(`[plantillas] ${l}`); };
+    for (const l of await migrarCopias(store, [actualizarLeccionesLunita, actualizarDireccionLunita, actualizarSuministroLunita, actualizarFuenteLunita, actualizarNoticiasLunita, actualizarLaminasLunita, distribuirHomura, actualizarTallerBruno, actualizarEditorialTuCanal])) out.appendLine(`[plantillas] ${l}`); };
   await reaplicarPlantillas();
   for (const c of await store.repararBots()) out.appendLine(`[bots] id repetido: «${c.nombre}» recibió el id ${c.a}`);   // dos bots con el mismo id se veían como uno solo en la escena
   for (const c of await store.repararPosiciones()) out.appendLine(`[bots] «${c.nombre}» estaba encima de otro bot: pasó a ${c.a.map(n => n.toFixed(1)).join(", ")}`);

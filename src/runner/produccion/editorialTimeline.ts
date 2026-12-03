@@ -32,7 +32,7 @@ export function subGolpes(ws: PalabraT[], G: number[], ini: number, fin: number)
 }
 const norm = (s: string) => s.toLowerCase().replace(/[.,;:!?¿¡«»"]/g, "");
 
-export function armarTimeline(plan: PlanEditorial, tema: TemaCanal, palabras: PalabraT[], duracionVoz: number, o: { semilla: string; previa?: VisualId[]; pie: string; fecha: string; rotuloLab?: string }): { datos: DatosHtml; observaciones: string[] } {
+export function armarTimeline(plan: PlanEditorial, tema: TemaCanal, palabras: PalabraT[], duracionVoz: number, o: { semilla: string; previa?: VisualId[]; pie: string; fecha: string; rotuloLab?: string; rotulosExternos?: ReadonlyMap<string, string> }): { datos: DatosHtml; observaciones: string[] } {
   const obs: string[] = [], fin = Math.max(duracionVoz + 0.3, palabras.at(-1)?.fin ?? 0) , duration = Math.round((fin + COLA) * 1000) / 1000;
   const compos = elegirCompos(plan.escenas, o.semilla), trans = elegirTransiciones(plan.escenas, o.semilla), beats: DatosHtml["beats"] = [];
   const escenas: EscenaHtml[] = plan.escenas.map((e: PlanEscena, i) => {
@@ -52,7 +52,8 @@ export function armarTimeline(plan: PlanEditorial, tema: TemaCanal, palabras: Pa
     const keys: EscenaHtml["camara"] = [{ t: start, fx: .5, fy: .5, z: 1 }];
     cam.forEach((k, j) => { const g0 = (G[Math.min(k.golpe, G.length - 1)] ?? start + 1) - ADELANTO, sig = cam[j + 1] ? (G[Math.min(cam[j + 1].golpe, G.length - 1)] ?? g0 + 3) - ADELANTO : end, d = Math.max(.25, Math.min(CAMARA_D, (sig - g0) * .85)), prev = keys.at(-1)!; keys.push({ t: Math.max(prev.t + .05, g0 + d), fx: k.fx, fy: k.fy, z: k.z, d }); });
     const last = keys.at(-1)!; keys.push({ t: end, fx: last.fx, fy: last.fy, z: Math.round((last.z + .01) * 1000) / 1000, d: Math.max(.6, end - last.t) });
-    return { id: e.id, start, end, compo: compos[i], antetitulo: e.antetitulo, titular: e.titular.filter(Boolean), enfasis: e.enfasis ?? "", enfasisT, ...(e.lab && o.rotuloLab ? { rotulo: o.rotuloLab } : {}), visual: e.visual.tipo === "dato" && datoFijo(e.visual.p) !== undefined ? { ...e.visual, p: { ...e.visual.p, fijo: datoFijo(e.visual.p) } } : e.visual, G, M, camara: keys, transicion: trans[i], voz: ws.map(w => w.texto).join(" ") };
+    const rotulo = e.lab && o.rotuloLab ? o.rotuloLab : e.visual.tipo === "generado" ? "RECREACIÓN VISUAL" : o.rotulosExternos?.get(e.fuenteVisual ?? "");
+    return { id: e.id, start, end, compo: compos[i], antetitulo: e.antetitulo, titular: e.titular.filter(Boolean), enfasis: e.enfasis ?? "", enfasisT, ...(rotulo ? { rotulo } : {}), visual: e.visual.tipo === "dato" && datoFijo(e.visual.p) !== undefined ? { ...e.visual, p: { ...e.visual.p, fijo: datoFijo(e.visual.p) } } : e.visual, G, M, camara: keys, transicion: trans[i], voz: ws.map(w => w.texto).join(" ") };
   });
   // subtítulos: trozos cortos de una línea (≤26 letras), palabra activa resaltada; cortan en puntuación y al cambiar de escena
   const chunks: PalabraT[][] = []; let cur: PalabraT[] = [];

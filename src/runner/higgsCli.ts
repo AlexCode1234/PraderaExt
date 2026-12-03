@@ -72,7 +72,9 @@ export function sinSecretos(t: unknown): string {
     .replace(/https?:\/\/\S+/gi, "<url>").replace(/\s+/g, " ").trim();
 }
 /** Arma los argumentos de `generate …`: arreglo, nunca cadena. Los nombres de parámetro se validan (no se cuela una bandera) y los valores van tal cual, con comillas, `&` o saltos de línea. */
-export function armarArgs(base: string[], params: Params, imagenInicio?: string, extra: string[] = []): string[] {
+export interface ReferenciasHiggs { imagenInicio?: string; imagenFin?: string; referenciasImagen?: string[]; referenciasVideo?: string[]; referenciasAudio?: string[] }
+
+export function armarArgs(base: string[], params: Params, imagenInicio?: string, extra: string[] = [], referencias?: ReferenciasHiggs): string[] {
   const a = [...base];
   for (const [k, v] of Object.entries(params)) {
     if (v === undefined) continue;
@@ -80,6 +82,10 @@ export function armarArgs(base: string[], params: Params, imagenInicio?: string,
     a.push(`--${k}`, typeof v === "boolean" ? (v ? "true" : "false") : String(v));
   }
   if (imagenInicio !== undefined && imagenInicio !== "") a.push("--start-image", imagenInicio);
+  if (referencias?.imagenFin) a.push("--end-image", referencias.imagenFin);
+  for (const f of referencias?.referenciasImagen ?? []) a.push("--image-references", f);
+  for (const f of referencias?.referenciasVideo ?? []) a.push("--video-references", f);
+  for (const f of referencias?.referenciasAudio ?? []) a.push("--audio-references", f);
   return [...a, ...extra];
 }
 
@@ -117,18 +123,20 @@ export function ajustar(c: Control, reservado: number, real: number): string | u
 
 // ---------- adaptador
 export interface DepsCli {
+  anotarTrabajo?: (trabajo: RegistroGasto) => void;
   ejecutar: Ejecutor; entorno: EntornoBin;
   /** Descarga del resultado (https público, sin credenciales). */ fetch: HiggsFetch; escribir(ruta: string, bytes: Uint8Array): Promise<void>;
   /** Contador y topes; sin él no hay tope (solo pruebas). */ control?: Control;
   log?: (t: string) => void; ahora?: () => number; dormir?: (ms: number) => Promise<void>;
 }
 export interface Disponible { ok: boolean; motivo?: string; saldo?: number; plan?: string }
-export interface OpcionesGen { /** Id de un trabajo anterior o ruta local: el clip parte de esa imagen. */ imagenInicio?: string; /** Carpeta de la corrida donde se guarda el archivo. */ carpeta: string; /** Nombre sin extensión. */ nombre: string; esperaMs?: number; /** «el clip», «la imagen»…: va en el motivo de lo omitido. */ rotulo?: string }
+export interface OpcionesGen extends ReferenciasHiggs { /** Carpeta de la corrida donde se guarda el archivo. */ carpeta: string; /** Nombre sin extensión. */ nombre: string; esperaMs?: number; /** «el clip», «la imagen»…: va en el motivo de lo omitido. */ rotulo?: string }
 export interface ResultadoGen { archivo: string; creditos: number; segundos: number; modelo: string; id: string }
 export interface HiggsCli {
   disponible(): Promise<Disponible>; saldo(): Promise<number>;
-  costo(tipo: TipoGen, modelo: string, params?: Params, o?: { imagenInicio?: string }): Promise<number>;
+  costo(tipo: TipoGen, modelo: string, params?: Params, o?: ReferenciasHiggs): Promise<number>;
   generar(tipo: TipoGen, modelo: string, params: Params, o: OpcionesGen): Promise<ResultadoGen>;
+  recuperar?(id: string, archivo: string): Promise<void>;
 }
 const ARTICULO: Record<TipoGen, string> = { imagen: "la imagen", video: "el clip", voz: "la voz", musica: "la música" };
 const EXT: Record<TipoGen, string> = { imagen: ".png", video: ".mp4", voz: ".mp3", musica: ".mp3" };
@@ -144,7 +152,7 @@ export function crearHiggsCli(d: DepsCli): HiggsCli {
   const falla = (r: ResProc): { e: HiggsCliError; previo: boolean } => {
     const t = sinSecretos(`${r.error} ${r.salida}`).slice(0, 240);
     if (r.agotado) return { e: new HiggsCliError("tiempo", "Higgsfield no terminó a tiempo y se dejó de esperar (el trabajo puede seguir generándose y cobrarse: revisa `higgsfield generate list`)."), previo: false };
-    if (/not (logged|signed) in|log ?in|unauthori[sz]ed|auth login|token (is )?expired/i.test(t)) return { e: new HiggsCliError("sin_sesion", MSG_INSTALAR), previo: true };
+    if (/not (logged|signed) in|log ?in\b|unauthori[sz]ed|auth login|token (is )?expired/i.test(t)) return { e: new HiggsCliError("sin_sesion", MSG_INSTALAR), previo: true };
     if (/workspace/i.test(t)) return { e: new HiggsCliError("sin_espacio", MSG_ESPACIO), previo: true };
     if (/insufficient|not enough|out of credits|no credits|balance/i.test(t)) return { e: new HiggsCliError("saldo", `A Higgsfield no le quedan créditos para esto (${t}).`), previo: true };
     if (/nsfw|moderation|content policy|blocked|forbidden content|safety/i.test(t)) return { e: new HiggsCliError("contenido", `Higgsfield rechazó el contenido (${t}). Cambia el pedido; no se puede forzar.`), previo: false };
@@ -167,15 +175,15 @@ export function crearHiggsCli(d: DepsCli): HiggsCli {
     const r = await correr(["account", "status", "--json"], 30_000); if (r.codigo !== 0) throw falla(r).e;
     const s = num((json(r.salida) as { credits?: unknown } | undefined)?.credits); if (s === undefined) throw new HiggsCliError("fallo", "Higgsfield no informó el saldo."); return s;
   };
-  const costo = async (_tipo: TipoGen, modelo: string, params: Params = {}, o: { imagenInicio?: string } = {}): Promise<number> => {
+  const costo = async (_tipo: TipoGen, modelo: string, params: Params = {}, o: ReferenciasHiggs = {}): Promise<number> => {
     if (!/^[a-z0-9][a-z0-9_.-]*$/i.test(modelo)) throw new HiggsCliError("parametros", `El modelo «${sinSecretos(modelo).slice(0, 40)}» no es válido.`);
-    const r = await correr(armarArgs(["generate", "cost", modelo], params, o.imagenInicio, ["--json"]), 60_000); if (r.codigo !== 0) throw falla(r).e;
+    const r = await correr(armarArgs(["generate", "cost", modelo], params, o.imagenInicio, ["--json"], o), 60_000); if (r.codigo !== 0) throw falla(r).e;
     const c = num((json(r.salida) as { credits?: unknown } | undefined)?.credits); if (c === undefined || c < 0) throw new HiggsCliError("fallo", "Higgsfield no informó el costo."); return c;
   };
   const generar = async (tipo: TipoGen, modelo: string, params: Params, o: OpcionesGen): Promise<ResultadoGen> => {
     const rotulo = o.rotulo ?? ARTICULO[tipo], c = d.control;
     if (!/^[a-z0-9][a-z0-9_.-]*$/i.test(modelo)) throw new HiggsCliError("parametros", `El modelo «${sinSecretos(modelo).slice(0, 40)}» no es válido.`);
-    const args = armarArgs(["generate", "create", modelo], params, o.imagenInicio, ["--wait", "--wait-timeout", `${Math.max(1, Math.ceil((o.esperaMs ?? CLI_ESPERA_MS) / 60_000))}m`, "--json"]);
+    const args = armarArgs(["generate", "create", modelo], params, o.imagenInicio, ["--wait", "--wait-timeout", `${Math.max(1, Math.ceil((o.esperaMs ?? CLI_ESPERA_MS) / 60_000))}m`, "--json"], o);
     // 1) RESERVA SÍNCRONA con el precio previo, antes de la primera espera: N ramas a la vez no pueden pasarse del tope. Si el precio previo (conservador) no cabe, se mira el costo
     //    real (gratis) y se reserva ESE de forma atómica (comprobar + sumar sin espera en medio): un modelo desconocido no se omite por una estimación alta.
     let reservado = precioPrevio(tipo, modelo, params), real: number | undefined;
@@ -183,7 +191,7 @@ export function crearHiggsCli(d: DepsCli): HiggsCli {
     if (c) {
       const motivo = reservar(c, reservado);
       if (motivo) {
-        try { real = await costo(tipo, modelo, params, { imagenInicio: o.imagenInicio }); } catch { omitir(motivo); }
+        try { real = await costo(tipo, modelo, params, o); } catch { omitir(motivo); }
         const m2 = reservar(c, real!); if (m2) omitir(m2);
         reservado = real!;
       }
@@ -192,7 +200,7 @@ export function crearHiggsCli(d: DepsCli): HiggsCli {
     try {
       // 2) costo real (gratis, no crea trabajo) y ajuste de la reserva
       if (real === undefined) {
-        real = await costo(tipo, modelo, params, { imagenInicio: o.imagenInicio });
+        real = await costo(tipo, modelo, params, o);
         if (c) { const m = ajustar(c, reservado, real); if (m) omitir(m); }
         reservado = real;
       }
@@ -204,12 +212,13 @@ export function crearHiggsCli(d: DepsCli): HiggsCli {
       const st = String(tr?.status ?? "");
       if (st && st !== "completed") { const f = /nsfw|moderat/i.test(st) ? "contenido" : "fallo"; throw new HiggsCliError(f, f === "contenido" ? "Higgsfield rechazó el contenido: cambia el pedido; no se puede forzar." : `Higgsfield dejó el trabajo en estado «${sinSecretos(st).slice(0, 30)}».`, id || undefined); }
       if (typeof tr?.result_url !== "string" || !tr.result_url) throw new HiggsCliError("fallo", "Higgsfield terminó pero no entregó el resultado.", id || undefined);
+      const segundos = Math.round((ahora() - t0) / 1000);
+      d.anotarTrabajo?.({ tipo, modelo, creditos: real, segundos, id });
       // 4) descarga (lo único que se reintenta: la generación ya está pagada)
       let bytes: Uint8Array;
       try { bytes = await descargarClip({ llave: {}, fetch: d.fetch, ...(d.dormir ? { dormir: d.dormir } : {}) }, tr.result_url); }
       catch (e) { throw new HiggsCliError("descarga", `No pude bajar ${rotulo} generado (ya está cobrado; sigue en tu cuenta de Higgsfield, id ${id}): ${sinSecretos((e as Error).message).slice(0, 140)}`, id); }
       const archivo = nodePath.join(o.carpeta, o.nombre + EXT[tipo]); await d.escribir(archivo, bytes);
-      const segundos = Math.round((ahora() - t0) / 1000);
       let sd: number | undefined; try { sd = await saldo(); } catch { /* el saldo es informativo */ }
       const gasto: RegistroGasto = { tipo, modelo, creditos: real, segundos, id, ...(sd !== undefined ? { saldo: sd } : {}) };
       c?.gasto.gastos.push(gasto);
@@ -222,5 +231,14 @@ export function crearHiggsCli(d: DepsCli): HiggsCli {
       throw e;
     }
   };
-  return { disponible, saldo, costo, generar };
+  const recuperar = async (id: string, archivo: string): Promise<void> => {
+    if (!/^[a-z0-9-]{8,80}$/i.test(id)) throw new HiggsCliError("parametros", "El id de Higgsfield no es válido.");
+    const r = await correr(["generate", "get", id, "--json"], 30_000);
+    if (r.codigo !== 0) throw falla(r).e;
+    const respuesta = json(r.salida);
+    const trabajo = (Array.isArray(respuesta) ? respuesta[0] : respuesta) as { status?: string; result_url?: string } | undefined;
+    if (trabajo?.status !== "completed" || !trabajo.result_url) throw new HiggsCliError("fallo", "Higgsfield todavía no entregó la salida del trabajo guardado.", id);
+    await d.escribir(archivo, await descargarClip({ llave: {}, fetch: d.fetch }, trabajo.result_url));
+  };
+  return { disponible, saldo, costo, generar, recuperar };
 }

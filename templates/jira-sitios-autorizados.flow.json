@@ -1,0 +1,33 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "jira-sitios-autorizados",
+  "name": "Jira · Confirmar sitios autorizados",
+  "version": 1,
+  "description": "Comprueba qué sitios expone la sesión de Atlassian Rovo antes de automatizar incidencias. Requiere el preset jira-rovo y autorización.",
+  "categoria": "Automatización",
+  "subcategoria": "Operación empresarial",
+  "steps": [
+    {
+      "id": "inicio",
+      "title": "Ejecutar a pedido",
+      "kind": "trigger",
+      "trigger": "manual"
+    },
+    {
+      "id": "consulta",
+      "title": "Consultar jira-rovo",
+      "kind": "mcp",
+      "server": "jira-rovo",
+      "tool": "getAccessibleAtlassianResources",
+      "args": {},
+      "saveAs": "consulta"
+    },
+    {
+      "id": "resultado",
+      "title": "Mostrar resultado en Pradera",
+      "kind": "notify",
+      "channel": "ide",
+      "message": "Sitios autorizados · {{steps.consulta}}"
+    }
+  ]
+}

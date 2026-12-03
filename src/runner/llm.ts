@@ -4,12 +4,15 @@ import * as fs from "node:fs/promises";
 import { accessSync, constants } from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
+import { herramientaCodex, parsearCodex } from "./telemetriaCodex";
+import type { LlmToolCall } from "../types";
+import { costoImagenOpenAI, costoMedio, costoTarifado, type TarifaIA, type TarifaMedio } from "../tarifasIA";
 import type { AgenteVista, ClaseFallo, Connection, ConnectionInfo, ConnModel, EngineId, EstadoConexion, IngresoVista, LlmUsage, PruebaConexion } from "../types";
 import { IngresoCli, type DepsIngreso } from "./ingreso";
 import { USOS, NOMBRE_USO, HERRAMIENTAS_PRADERA, argsCli, capsDeAyuda, escribirConfigMcp, escribirTemporal, modoDeConexion, necesitaMcp, perfilEfectivo, ENV_LIMPIO, CODEX_SIN_VIVO, type Aislamiento, type CapsAyuda, type PerfilAgente, type PerfilEditable, type ProveedorHerramientas, type ServidorMcpExterno, type UsoPerfil } from "./perfilAgente";
 import { GestorVivos, ErrorTurno, lanzarCli, imagenDeProceso, memoriaDeProcesos, type EspecVivo, type VistaVivo } from "./cliVivo";
 import { createHash } from "node:crypto";
-import { ELEVEN_BASE, elevenVoz, elevenVoces, elevenSfx, elevenMusica, elevenPartitura, elevenTranscribir, elevenProbar, limpiar, type ElevenCfg, type InterpretacionEleven, type Transcripcion } from "./eleven";
+import { ELEVEN_BASE, ELEVEN_MODELO, elevenVoz, elevenVoces, elevenSfx, elevenMusica, elevenPartitura, elevenTranscribir, elevenProbar, limpiar, type ElevenCfg, type InterpretacionEleven, type Transcripcion } from "./eleven";
 import { tapar, comprobarDestino, tipoDeLlave } from "./llaves";
 import { aModelosConexion, archivosImagenLocal, detectarRuntimes, ErrorHttpLocal, listarCompatible, listarOllama, runtimeDe, sugerirConexiones, type RuntimeDetectado } from "./locales";
 import { guardarVozNombrada, resolverIdVoz, vocesDisponibles } from "../voces";
@@ -75,7 +78,7 @@ const MODELOS_FABRICA: Record<string, ConnModel[]> = {
 const nn = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
 const usageOf = (u: LlmUsage): LlmUsage | undefined => { const o: LlmUsage = {}; for (const k of ["input", "output", "cacheRead", "cacheWrite"] as const) if (u[k] !== undefined) o[k] = u[k]; return Object.keys(o).length ? o : undefined; };
 /** Respuesta de `claude -p --output-format json`: el texto, los tokens (entrada, salida, caché leída y escrita), el costo y el modelo. Si no es ese JSON, el texto tal cual y sin números. */
-export function parseClaudeResult(s: string): { text: string; tokens?: LlmUsage; costUsd?: number; model?: string } {
+export function parseClaudeResult(s: string): Pick<LlmResult, "text" | "tokens" | "costUsd" | "model" | "modelos"> {
   let j: Record<string, unknown>;
   try { const p = JSON.parse(s); if (!p || typeof p !== "object" || Array.isArray(p)) return { text: s }; j = p as Record<string, unknown>; } catch { return { text: s }; }
   const text = String(j.result ?? j.content ?? s);
@@ -88,9 +91,14 @@ export function parseClaudeResult(s: string): { text: string; tokens?: LlmUsage;
     if (!tokens) tokens = alt;
     else if (alt) { const mx = (a?: number, b?: number) => (a === undefined ? b : b === undefined ? a : Math.max(a, b)); tokens = usageOf({ input: mx(tokens.input, alt.input), output: mx(tokens.output, alt.output), cacheRead: mx(tokens.cacheRead, alt.cacheRead), cacheWrite: mx(tokens.cacheWrite, alt.cacheWrite) }); }
   }
+  const modelos = models.length > 1 ? models.map(model => {
+    const m = mu[model];
+    return { model, tokens: usageOf({ input: nn(m?.inputTokens), output: nn(m?.outputTokens),
+      cacheRead: nn(m?.cacheReadInputTokens), cacheWrite: nn(m?.cacheCreationInputTokens) }), costUsd: nn(m?.costUSD) };
+  }) : undefined;
   const modelCosts = models.map(m => nn(mu[m]?.costUSD)).filter((x): x is number => x !== undefined);
   const costUsd = nn(j.total_cost_usd) ?? nn(j.cost_usd) ?? (modelCosts.length ? modelCosts.reduce((a, b) => a + b, 0) : undefined);
-  return { text, ...(tokens ? { tokens } : {}), ...(costUsd !== undefined ? { costUsd } : {}), ...(models.length ? { model: models[0] } : typeof j.model === "string" ? { model: j.model } : {}) };
+  return { text, ...(tokens ? { tokens } : {}), ...(costUsd !== undefined ? { costUsd } : {}), ...(modelos ? { modelos } : models.length ? { model: models[0] } : typeof j.model === "string" ? { model: j.model } : {}) };
 }
 /** `usage` de la API de Anthropic (el input NO incluye la caché). */
 export const usageFromAnthropic = (u: unknown): LlmUsage | undefined => { const x = (u ?? {}) as Record<string, unknown>; return usageOf({ input: nn(x.input_tokens), output: nn(x.output_tokens), cacheRead: nn(x.cache_read_input_tokens), cacheWrite: nn(x.cache_creation_input_tokens) }); };
@@ -105,7 +113,7 @@ export function usageFromOpenAI(u: unknown, top?: Record<string, unknown>): LlmU
 }
 
 /** Lo que devuelve una llamada a la IA, con su medición. `tokens` y `costUsd` solo existen si el proveedor los informó. */
-export interface LlmResult { text: string; connection: string; connectionName?: string; model?: string; tokens?: LlmUsage; costUsd?: number; ms: number; /** 0.23.0: la llamada tuvo las herramientas de Pradera (si no, el agente usa los bloques de texto). */ herramientas?: boolean; /** Modo de aislamiento con el que corrió (puede ser otro que el elegido si al programa le faltaba una opción). */ modo?: Aislamiento; /** Origen del proceso: uno por llamada, uno vivo, la reserva… */ proceso?: string; avisos?: string[] }
+export interface LlmResult { text: string; connection: string; connectionName?: string; model?: string; tokens?: LlmUsage; costUsd?: number; costoEstimado?: boolean; modelos?: import("../types").UsoModeloIA[]; skills?: string[]; tools?: LlmToolCall[]; ms: number; /** 0.23.0: la llamada tuvo las herramientas de Pradera (si no, el agente usa los bloques de texto). */ herramientas?: boolean; /** Modo de aislamiento con el que corrió (puede ser otro que el elegido si al programa le faltaba una opción). */ modo?: Aislamiento; /** Origen del proceso: uno por llamada, uno vivo, la reserva… */ proceso?: string; avisos?: string[] }
 type Raw = Omit<LlmResult, "connection" | "ms">;
 const RUTA_MCP = "@@MCP@@", RUTA_SIS = "@@SIS@@", RUTA_AGE = "@@AGE@@";
 const MODEL_OK = /^[\w.:/@+-]{1,100}$/;
@@ -172,7 +180,7 @@ export async function contenidoConImagenes(prompt: string, imagenes: string | re
     return api === "anthropic" ? { type: "image", source: { type: "base64", media_type: tipo(f), data: b64 } } : { type: "image_url", image_url: { url: `data:${tipo(f)};base64,${b64}` } }; }));
   return [...bloques, { type: "text", text: prompt }];
 }
-export interface LlmOpts extends LlmOptsAgente { /** Imagen(es) que viajan en el pedido (solo motores con visión «adjunto»: API Anthropic/OpenAI y CLI de Codex). */ imagenAdjunta?: string | readonly string[]; cwd?: string; timeoutMs?: number; onLog?: (s: string) => void; system?: string; signal?: AbortSignal; model?: string; /** No avisar al IDE si la sesión venció (lo usan «Probar» y la carga de modelos, que ya muestran el estado). */ silencioso?: boolean }
+export interface LlmOpts extends LlmOptsAgente { /** Imagen(es) que viajan en el pedido (solo motores con visión «adjunto»: API Anthropic/OpenAI y CLI de Codex). */ imagenAdjunta?: string | readonly string[]; cwd?: string; timeoutMs?: number; onLog?: (s: string) => void; onHerramienta?: (h: LlmToolCall) => void; system?: string; signal?: AbortSignal; model?: string; /** No avisar al IDE si la sesión venció (lo usan «Probar» y la carga de modelos, que ya muestran el estado). */ silencioso?: boolean }
 
 const EMBED_HELP = "Para activarla: Tools y MCP → Conexiones de IA → Agregar conexión → «Local · Ollama» (dirección http://localhost:11434/v1) y en Ollama baja el modelo con «ollama pull nomic-embed-text»; también sirve cualquier API compatible con OpenAI. Sin eso, apaga «Buscar también por significado»: la búsqueda por palabras funciona igual.";
 
@@ -529,7 +537,10 @@ export class Connections {
     const t0 = Date.now();
     try {
       const r = c.type === "cloud" ? await this.runCloud(c, prompt, opts) : await this.runCli(c, prompt, opts);
-      return { ...r, connection: c.id, connectionName: c.name, ms: Date.now() - t0 };
+      const modelo = r.model ?? opts.model ?? c.model;
+      const tarifas = vscode.workspace.getConfiguration("pradera").get<TarifaIA[]>("llm.tarifas", []);
+      const estimado = r.costUsd === undefined && !r.modelos?.length && Array.isArray(tarifas) ? costoTarifado(tarifas, c.id, modelo, r.tokens, new Date(t0).toISOString()) : undefined;
+      return { ...r, ...(modelo ? { model: modelo } : {}), ...(estimado !== undefined ? { costUsd: estimado, costoEstimado: true } : {}), connection: c.id, connectionName: c.name, ms: Date.now() - t0 };
     } catch (e) {
       if (e instanceof ConnError && e.kind === "sesion" && !opts.silencioso) this.avisarSesion(c);
       throw e;
@@ -704,11 +715,26 @@ export class Connections {
         const imgs = imagenesDe(opts.imagenAdjunta);
         const args = c.cli === "codex" && imgs.length ? [...pr.args.slice(0, -1), ...imgs.flatMap(f => ["--image", f]), "-"] : pr.args;
         const child = lanzarCli(pr.bin, args, { cwd: pr.cwd, env: pr.env });
-        let out = "", err = "";
+        const jsonCodex = c.cli === "codex" && args.includes("--json");
+        let out = "", err = "", lineaPendiente = "";
+        if (jsonCodex) child.stdout!.setEncoding("utf8");
         const timer = setTimeout(() => { child.kill(); reject(new Error(`${c.name}: sin respuesta tras ${Math.round((opts.timeoutMs ?? 180_000) / 1000)} s`)); }, opts.timeoutMs ?? 180_000);
         const onAbort = () => { clearTimeout(timer); child.kill(); reject(new Error(`${c.name}: cancelado`)); };
         if (opts.signal) { if (opts.signal.aborted) onAbort(); else opts.signal.addEventListener("abort", onAbort, { once: true }); }
-        child.stdout!.on("data", d => { out += d; opts.onLog?.(String(d)); });
+        child.stdout!.on("data", d => {
+          out += d;
+          if (!jsonCodex) { opts.onLog?.(String(d)); return; }
+          if (!opts.onHerramienta) return;
+          const lineas = (lineaPendiente + d).split(String.fromCharCode(10));
+          lineaPendiente = lineas.pop() ?? "";
+          for (const linea of lineas) {
+            try {
+              const evento = JSON.parse(linea);
+              const h = evento?.type === "item.started" ? herramientaCodex(evento.item) : undefined;
+              if (h) opts.onHerramienta(h);
+            } catch { /* Una línea incompleta o un diagnóstico no es una herramienta. */ }
+          }
+        });
         child.stderr!.on("data", d => { err += d; });
         child.on("error", e => { clearTimeout(timer); reject(new ConnError(`${c.name}: no se pudo ejecutar "${pr.bin}" (${e.message})`, "noEncontrado", c.id)); });
         child.on("close", code => {
@@ -721,7 +747,8 @@ export class Connections {
         child.stdin!.on("error", () => { /* el proceso cerró antes de leer */ });
         child.stdin!.end(full);
       });
-      const base: Raw = c.cli === "claude" ? parseClaudeResult(raw) : { text: raw };
+      const base: Raw = c.cli === "claude" ? parseClaudeResult(raw) : pr.args.includes("--json") ? parsearCodex(raw) : { text: raw };
+      if (c.cli === "codex" && pr.args.includes("--json") && base.text) opts.onLog?.(base.text);
       return { ...base, ...(pr.herramientas ? { herramientas: true } : {}), modo: pr.modo, proceso: "por llamada", ...(pr.avisos.length ? { avisos: pr.avisos } : {}) };
     } finally { await pr.limpiar(); }
   }
@@ -806,20 +833,31 @@ ${msg0}` : msg0;
    * Genera una imagen con una conexión de tipo "image" (API de imágenes compatible con OpenAI: POST {base}/images/generations).
    * Devuelve los bytes de la imagen (PNG salvo que el proveedor diga otra cosa).
    */
-  async image(id: EngineId | undefined, prompt: string, size?: string): Promise<Buffer> {
+  usoMedio(c: Pick<Connection, "id" | "name">, model: string, unidad: TarifaMedio["unidad"], unidades: number, inicio: number, cobro?: number, referencia?: number) {
+    const tarifas = vscode.workspace.getConfiguration("pradera").get<TarifaMedio[]>("llm.tarifasMedios", []);
+    const estimado = cobro === undefined ? costoMedio(Array.isArray(tarifas) ? tarifas : [], c.id, model, unidad, unidades) ?? referencia : undefined;
+    return { connection: c.id, connectionName: c.name, model, ms: Date.now() - inicio,
+      costUsd: cobro ?? estimado, costoEstimado: estimado !== undefined };
+  }
+
+  async image(id: EngineId | undefined, prompt: string, size?: string, anotar?: (uso: ReturnType<Connections["usoMedio"]>) => void): Promise<Buffer> {
     const c = id ? this.get(id) : this.all.find(x => x.kind === "image");
     if (!c) throw new Error("No hay una conexión de imágenes. Créala en Tools y MCP → Conexiones de IA → Agregar conexión → Imágenes.");
     if (c.kind !== "image") throw new Error(`"${c.name}" no es una conexión de imágenes`);
     const key = await this.ctx.secrets.get(this.secretKey(c.id));
     const base = (c.baseUrl || "https://api.openai.com/v1").replace(/\/$/, "");
     comprobarDestino(tipoDeLlave(c), base);
+    const openai = base === "https://api.openai.com/v1";
+    const inicio = Date.now(), model = c.model || (openai ? "gpt-image-2.5-sunburst" : "gpt-image-1");
     const res = await fetch(`${base}/images/generations`, {
       method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
-      body: JSON.stringify({ model: c.model || "gpt-image-1", prompt: prompt.slice(0, 4000), n: 1, ...(size ? { size } : {}) }),
+      body: JSON.stringify({ model, prompt: prompt.slice(0, 4000), n: 1, ...(size ? { size } : {}) }),
     });
-    const j = await res.json().catch(() => ({})) as { data?: Array<{ b64_json?: string; url?: string }>; error?: { message?: string } };
+    const j = await res.json().catch(() => ({})) as { model?: string; data?: Array<{ b64_json?: string; url?: string }>; usage?: NonNullable<Parameters<typeof costoImagenOpenAI>[1]> & { cost?: unknown }; error?: { message?: string } };
     if (!res.ok) throw new Error(tapar(`${c.name}: HTTP ${res.status} ${j.error?.message ?? ""}`, key));
     const d = j.data?.[0];
+    const generado = j.model || model;
+    if (d?.b64_json || d?.url) anotar?.(this.usoMedio(c, generado, "imagen", 1, inicio, nn(j.usage?.cost), openai ? costoImagenOpenAI(generado, j.usage) : undefined));
     if (d?.b64_json) return Buffer.from(d.b64_json, "base64");
     if (d?.url) { const img = await fetch(d.url); if (!img.ok) throw new Error(`${c.name}: no se pudo bajar la imagen (${img.status})`); return Buffer.from(await img.arrayBuffer()); }
     throw new Error(`${c.name}: la respuesta no trae imagen`);
@@ -829,13 +867,15 @@ ${msg0}` : msg0;
    * Narra un texto con una conexión de tipo "voice" (API de voz compatible con OpenAI: POST {base}/audio/speech con model, voice, input y response_format).
    * Devuelve los bytes del audio y su extensión. El formato por defecto es mp3 (el que entienden todos los proveedores compatibles).
    */
-  async speech(id: EngineId | undefined, text: string, o: { voice?: string; format?: string; model?: string; interpretacion?: InterpretacionEleven } = {}): Promise<{ bytes: Buffer; ext: string; voice: string; name: string }> {
+  async speech(id: EngineId | undefined, text: string, o: { voice?: string; format?: string; model?: string; interpretacion?: InterpretacionEleven; anotar?: (uso: ReturnType<Connections["usoMedio"]>) => void } = {}): Promise<{ bytes: Buffer; ext: string; voice: string; name: string }> {
     const c = id ? this.get(id) : this.all.find(x => x.kind === "voice");
     if (!c) throw new Error(id ? `La conexión de voz "${id}" no existe. Créala en Tools y MCP → Conexiones de IA.` : "No hay una conexión de voz. Créala en Tools y MCP → Conexiones de IA → Agregar conexión → «Cloud · Voz».");
     if (c.kind === "elevenlabs") {
       const { cfg } = await this.eleven(c.id);
       const voiceId = resolverIdVoz(c, o.voice);
-      const r = await elevenVoz(cfg, { voiceId, text, model: o.model || c.model, interpretacion: o.interpretacion }).catch(e => { throw new Error(limpiar((e as Error).message, cfg.key)); });
+      const inicio = Date.now(), model = (o.model || c.model || "").trim() || ELEVEN_MODELO;
+      const r = await elevenVoz(cfg, { voiceId, text, model, interpretacion: o.interpretacion }).catch(e => { throw new Error(limpiar((e as Error).message, cfg.key)); });
+      o.anotar?.(this.usoMedio(c, model, "carácter", Array.from(text).length, inicio));
       return { bytes: r.bytes, ext: r.ext, voice: voiceId, name: c.name };
     }
     if (c.kind !== "voice") throw new Error(`"${c.name}" no es una conexión de voz`);
@@ -844,10 +884,11 @@ ${msg0}` : msg0;
     comprobarDestino(tipoDeLlave(c), base);
     const format = ["mp3", "wav", "opus", "aac", "flac"].includes(String(o.format)) ? String(o.format) : "mp3", voice = (o.voice || c.voice || "alloy").trim();
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 120_000);
+    const inicio = Date.now(), model = c.model || "gpt-4o-mini-tts", input = text.slice(0, 4096);
     try {
       const res = await fetch(`${base}/audio/speech`, {
         method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) },
-        body: JSON.stringify({ model: c.model || "gpt-4o-mini-tts", voice, input: text.slice(0, 4096), response_format: format }),
+        body: JSON.stringify({ model, voice, input, response_format: format }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({})) as { error?: { message?: string } };
@@ -855,6 +896,7 @@ ${msg0}` : msg0;
       }
       const bytes = Buffer.from(await res.arrayBuffer());
       if (!bytes.length) throw new Error(`${c.name}: la respuesta no trae audio`);
+      o.anotar?.(this.usoMedio(c, model, "carácter", Array.from(input).length, inicio));
       return { bytes, ext: format === "opus" ? ".ogg" : "." + format, voice, name: c.name };
     } catch (e) {
       if ((e as Error).name === "AbortError") throw new Error(`${c.name}: sin respuesta (timeout)`);

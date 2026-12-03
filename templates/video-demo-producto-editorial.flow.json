@@ -1,0 +1,174 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "video-demo-producto-editorial",
+  "name": "Demo de producto · Narración y contraste visual",
+  "version": 1,
+  "description": "Genera una demo educativa desde evidencia aportada. Alterna detalle, prueba visible y resultado, revisa una hoja de contacto y guarda el MP4 local.",
+  "categoria": "Video",
+  "subcategoria": "Demostración",
+  "vars": {
+    "IDEA": {
+      "description": "Describe producto, problema, demostración verificable y resultado que se puede afirmar.",
+      "default": "Demostrar cómo cambia un informe manual a un flujo automatizado. Muestra los pasos y el resultado con los datos que suministre el usuario.",
+      "tipo": "texto-largo",
+      "etiqueta": "La idea del video",
+      "grupo": "Fuentes"
+    },
+    "OBJETIVO": {
+      "description": "Cambia el ritmo y la estructura del video",
+      "default": "explicar",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "informar",
+          "etiqueta": "Informar"
+        },
+        {
+          "valor": "vender",
+          "etiqueta": "Vender"
+        },
+        {
+          "valor": "explicar",
+          "etiqueta": "Explicar"
+        }
+      ],
+      "etiqueta": "Para qué es el video",
+      "grupo": "Fuentes"
+    },
+    "DURACION": {
+      "description": "Cuánto dura el video, aproximadamente, en segundos",
+      "default": "30",
+      "tipo": "numero",
+      "etiqueta": "Duración (segundos)",
+      "grupo": "Fuentes"
+    },
+    "ASPECTO": {
+      "description": "La forma del video según dónde lo vas a publicar",
+      "default": "9:16",
+      "tipo": "opcion",
+      "opciones": [
+        {
+          "valor": "9:16",
+          "etiqueta": "Vertical 9:16 (reels, shorts)"
+        },
+        {
+          "valor": "1:1",
+          "etiqueta": "Cuadrado 1:1"
+        },
+        {
+          "valor": "4:5",
+          "etiqueta": "Retrato 4:5"
+        },
+        {
+          "valor": "16:9",
+          "etiqueta": "Horizontal 16:9"
+        }
+      ],
+      "etiqueta": "Formato del video",
+      "grupo": "Fuentes"
+    },
+    "TONO": {
+      "description": "Cómo debe sonar",
+      "default": "cercano y directo, en español de Chile",
+      "etiqueta": "Tono",
+      "grupo": "Fuentes"
+    },
+    "VOZ": {
+      "description": "Quién narra: elige tu conexión de voz (por ejemplo ElevenLabs). Si no eliges ninguna, narra la voz del equipo, gratis y sin internet.",
+      "default": "",
+      "tipo": "conexion",
+      "clase": "voz",
+      "etiqueta": "Voz de la narración",
+      "grupo": "Voz y música",
+      "vacio": "La voz del equipo"
+    },
+    "VOZ_ID": {
+      "description": "Qué voz usa: una de las voces de la conexión elegida arriba. Si no eliges ninguna, usa la voz que esa conexión trae por defecto.",
+      "default": "",
+      "tipo": "voz",
+      "de": "VOZ",
+      "etiqueta": "Qué voz usa",
+      "grupo": "Voz y música",
+      "vacio": "La de la conexión"
+    }
+  },
+  "steps": [
+    {
+      "id": "t",
+      "kind": "trigger",
+      "title": "A mano",
+      "trigger": "manual"
+    },
+    {
+      "id": "s1",
+      "kind": "director",
+      "title": "Dirigir el video",
+      "anim": "work",
+      "op": "video",
+      "tema": "{{vars.IDEA}}",
+      "objetivo": "{{vars.OBJETIVO}}",
+      "duracion": "{{vars.DURACION}}",
+      "aspecto": "{{vars.ASPECTO}}",
+      "tono": "{{vars.TONO}}",
+      "maxImagenes": 3,
+      "imagenesLocales": "auto",
+      "revisar": "si",
+      "saveAs": "dir",
+      "datos": "Comienza con el problema visible. Alterna tipografía de contraste, captura o recreación marcada como tal y un desglose del mecanismo. Deja para el cierre el resultado que la evidencia realmente permite afirmar. Elige 2D o volumen según aporte. No inventes pantallas, benchmarks ni ahorros."
+    },
+    {
+      "id": "s2",
+      "kind": "logic",
+      "title": "Por cada imagen pedida (de a una)",
+      "op": "each",
+      "rows": "{{steps.dir.imagenes}}",
+      "saveAs": "pedida",
+      "onError": "skip",
+      "ms": 1000,
+      "max": 3
+    },
+    {
+      "id": "s3",
+      "kind": "localimage",
+      "title": "Generar la imagen en este equipo",
+      "anim": "work",
+      "prompt": "{{steps.pedida.prompt}}",
+      "preset": "{{vars.ASPECTO}}",
+      "path": "~/Pradera/videos/{{date}}-imagen-{{steps.pedida.escena}}.png",
+      "saveAs": "imagen",
+      "writes": true
+    },
+    {
+      "id": "s4",
+      "kind": "logic",
+      "title": "Fin del ciclo de imágenes",
+      "op": "endEach",
+      "value": "{{steps.imagen}}",
+      "saveAs": "imgs"
+    },
+    {
+      "id": "s5",
+      "kind": "video",
+      "title": "Armar el video dirigido",
+      "anim": "work",
+      "scene": "guion",
+      "narrar": "si",
+      "narrarCon": "{{vars.VOZ}}",
+      "narrarVoz": "{{vars.VOZ_ID}}",
+      "guion": "{{steps.dir.guion}}",
+      "imagenes": "{{steps.imgs}}",
+      "hoja": "si",
+      "path": "~/Pradera/videos/{{date}}-idea.mp4",
+      "saveAs": "video",
+      "writes": true
+    },
+    {
+      "id": "s6",
+      "kind": "notify",
+      "title": "Avisar con la hoja de contacto",
+      "anim": "celebrate",
+      "message": "Video listo: {{steps.video}}\nHoja de contacto: {{steps.videoHoja.hoja}}\n{{steps.videoHoja.resumen}}",
+      "next": null
+    }
+  ]
+}

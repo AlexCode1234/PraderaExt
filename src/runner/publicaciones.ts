@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import * as path from "node:path";
 import { ListaCompartida, archivoLista, type ArchivoLista } from "./listaCompartida";
-import { clasificarFalloEnvio, MOTIVO_SIN_PUNTO, esMotivoSinPunto, NOMBRES_REDES_VIDEO, puedeEliminar, yaPublicadaEn, marcaEliminadaEn, esIdPublicacion, type BorradorPublicacion, type Publicacion, type MedioPublicacion, type RedVideo, type OrigenEnvio } from "../publicaciones";
+import { clasificarFalloEnvio, MOTIVO_SIN_PUNTO, esMotivoSinPunto, NOMBRES_REDES_VIDEO, puedeEliminar, yaPublicadaEn, marcaEliminadaEn, huellaImagenes, esIdPublicacion, type BorradorPublicacion, type Publicacion, type MedioPublicacion, type RedVideo, type OrigenEnvio } from "../publicaciones";
 
 export class RevisionPendiente extends Error {
   constructor(readonly id: string) { super("Publicación pendiente de revisión. Ábrela en Pradera → Publicaciones; se conserva lo ya generado."); }
@@ -60,7 +60,7 @@ export class RevisionesPublicacion {
   private sync = new ListaCompartida<Publicacion>(p => p.id);
   constructor(private io: ArchivoRevisiones, private cambio: ()=>void = ()=>{}, private aviso: (msg:string)=>void = m=>console.warn(m)) {}
   /** La marca que deja una publicada eliminada: la misma pieza (huella del video) ya salió a esa red. */
-  private marcaEliminada(botId:string,red:RedVideo,medios:readonly MedioPublicacion[],cuentaId?:string){return medios.some(m=>!!m.hash&&marcaEliminadaEn(this.items,botId,red,m.hash,cuentaId));}
+  private marcaEliminada(botId:string,red:RedVideo,medios:readonly MedioPublicacion[],cuentaId?:string){const conjunto = huellaImagenes(medios); return conjunto ? marcaEliminadaEn(this.items,botId,red,conjunto,cuentaId) : medios.some(m=>!!m.hash&&marcaEliminadaEn(this.items,botId,red,m.hash,cuentaId));}
   async cargar() {
     const d=await this.io.lista?.leerEstado();
     this.items=d?this.sync.adoptar(d):await this.io.leer();
@@ -387,13 +387,19 @@ function enlaceValido(v?:string):string|undefined{
   try{const u=new URL(t);if(["https:","http:"].includes(u.protocol))return u.href;}catch{/* se informa abajo */}
   throw new Error("El enlace debe ser una dirección que empiece con http:// o https://.");
 }
+export async function hashArchivoPublicacion(archivo: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const bloque of createReadStream(archivo)) hash.update(bloque);
+  return hash.digest("hex");
+}
+
 export function archivoRevisiones(dir: string): ArchivoRevisiones {
   const file=path.join(dir,"publicaciones.json");
   return {
     lista:archivoLista<Publicacion>(file,(x):x is Publicacion[]=>Array.isArray(x)&&x.every(p=>!!p&&typeof p==="object"&&typeof (p as Publicacion).id==="string")),
     async leer(){try{return JSON.parse(await fs.readFile(file,"utf8"));}catch(e){if((e as NodeJS.ErrnoException).code==="ENOENT")return [];throw new Error("No pude leer las revisiones guardadas de publicaciones.");}},
     async guardar(items){await fs.mkdir(dir,{recursive:true});await fs.writeFile(file+".tmp",JSON.stringify(items));await fs.rename(file+".tmp",file);},
-    async hash(archivo){const h=createHash("sha256");for await(const c of createReadStream(archivo))h.update(c);return h.digest("hex");},
+    hash: hashArchivoPublicacion,
     async borrar(id,archivos,carpeta){
       if(!esIdPublicacion(id))throw new Error(`Id de publicación inválido: no se borra nada (${JSON.stringify(String(id)).slice(0,60)}).`);
       const d=path.join(dir,id),dentro=(f:string)=>{const r=path.relative(d,f);return !!r&&!r.startsWith("..")&&!path.isAbsolute(r);};

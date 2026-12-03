@@ -2,6 +2,15 @@
  * 0.37.11: la comprobación de la lámina no frena la corrida. Lo que observa vuelve al paso que arma la lámina con la indicación concreta (hasta 4 vueltas);
  * si persiste, la lámina se dibuja igual y la observación viaja con la pieza (visible en la revisión). Pura: recibe lo que hay que hacer.
  */
+import type { Flow, LlmStep } from "../types";
+
+export function buscarRedactorLamina(flujos: readonly Flow[], flujoId: string | undefined, referencia: unknown): LlmStep | undefined {
+  const clave = /\{\{\s*steps\.([\w-]+)/.exec(String(referencia ?? ""))?.[1];
+  if (!clave) return;
+  return flujos.find(f => f.id === flujoId)?.steps.find((s): s is LlmStep =>
+    s.kind === "llm" && (s.saveAs === clave || s.id === clave));
+}
+
 export const MAX_VUELTAS_LAMINA = 4;
 export interface VueltaLamina<R> {
   /** Dibuja la lámina; con `sinComprobar` no observa nada (último recurso). */ intentar(sinComprobar: boolean): Promise<R>;
@@ -24,4 +33,4 @@ export async function conVueltasDeLamina<R>(o: VueltaLamina<R>): Promise<{ resul
 }
 /** La indicación que se le agrega al paso que arma la lámina. */
 export const indicacionLamina = (observacion: string, vuelta: number, max = MAX_VUELTAS_LAMINA) =>
-  `\n\nOBSERVACIÓN DE LA COMPROBACIÓN DE LA LÁMINA (vuelta ${vuelta} de ${max}): ${observacion}\nCorrige solo lo que la observación indica (los campos de la lámina: origenVisual, relacionVisual, destinoVisual, muestraVisual, resultadoVisual) para que el diagrama cuente lo mismo que el código de la muestra, y devuelve de nuevo el mismo JSON completo.`;
+  `\n\nOBSERVACIÓN DE LA COMPROBACIÓN DE LA LÁMINA (vuelta ${vuelta} de ${max}): ${observacion}\nCorrige el campo señalado entre temaVisual, preguntaVisual, origenVisual, relacionVisual, destinoVisual, muestraVisual, resultadoVisual y contextoVisual. Conserva la fuente y el tema de esta lección. Devuelve el JSON editorial completo con la lámina corregida.`;

@@ -24,11 +24,12 @@ export function linkedinHeaders(token: string, version?: string, now = new Date(
   return { authorization: `Bearer ${token}`, "content-type": "application/json", "linkedin-version": v, "x-restli-protocol-version": "2.0.0" };
 }
 /** Cuerpo de una publicación pública en el feed (texto, y una imagen o video ya subidos si hay). LinkedIn admite hasta 3.000 caracteres. */
-export function buildLinkedInPost(author: string, text: string, mediaUrn?: string, title?: string) {
+export function buildLinkedInPost(author: string, text: string, mediaUrn?: string | readonly string[], title?: string) {
   return {
     author, commentary: text.slice(0, LI_LIMITS.text), visibility: "PUBLIC", lifecycleState: "PUBLISHED", isReshareDisabledByAuthor: false,
     distribution: { feedDistribution: "MAIN_FEED", targetEntities: [], thirdPartyDistributionChannels: [] },
-    ...(mediaUrn ? { content: { media: { ...(title ? { title: title.slice(0, 200) } : {}), id: mediaUrn } } } : {}),
+    ...(typeof mediaUrn === "string" ? { content: { media: { ...(title ? { title: title.slice(0, 200) } : {}), id: mediaUrn } } }
+      : mediaUrn?.length ? { content: { multiImage: { images: mediaUrn.map(id => ({ id })) } } } : {}),
   };
 }
 

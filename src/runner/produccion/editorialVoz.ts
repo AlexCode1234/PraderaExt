@@ -1,3 +1,4 @@
+import { perfilVozHiggs } from "../higgsCliPaso";
 /**
  * EDITORIAL · voz en UNA sola toma con tiempos por palabra.
  *  - ElevenLabs (el motor del bot): POST /v1/text-to-speech/{voz}/with-timestamps entrega el audio y la alineación por carácter; la timeline sale de esa toma.
@@ -7,11 +8,13 @@
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { HiggsCliError, type HiggsCli } from "../higgsCli";
 import { baseSegura, ELEVEN_MODELO, limpiar, type ElevenCfg } from "../eleven";
 
 export interface TokenVoz { texto: string; habla: string; escena: number; golpe: boolean; a: number; b: number }
 export interface PalabraT { texto: string; habla: string; escena: number; golpe: boolean; t: number; fin: number }
-export interface ResultadoVoz { archivo: string; duracion: number; palabras: PalabraT[]; motor: string; toma: "una sola llamada"; detalle: string }
+export interface ResultadoVoz { archivo: string; duracion: number; palabras: PalabraT[]; motor: string; toma: "una sola llamada" | "una llamada por escena"; detalle: string; creditos?: number }
 
 /** `texto|como_se_lee#` → texto visible, texto que se habla y marca de golpe. */
 export function tokensDe(voces: string[]): { tokens: TokenVoz[]; habla: string } {
@@ -83,4 +86,62 @@ export async function vozLocal(tokens: TokenVoz[], habla: string, carpeta: strin
   if (ts.some(Number.isNaN)) throw new Error("La voz local no entregó marcas para todas las palabras.");
   const palabras = tokens.map((k, i) => ({ texto: k.texto, habla: k.habla, escena: k.escena, golpe: k.golpe, t: Math.round((ts[i] + lead) * 1000) / 1000, fin: Math.round(((ts[i + 1] ?? dur - 0.1) + lead) * 1000) / 1000 }));
   return { archivo: wav, duracion: dur, palabras, motor: `Windows System.Speech · ${info.voice}`, toma: "una sola llamada", detalle: "marcas de palabra del motor local" };
+}
+
+export interface OpcionesVozHiggs { motor?: unknown; cli: HiggsCli; voiceId: string; voiceType: "preset" | "element"; tope: number }
+
+/** Seed Audio entrega audio. Los cortes se anclan a la duración de cada toma y las marcas internas son estimadas. */
+export async function vozHiggs(tokens: TokenVoz[], o: OpcionesVozHiggs, carpeta: string, lead = .3): Promise<ResultadoVoz> {
+  const grupos = new Map<number, TokenVoz[]>();
+  for (const token of tokens) { const grupo = grupos.get(token.escena); if (grupo) grupo.push(token); else grupos.set(token.escena, [token]); }
+  if (!grupos.size) throw new Error("El guion quedó sin texto hablado.");
+  const perfil = perfilVozHiggs(o.motor), modelo = perfil.modelo, disp = await o.cli.disponible();
+  if (!disp.ok) throw new Error(disp.motivo ?? "Higgsfield no está disponible.");
+  const escenas = [...grupos.values()].map(grupo => {
+    const prompt = grupo.map(t => t.habla).join(" ");
+    if (perfil.max && prompt.length > perfil.max) throw new Error(`Una escena supera ${perfil.max} caracteres de locución.`);
+    const params = { prompt, voice_type: o.voiceType, voice_id: o.voiceId, ...perfil.params };
+    const nombre = "voz-higgs-" + createHash("sha256").update(JSON.stringify(params)).digest("hex").slice(0, 20);
+    return { grupo, params, nombre, wav: path.join(carpeta, nombre + ".wav") };
+  });
+  const porGenerar = escenas.filter(e => !fs.existsSync(e.wav) && !fs.existsSync(path.join(carpeta, e.nombre + ".mp3")) && !fs.existsSync(path.join(carpeta, e.nombre + ".id")));
+  const cotizaciones = await Promise.all(porGenerar.map(e => o.cli.costo("voz", modelo, e.params)));
+  const cotizado = cotizaciones.reduce((a, b) => a + b, 0);
+  if (cotizado > Math.min(o.tope, disp.saldo ?? Infinity)) throw new Error("El costo cotizado de la narración supera el saldo o el tope disponible.");
+  const palabras: PalabraT[] = [];
+  let duracion = 0, creditos = 0;
+  for (const { grupo, params, nombre, wav } of escenas) {
+    if (!fs.existsSync(wav)) {
+      const mp3 = path.join(carpeta, nombre + ".mp3"), pendiente = path.join(carpeta, nombre + ".id");
+      if (!fs.existsSync(mp3)) {
+        if (fs.existsSync(pendiente)) {
+          if (!o.cli.recuperar) throw new Error("Hay una toma de voz de Higgsfield pendiente de recuperar.");
+          await o.cli.recuperar(fs.readFileSync(pendiente, "utf8").trim(), mp3);
+        } else {
+          try { const tomada = await o.cli.generar("voz", modelo, params, { carpeta, nombre, rotulo: "la voz de una escena" }); creditos += tomada.creditos; }
+          catch (e) {
+            if (e instanceof HiggsCliError && e.id && e.codigo === "descarga") fs.writeFileSync(pendiente, e.id);
+            throw e;
+          }
+        }
+      }
+      const temporal = wav + ".tmp.wav";
+      await ffmpeg(["-i", mp3, "-ar", "48000", "-ac", "1", temporal]);
+      fs.renameSync(temporal, wav);
+    }
+    const largo = duracionWav(wav);
+    if (!Number.isFinite(largo) || largo <= 0) throw new Error("Higgsfield devolvió una toma sin audio.");
+    const peso = grupo.reduce((n, t) => n + t.habla.length, 0);
+    let pos = duracion + lead;
+    for (const t of grupo) {
+      const fin = pos + largo * t.habla.length / peso;
+      palabras.push({ texto: t.texto, habla: t.habla, escena: t.escena, golpe: t.golpe, t: pos, fin });
+      pos = fin;
+    }
+    duracion += largo;
+  }
+  const archivo = path.join(carpeta, "voz.wav"), salida = path.join(carpeta, "voz-higgs-montaje.wav");
+  await ffmpeg([...escenas.flatMap(e => ["-i", e.wav]), "-filter_complex", "concat=n=" + escenas.length + ":v=0:a=1", salida]);
+  fs.copyFileSync(salida, archivo);
+  return { archivo, duracion, palabras, motor: "Higgsfield · " + (perfil.params.variant ?? perfil.modelo), creditos, toma: "una llamada por escena", detalle: "Cortes por duración medida de cada toma; marcas de palabra estimadas." };
 }

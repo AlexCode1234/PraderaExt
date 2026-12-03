@@ -321,7 +321,7 @@ export class Store {
   gastoChat(bot: string): LlmTotal | undefined { return this.ctx.globalState.get<LlmTotal>(this.chatKey(bot)); }
   async registrarGastoChat(bot: string, r: { connection?: string; connectionName?: string; model?: string; tokens?: LlmUsage; costUsd?: number; ms?: number }) {
     if (!this.bot(bot)) return;
-    const acc = acumularLlm({ total: this.gastoChat(bot) ?? { llamadas: 0, sinCosto: 0, ms: 0 }, porModelo: [] }, { connection: r.connection ?? "", ...(r.connectionName ? { connectionName: r.connectionName } : {}), ...(r.model ? { model: r.model } : {}), ...(r.tokens ? { tokens: r.tokens } : {}), ...(typeof r.costUsd === "number" ? { costUsd: r.costUsd } : {}), ms: r.ms ?? 0 }, 1);
+    const acc = acumularLlm({ total: this.gastoChat(bot) ?? { llamadas: 0, sinCosto: 0, ms: 0 }, porModelo: [] }, { connection: r.connection ?? "", ...(r.connectionName ? { connectionName: r.connectionName } : {}), ...(r.model ? { model: r.model } : {}), ...(r.tokens ? { tokens: r.tokens } : {}), ...(typeof r.costUsd === "number" ? { costUsd: r.costUsd, ...("costoEstimado" in r && r.costoEstimado === true ? { costoEstimado: true } : {}) } : {}), ms: r.ms ?? 0 }, 1);
     await this.ctx.globalState.update(this.chatKey(bot), acc.total);
   }
 

@@ -36,13 +36,15 @@ export const RITMOS = ["calmo", "medio", "rapido"] as const;
 export const VELOS = ["ninguno", "abajo", "completo", "lateral"] as const;
 export const FONDOS_DIR = ["liso", "degradado", "malla", "patron", "imagen"] as const;
 export const PATRONES = ["puntos", "rejilla", "franjas", "columnas"] as const;
-export const CAMARAS = ["ninguna", "acercar", "alejar", "izquierda", "derecha", "arriba", "abajo", "orbita", "sacudida", "paralaje", "foco", "empuje-dato", "dolly-zoom", "paneo-inercia", "seguimiento", "temblor-mano"] as const;
+export const CAMARAS = ["ninguna", "acercar", "alejar", "izquierda", "derecha", "arriba", "abajo", "orbita", "sacudida", "revelado-lateral", "giro-cenital", "paralaje", "foco", "empuje-dato", "dolly-zoom", "paneo-inercia", "seguimiento", "temblor-mano"] as const;
 /** Movimientos con capas (fondo, contenido, atmósfera), desenfoque y limitación a la zona segura: viven en media/video/pradera-direccion.js → PD.camaraEscena. */
-export const CAMARAS_NUEVAS = ["paralaje", "foco", "empuje-dato", "dolly-zoom", "paneo-inercia", "seguimiento", "temblor-mano"] as const;
+export const CAMARAS_NUEVAS = ["revelado-lateral", "giro-cenital", "paralaje", "foco", "empuje-dato", "dolly-zoom", "paneo-inercia", "seguimiento", "temblor-mano"] as const;
 /** Encuadre inicial de la escena: general (sin recorte), medio (acerca un 7 %) o detalle (un 15 %), hacia el elemento destacado. */
 export const ENCUADRES = ["general", "medio", "detalle"] as const;
 /** Cuándo usar cada movimiento nuevo (una línea por movimiento, con su intención narrativa): sale tal cual en el prompt del Director. */
 export const DOC_CAMARAS: Record<(typeof CAMARAS_NUEVAS)[number], string> = {
+  "revelado-lateral": "desplazamiento lateral desde detrás de un elemento cercano para descubrir al sujeto; en 2D, deslizamiento a la derecha",
+  "giro-cenital": "ángulo casi vertical y rotación óptica sobre el centro; solo en capa3d con objeto volumétrico",
   paralaje: "fondo, contenido y clima se desplazan a distinta velocidad: profundidad y lugar; para abrir una escena o situar al espectador",
   foco: "el desenfoque pasa del contenido al fondo: «mira esto, no lo de atrás»; para pasar de la idea al dato o de contexto a protagonista",
   "empuje-dato": "acercamiento que se acelera hacia la cifra, la palabra clave o la imagen destacada: el remate de una escena con un dato fuerte",

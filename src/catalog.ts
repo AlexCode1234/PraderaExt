@@ -59,7 +59,7 @@ export interface CardDef {
   kind: StepKind;
   /** Variante dentro del kind: valor del campo `opKey` (op de fs/excel/…, trigger del disparador, channel del aviso). */
   op?: string;
-  opKey?: "op" | "trigger" | "channel";
+  opKey?: "op" | "trigger" | "channel" | "server";
   label: string;                  // nombre en la paleta y en la tarjeta
   group: "Disparadores" | "Archivos y documentos" | "Web y correo" | "Bases de datos" | "Conocimiento" | "Inteligencia" | "Ciclos" | "Control" | "Datos y lógica" | "Avisos" | "Conectores" | "Código" | "Herramientas MCP";
   hint: string;                   // una línea: qué hace
@@ -86,6 +86,27 @@ const mailDefaults = { host: "{{vars.EMAIL_HOST}}", user: "{{vars.EMAIL_USER}}",
 /** Estilos y formatos de video (se mantienen iguales a media/video/catalogo.json: una prueba lo comprueba). */
 export const VIDEO_ESTILOS: Array<[string, string]> = [["", "el del guion"], ["subtitulo-viral", "Subtítulo viral"], ["bloque-grande", "Bloque grande"], ["dato-grande", "Dato grande"], ["antes-despues", "Antes / después"], ["titular-cinta", "Titular con cinta"], ["carrusel-puntos", "Carrusel de puntos"], ["oferta-cuenta", "Oferta con cuenta regresiva"], ["ficha-producto", "Ficha de producto"], ["neobrutalista", "Neobrutalista"], ["suizo", "Suizo (póster tipográfico)"], ["vidrio", "Vidrio"], ["vhs-retro", "VHS retro"], ["periodico", "Periódico"], ["neon", "Neón"], ["editorial", "Editorial"], ["limpio", "Limpio (diorama de cartulina)"]];
 export const VIDEO_FORMATOS: Array<[string, string]> = [["", "ninguno (uso el guion)"], ["gancho", "Gancho"], ["bloque", "Bloque grande"], ["subtitulo", "Subtítulo viral"], ["dato", "Dato grande"], ["antes-despues", "Antes / después"], ["titular", "Titular con cinta"], ["carrusel", "Carrusel de puntos"], ["oferta", "Oferta con cuenta regresiva"], ["ficha-producto", "Ficha de producto"], ["lista", "Lista de beneficios"], ["cta", "Llamada a la acción"], ["grafico-barras", "Gráfico de barras"], ["grafico-linea", "Gráfico de línea"], ["carrera-barras", "Carrera de barras"], ["bento", "Cuadrícula bento"], ["problema-solucion", "Problema y solución"], ["testimonio", "Testimonio"], ["lanzamiento", "Lanzamiento"], ["imagen-fondo", "Imagen de fondo con texto"], ["captura", "Captura en marco"], ["avatar", "Avatar guía (personaje que «habla»)"], ["historia", "Historia con personajes (ejemplo)"], ["campo-puntos", "Campo de puntos"], ["lamina", "Lámina con cámara virtual"], ["dividida", "Pantalla dividida"], ["comparador", "Comparador antes / después"], ["terminal", "Terminal que se teclea"], ["contador", "Contador animado"], ["progreso", "Barras de progreso"], ["tabla-barras", "Tabla con barras comparativas"], ["tira-film", "Tira de film"], ["tarjeta-codigo", "Tarjeta de código"], ["ventana-app", "Ventana de aplicación"], ["paisaje", "Paisaje en pixel art"], ["capa3d", "Escena 3D (cámara real)"], ["simulacion", "Simulación del mecanismo"], ["clip", "Clip a pantalla completa (Remotion)"], ["anuncio-gancho", "Anuncio: gancho de 3 s"], ["anuncio-oferta", "Anuncio: oferta"], ["anuncio-antes-despues", "Anuncio: antes / después"], ["anuncio-beneficios", "Anuncio: lista de beneficios"], ["anuncio-cta", "Anuncio: llamada a la acción final"], ["anuncio-problema-solucion", "Anuncio: problema y solución"], ["anuncio-testimonio", "Anuncio: testimonio"], ["anuncio-lanzamiento", "Anuncio: lanzamiento de producto"]];
+const camposMcp: Field[] = [
+  { key: "server", label: "Servidor", type: "mcpServer", required: true },
+  { key: "tool", label: "Herramienta", type: "mcpTool", required: true },
+  { key: "args", label: "Parámetros", type: "json", required: true },
+  { key: "guardarImagen", label: "Guardar imagen devuelta", type: "text", help: "Opcional. Devuelve la ruta y el texto de la captura." },
+  save,
+];
+const tarjetasMcpEmpresa: CardDef[] = [
+  ["aws-knowledge", "AWS Knowledge", "Consulta la documentación pública de AWS.", "aws___list_regions"],
+  ["aws-cloudwatch", "CloudWatch", "Consulta alarmas, métricas o logs del ámbito autorizado.", ""],
+  ["aws-dynamodb", "DynamoDB", "Descubre herramientas del servidor DynamoDB configurado.", ""],
+  ["aws-neptune", "Neptune", "Consulta grafos de propiedades del endpoint autorizado.", ""],
+  ["jira-rovo", "Jira Cloud", "Descubre y usa las herramientas habilitadas de Atlassian Rovo.", ""],
+  ["sql-server-dab", "SQL Server", "Opera entidades y vistas publicadas por Data API Builder.", ""],
+  ["dynatrace", "Dynatrace", "Consulta incidencias y observabilidad del entorno configurado.", ""],
+  ["workiq", "Microsoft 365", "Consulta las herramientas habilitadas de Work IQ.", ""],
+].map(([op, label, hint, tool]) => ({
+  kind: "mcp", op, opKey: "server", label, group: "Herramientas MCP", hint, output: "texto",
+  fields: camposMcp, defaults: { title: label, server: op, tool, args: {}, saveAs: "resultado" },
+}));
+
 export const CARDS: CardDef[] = [
   // ------------------------------------------------------------ disparadores
   { kind: "trigger", op: "manual", opKey: "trigger", label: "A mano", group: "Disparadores", hint: "Corre cuando pulsas Ejecutar ahora", fields: [], defaults: { title: "A mano" } },
@@ -371,10 +392,15 @@ export const CARDS: CardDef[] = [
       { key: "path", label: "Guardar en", type: "text", required: true, placeholder: "~/Pradera/video/{{date}}-clip.mp4" },
       { key: "account", label: "Cuenta Higgsfield", type: "account", service: "higgsfield", help: "Tools y MCP → Cuentas → «Higgsfield». Sin cuenta o sin llave la tarjeta avisa y no gasta" }, save],
     defaults: { title: "Clip de video (Higgsfield)", op: "clip", prompt: "", path: "~/Pradera/video/{{date}}-clip.mp4", saveAs: "clip" } },
+  { kind: "higgsfield", op: "voz-ia", opKey: "op", label: "Voz generada (Higgsfield)", group: "Inteligencia", hint: "Lee un texto con ElevenLabs, Seed Audio o Seed Speech dentro de Higgsfield y aplica los topes de créditos de Pradera.", writes: true, output: "{generado, archivo, creditos, id, modelo}",
+    fields: [{ key: "prompt", label: "Texto para narrar", type: "textarea", required: true }, { key: "vozMotor", label: "Motor", type: "select", options: [["", "El de Higgsfield en ajustes"], ["elevenlabs", "ElevenLabs"], ["seed_speech", "Seed Speech"], ["seed_audio", "Seed Audio"]] }, { key: "vozId", label: "Voz", type: "text", help: "Para español nativo usa el ID de una voz escuchada en el acento deseado. Vacío toma la voz de los ajustes." },
+      { key: "vozTipo", label: "Tipo de voz", type: "select", options: [["preset", "Voz de catálogo"], ["element", "Voz de la cuenta"]] }, path("Archivo MP3", "~/Pradera/voz.mp3"), save],
+    defaults: { title: "Generar voz con Higgsfield", prompt: "", path: "~/Pradera/voz.mp3", saveAs: "voz" } },
   { kind: "higgsfield", op: "imagen-ia", opKey: "op", label: "Imagen generada (Higgsfield)", group: "Inteligencia", hint: "Genera UNA imagen con IA por la herramienta oficial de terminal de Higgsfield (sin llave en el flujo: usa la sesión que iniciaste con «higgsfield auth login»). Barata por defecto (z_image, ≈0,15 créditos); con calidad «publicar», nano_banana_pro 2k (≈2). Tiene TOPE de créditos por corrida y por día. Sin la herramienta, sin sesión o con el tope alcanzado NO corta la plantilla: devuelve generado=falso y un aviso, y sigues sin esa imagen (usa «Solo si» con {{steps.imagen.generado}}). Lo generado es contenido de IA: pon la etiqueta en la publicación ({{steps.imagen.ia}})", writes: true, output: "{generado, archivo, aviso, motivo, creditos, id, modelo, ia}",
     fields: [{ key: "prompt", label: "Qué debe verse", type: "textarea", required: true, placeholder: "a lone engineer at a dark desk, close-up, cold blue light", help: "Mejor EN INGLÉS (sujeto, acción, encuadre, luz); sin texto dentro de la imagen" },
       { key: "calidad", label: "Calidad", type: "select", options: [["", "barata (z_image)"], ["publicar", "para publicar (nano_banana_pro 2k)"]] },
       { key: "aspecto", label: "Relación de aspecto", type: "select", options: [["", "9:16 vertical (por defecto)"], ["9:16", "9:16 vertical"], ["1:1", "1:1 cuadrado"], ["16:9", "16:9 horizontal"]] },
+      { key: "referenciasImagen", label: "Referencias de imagen", type: "textarea", help: "Una ruta local o ID de Higgsfield por línea. El modelo debe aceptar referencias." },
       { key: "modelo", label: "Modelo (avanzado)", type: "text", placeholder: "z_image", help: "job_type de Higgsfield (`higgsfield model list`); vacío = el de la calidad elegida" },
       { key: "path", label: "Guardar en", type: "text", required: true, placeholder: "~/Pradera/imagenes/{{date}}-imagen.png" }, save],
     defaults: { title: "Imagen generada (Higgsfield)", op: "imagen-ia", prompt: "", path: "~/Pradera/imagenes/{{date}}-imagen.png", saveAs: "imagen" } },
@@ -384,6 +410,11 @@ export const CARDS: CardDef[] = [
       { key: "calidad", label: "Calidad", type: "select", options: [["", "barata (seedance_2_0_mini 480p)"], ["publicar", "para publicar (kling3_0_turbo 1080p)"]] },
       { key: "duracion", label: "Duración (s)", type: "number", placeholder: "5", help: "Cuesta proporcional a la duración" },
       { key: "aspecto", label: "Relación de aspecto", type: "select", options: [["", "9:16 vertical (por defecto)"], ["9:16", "9:16 vertical"], ["1:1", "1:1 cuadrado"], ["16:9", "16:9 horizontal"]] },
+      { key: "modelo", label: "Modelo (avanzado)", type: "text", placeholder: "seedance_2_0", help: "Elige un modelo que acepte los tipos de referencia indicados." },
+      { key: "imagenFin", label: "Fotograma final", type: "text", help: "Ruta o ID de Higgsfield." },
+      { key: "referenciasImagen", label: "Referencias de personaje o escenario", type: "textarea", help: "Una ruta local o ID de Higgsfield por línea." },
+      { key: "referenciasVideo", label: "Referencias de movimiento", type: "textarea", help: "Una ruta local o ID de Higgsfield por línea." },
+      { key: "referenciasAudio", label: "Referencias de interpretación o voz", type: "textarea", help: "Una ruta local o ID de Higgsfield por línea. Depende del modelo." },
       { key: "espera", label: "Esperar como máximo (segundos)", type: "number", placeholder: "1200" },
       { key: "path", label: "Guardar en", type: "text", required: true, placeholder: "~/Pradera/video/{{date}}-clip.mp4" }, save],
     defaults: { title: "Clip generado (Higgsfield)", op: "clip-ia", prompt: "", path: "~/Pradera/video/{{date}}-clip-ia.mp4", saveAs: "clip" } },
@@ -575,6 +606,7 @@ export const CARDS: CardDef[] = [
   { kind: "notify", op: "linkedin", opKey: "channel", label: "Publicar en LinkedIn", group: "Avisos", hint: "Publica un texto con una imagen o un video (MP4) en LinkedIn por su API oficial", writes: true, output: "{id, url, mensaje} del post",
     fields: [{ key: "account", label: "Cuenta de LinkedIn", type: "account", service: "linkedin", help: "Vacío conserva el canal LinkedIn de las plantillas anteriores." }, { key: "message", label: "Texto de la publicación", type: "textarea", required: true, help: "Hasta 3.000 caracteres." },
       { key: "image", label: "Imagen (ruta)", type: "text", placeholder: "{{steps.imagen}}", help: "Una publicación lleva imagen O video, no los dos" },
+      { key: "images", label: "Varias imágenes", type: "textarea", placeholder: "{{steps.imagen.archivos}}", help: "Lista JSON en el orden de la publicación, hasta 20 imágenes. Deja vacíos Imagen y Video." },
       { key: "video", label: "Video MP4 (ruta)", type: "text", placeholder: "{{steps.video}}", help: "De 75 KB a 500 MB y de 3 s a 30 min. Si hay un .srt con el mismo nombre se sube como subtítulos" },
       { key: "videoTitle", label: "Título del video", type: "text", placeholder: "opcional" }, save], defaults: { title: "Publicar en LinkedIn", message: "", image: "", video: "", saveAs: "publicado" } },
 
@@ -776,8 +808,9 @@ export const CARDS: CardDef[] = [
   {kind:"conn",op:"youtube.estado",opKey:"op",label:"YouTube: estado del video",group:"Conectores",hint:"Comprueba el procesamiento y la visibilidad real del video.",fields:[{key:"account",label:"Cuenta de YouTube",type:"account",service:"youtube",required:true},{key:"video",label:"ID o enlace del video",type:"text",required:true},save],defaults:{title:"Comprobar publicación YouTube",saveAs:"estadoYoutube"}},
   {kind:"conn",op:"youtube.publicar_existente",opKey:"op",label:"YouTube: publicar video ya subido",group:"Conectores",writes:true,hint:"Cambia y verifica la visibilidad del mismo video del canal autorizado; no vuelve a subirlo.",fields:[{key:"account",label:"Cuenta de YouTube",type:"account",service:"youtube",required:true},{key:"video",label:"ID o enlace del video",type:"text",required:true},{key:"privacidad",label:"Visibilidad",type:"select",options:[["public","Público"],["unlisted","No listado"],["private","Privado"]]},save],defaults:{title:"Revisar publicación de video existente",privacidad:"public",revisionObligatoria:true,saveAs:"videoYoutube"}},
   // ------------------------------------------------------------ MCP
-  { kind: "mcp", label: "Herramienta MCP", group: "Herramientas MCP", hint: "Usa una herramienta de un servidor MCP (navegador, GitHub…)", output: "texto",
-    fields: [{ key: "server", label: "Servidor", type: "mcpServer", required: true }, { key: "tool", label: "Herramienta", type: "mcpTool", required: true }, { key: "args", label: "Parámetros", type: "json", required: true }, save], defaults: { title: "Usar herramienta", server: "", tool: "", args: {}, saveAs: "resultado" } },
+  ...tarjetasMcpEmpresa,
+  { kind: "mcp", label: "Herramienta MCP", group: "Herramientas MCP", hint: "Usa una herramienta del servidor configurado.", output: "texto, o {texto, imagen} si se guarda una captura",
+    fields: camposMcp, defaults: { title: "Usar herramienta", server: "", tool: "", args: {}, saveAs: "resultado" } },
 ];
 
 /** Tarjeta del catálogo que corresponde a un paso existente (por kind + variante). */

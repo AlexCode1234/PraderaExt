@@ -19,6 +19,9 @@ import { objetivoHtml, bindObjetivo, writingGoal, goalClipBot, goalBadge } from 
 import { goalHeaderHtml } from "../src/agent/goalControls";
 import { esBorradorObjetivo } from "../src/agent/objetivoRutas";
 import { openInspector, type InspectorHandle } from "./inspector";
+import { resultadoPublicacionRun } from "./resultadoPublicacionRun";
+import { corridaRetomableDeFicha } from "../src/runner/repararFlujo";
+import { accionesRecuperacion } from "./recuperarFlujo";
 import { montarBarra } from "./praderas";
 import { crearCargador } from "./cargando";
 import { crearLatido, mostrarMuerto, ocultarMuerto } from "./latido";
@@ -405,7 +408,9 @@ function renderPanel(force = false) {
   // "Darle un archivo" solo tiene sentido si algún flujo espera uno (disparador de archivo o usa {{trigger.…}})
   const wantsFile = fl.some(f => ["folder", "drop", "onSave"].includes(trigOf(f)?.trigger ?? "") || JSON.stringify(f.steps).includes("{{trigger."));
   const myRuns = runsOf[b.id] ?? [];
-  const key = JSON.stringify([myRuns.map(r => r.id), b, st, lr, esperaRev, templates.map(x => [x.id, x.version, x.name]), connections.map(c => c.id), confirmDel, world.clips(b.id), secrets[b.id], t?.vars, fl.map(f => f.name), webhooks?.hooks[b.id], webhooks?.listening, webhooks?.error, connections.map(c => [c.id, c.name, c.kind, c.voice, c.voices, c.savedVoices, c.models?.length, c.modelsError?.at]), tools.accounts, tools.gruposCuentas, tools.perfiles, tools.databases?.map(d => d.id)]);
+  const retoma = t ? corridaRetomableDeFicha(myRuns, lr) : undefined;
+  const revisionDeRetoma = retoma && publicaciones.some(p => p.botId === b.id && p.estado === "pendiente" && (p.runId === retoma || p.puntoId === retoma));
+  const key = JSON.stringify([myRuns.map(r => r.id), b, st, lr, esperaRev, retoma, revisionDeRetoma, templates.map(x => [x.id, x.version, x.name]), connections.map(c => c.id), confirmDel, world.clips(b.id), secrets[b.id], t?.vars, fl.map(f => f.name), webhooks?.hooks[b.id], webhooks?.listening, webhooks?.error, connections.map(c => [c.id, c.name, c.kind, c.voice, c.voices, c.savedVoices, c.models?.length, c.modelsError?.at]), tools.accounts, tools.gruposCuentas, tools.perfiles, tools.databases?.map(d => d.id)]);
   if (!force && key === panelKey) return;
   // no pisar lo que se está escribiendo: solo se pospone si hay un campo de texto con cambios sin confirmar
   const ae = document.activeElement as HTMLInputElement | null;
@@ -425,6 +430,7 @@ function renderPanel(force = false) {
     <div class="sub">${esc(KIND_LABEL[b.kind] ?? b.kind)}${lr ? ` · última vez ${ago(lr.at)}${lr.ajusteEditorial ? " (montaje observado)" : lr.ok ? "" : esperaRev ? " (espera tu revisión)" : " (falló)"}` : (b.goal?.estado === "trabajando" ? " · trabajando en su objetivo" : " · aún no ha trabajado")}</div>
     ${b.goal?.text ? `<div class="sub goal-line" title="Objetivo del bot">Objetivo: ${esc(b.goal.text.length > 160 ? b.goal.text.slice(0, 159) + "…" : b.goal.text)}</div>` : ""}
     ${lr && !lr.ok && esperaRev ? `<div class="espera-linea" role="status" title="${esc(lr.error ?? "")}">Espera tu revisión: ${esperaRev} ${esperaRev === 1 ? "publicación pendiente" : "publicaciones pendientes"} en Publicaciones.</div>` : lr && !lr.ok && lr.error ? `<div class="errbox">${esc(lr.error)}</div>` : ""}
+    ${accionesRecuperacion(b.id, retoma, busy, !!revisionDeRetoma)}
     <div class="acts" style="${wantsFile ? "" : "grid-template-columns:1fr"}">
       <button class="btn pri" id="pRun" data-op="bot:run:${esc(b.id)}" ${busy || !t ? "disabled" : ""}>${busy ? "Trabajando…" : "Ejecutar ahora"}</button>
       <button class="btn rv-open" id="pResults">Dashboard</button>
@@ -457,11 +463,14 @@ function renderPanel(force = false) {
     <label>Animación<div class="seg" id="pAnims">${clips.map(c => `<button class="${(b.idleAnim ?? "auto") === c ? "on" : ""}" data-a="${c}">${ANIM_LABEL[c] ?? c}</button>`).join("")}</div></label>
     ${objetivoHtml(b, connections.filter(c => (c as { kind?: string }).kind !== "image" && (c as { kind?: string }).kind !== "voice" && (c as { kind?: string }).kind !== "elevenlabs" && (c as { kind?: string }).kind !== "imagelocal"))}
     <div class="runs"><div class="ihead">Ejecuciones<small>${myRuns.length ? `últimas ${myRuns.length}` : ""}</small>${myRuns.length ? `<button id="pRunsInspect" title="Línea de tiempo, entradas, tokens y tiempos de cada ejecución">inspector</button><button id="pRunsClear">borrar historial</button>` : ""}</div>
-      ${myRuns.length ? myRuns.slice(0, 10).map(r => `<details class="run ${r.ok || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "pendiente") ? "" : "bad"}" data-run="${esc(r.id)}" ${openRun === r.id ? "open" : ""}>
-        <summary><i class="dot ${r.ok ? "ok" : "bad"}"></i><b>${r.ajusteEditorial || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "ajustes") ? "Montaje pendiente de ajustes" : r.ok ? "Bien" : publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "pendiente") ? "Espera tu revisión" : "Falló"}</b><span>${esc(when(r.at))} · ${esc(TRIG_TXT[r.trigger] ?? r.trigger)}${r.file ? " · " + esc(r.file) : ""}${r.flow ? " · " + esc(r.flow) : ""}</span><em>${dur(r.ms)}</em></summary>
+      ${myRuns.length ? myRuns.slice(0, 10).map(r => {
+        const editorial = resultadoPublicacionRun(r);
+        return `<details class="run ${r.ok || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "pendiente") ? "" : "bad"}" data-run="${esc(r.id)}" ${openRun === r.id ? "open" : ""}>
+        <summary><i class="dot ${editorial ? "warn" : r.ok ? "ok" : "bad"}"></i><b>${r.ajusteEditorial || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "ajustes") ? "Montaje pendiente de ajustes" : editorial?.etiqueta ?? (r.ok ? "Bien" : publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "pendiente") ? "Espera tu revisión" : "Falló")}</b><span>${esc(when(r.at))} · ${esc(TRIG_TXT[r.trigger] ?? r.trigger)}${r.file ? " · " + esc(r.file) : ""}${r.flow ? " · " + esc(r.flow) : ""}</span><em>${dur(r.ms)}</em></summary>
         <div class="rsteps">${r.ajusteEditorial ? `<div class="iwarn">${esc(r.ajusteEditorial)}</div>` : ""}${r.error && !r.steps.some(s => s.error) ? `<div class="errbox">${esc(r.error)}</div>` : ""}
           ${r.steps.map((s, i) => `<div class="rstep ${s.status}"><div><i></i><b>${i + 1}. ${esc(s.title)}</b>${s.saveAs ? `<code>${esc(s.saveAs)}</code>` : ""}<small>${dur(s.ms)}</small></div>${s.error ? `<pre>${esc(s.error)}</pre>` : s.output ? `<pre>${esc(s.output.length > 700 ? s.output.slice(0, 700) + "\n…" : s.output)}</pre>` : ""}</div>`).join("")}
-          <div class="rfoot">${r.retomable && !r.ok ? `<button class="btn sm pri" data-retomar="${esc(r.id)}" title="Vuelve a ejecutar la tarjeta que falló y sigue; lo ya hecho se conserva">Retomar desde donde falló</button><button class="btn sm" data-retomar-desde="${esc(r.id)}">Retomar desde…</button>` : ""}<button class="btn sm" data-runopen="${esc(r.id)}">Ver completo</button></div></div></details>`).join("")
+          <div class="rfoot">${r.retomable && !r.ok ? `<button class="btn sm pri" data-retomar="${esc(r.id)}" title="Vuelve a ejecutar la tarjeta que falló y sigue; lo ya hecho se conserva">Retomar desde donde falló</button><button class="btn sm" data-retomar-desde="${esc(r.id)}">Retomar desde…</button>` : ""}<button class="btn sm" data-runopen="${esc(r.id)}">Ver completo</button></div></div></details>`;
+      }).join("")
         : `<p class="rnone">Aún no hay ejecuciones. Aquí verás qué trajo cada tarjeta y cómo le fue.</p>`}</div>
     <label>Conexión de IA<select id="pEngine">${connections.filter(c => c.kind !== "image" && c.kind !== "voice" && c.kind !== "elevenlabs" && c.kind !== "imagelocal").map(c => `<option value="${esc(c.id)}" ${c.id === b.engine ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
     ${modeloBotHtml(connections.find(c => c.id === b.engine), b.engineModel)}
@@ -517,6 +526,10 @@ function renderPanel(force = false) {
   name.onchange = () => { const v = name.value.trim(); if (v && v !== b.name) up({ name: v }); else name.value = b.name; };
   name.onkeydown = e => { if (e.key === "Enter") name.blur(); };
   $("#pRun").onclick = () => { if (frenarPorEntrada(b)) return; run("bot:run:" + b.id, "ejecutar el bot", $("#pRun"), { type: "bot:run", id: b.id }); };
+  const pRetomar = $<HTMLButtonElement>("#pRetomar");
+  if (pRetomar && retoma) pRetomar.onclick = () => run("run:resume:" + b.id, "retomar desde el fallo", pRetomar, { type: "run:resume", id: b.id, run: retoma });
+  const pReparar = $<HTMLButtonElement>("#pReparar");
+  if (pReparar && retoma) pReparar.onclick = () => run("run:repair:" + b.id, "reparar el flujo con IA", pReparar, { type: "run:repair", id: b.id, run: retoma });
   panel.querySelectorAll<HTMLButtonElement>("[data-flow]").forEach(x => (x.onclick = () => { if (frenarPorEntrada(b)) return; post({ type: "bot:run", id: b.id, flow: x.dataset.flow }); }));
   panel.querySelectorAll<HTMLButtonElement>("[data-secret]").forEach(x => (x.onclick = () => post({ type: "bot:secret", id: b.id, name: x.dataset.secret! })));
   panel.querySelectorAll<HTMLButtonElement>("[data-hook]").forEach(x => (x.onclick = () => post({ type: "webhook:copy", id: b.id, flow: x.dataset.hook!, what: x.dataset.what === "url" ? "url" : "curl" })));

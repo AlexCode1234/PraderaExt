@@ -215,6 +215,29 @@ V["flujo"] = {
   }
 };
 
+/* Cola conceptual: al segundo golpe baja la entrada y se hace visible el drenaje. */
+V["cola-animada"] = {
+  alto: function () { return 540; },
+  dibujar: function (c) {
+    var E = c.E, C = c.C, u = c.uso, x = u.x + u.w / 2, y = u.y + u.h / 2, w = u.w * .76;
+    var t = c.t - B(c, 0), d = Math.max(0, c.t - B(c, 1));
+    E.text(c.p.entrada, x - w / 3, y - 150, 33, C.ink, { align: "center", width: w / 2 });
+    E.text(c.p.proceso, x, y + 98, 34, C.ink, { align: "center", width: w / 2 });
+    E.text(c.p.salida, x + w / 3, y + 160, 33, C.ink, { align: "center", width: w / 2 });
+    E.line(x - w / 2, y, x + w / 2, y, C.linea, 9);
+    E.circle(x, y, 46, E.mixc(C.panel2, C.acento, .35));
+    E.text("Recreación", x, y + 230, 28, C.muted, { align: "center" });
+    for (var i = 0; i < 5; i++) {
+      var llegada = E.ease((t - i * .22) / .7);
+      if (llegada <= 0) continue;
+      var salida = E.ease((d - i * .45) / 1.2);
+      if (salida >= 1) continue;
+      var espera = x - 56 - i * 47;
+      E.circle(E.mix(E.mix(x - w / 2, espera, llegada), x + w / 2, salida), y, 16, salida > .45 ? C.acento2 : C.acento);
+    }
+  }
+};
+
 /* 11. línea de tiempo vertical */
 V["linea-tiempo"] = {
   alto: function (p) { return Math.max(1, Math.min(5, (p.hitos || []).length)) * 170 + 40; },

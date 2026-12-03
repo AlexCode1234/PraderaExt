@@ -8,7 +8,9 @@
  * Todo valor que viene de una ejecución se escapa (`esc`): nunca se inyecta HTML. Solo variables del tema; textos en español.
  */
 import type { LlmPorModelo, LlmTotal, LlmTrace, LlmUsage, RunRecord, RunStepRecord } from "../src/types";
-import { llmDePaso } from "../src/llmAcum";
+import { llmDePaso, sumarLlmTotales } from "../src/llmAcum";
+import { estimarTarjetaGuardada, metricasDeCorrida } from "../src/metricasTarjetas";
+import { resultadoPublicacionRun } from "./resultadoPublicacionRun";
 
 export const esc = (s: unknown): string => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const NI = "no informado";
@@ -20,14 +22,20 @@ export function fmtMs(ms: number | undefined): string {
 }
 /** Un número de tokens; si el proveedor no lo informó, «no informado» (nunca un 0 inventado). */
 export const fmtTokens = (n: number | undefined): string => (typeof n === "number" ? n.toLocaleString("es-CL") : NI);
-export const fmtCost = (c: number | undefined): string => (typeof c === "number" ? `US$ ${c < 0.01 ? c.toFixed(5) : c.toFixed(4)}`.replace(".", ",") : NI);
+export const fmtCost = (c: number | undefined): string => (typeof c === "number" ? `US$ ${c > 0 && c < 0.000000005 ? c.toExponential(2) : c < 0.01 ? c.toFixed(8) : c.toFixed(4)}`.replace(".", ",") : NI);
+export function fmtGastoIA(costo: number | undefined, llamadas: number, pendientes = 0, estimado?: number): string {
+  if (!llamadas) return "N/A";
+  if (costo === undefined) return "Pendiente de cobro o tarifa";
+  const estimacion = estimado === undefined ? "" : estimado === costo ? " (estimado)" : ` · ${fmtCost(estimado)} estimados`;
+  return fmtCost(costo) + estimacion + (pendientes ? ` · ${pendientes} pendientes` : "");
+}
 export const fmtDate = (iso: string): string => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
 export const TRIGGER_TXT: Record<string, string> = { cron: "horario", manual: "a mano", folder: "carpeta", drop: "archivo arrastrado", onSave: "al guardar", webhook: "webhook", rss: "RSS", email: "correo", telegram: "Telegram", error: "flujo de error" };
 
 // ---------------------------------------------------------------- agregados
 export interface TokenSums { input?: number; output?: number; cacheRead?: number; cacheWrite?: number }
 export interface Totals {
-  tokens: TokenSums; costUsd?: number;
+  tokens: TokenSums; costUsd?: number; estimadoUsd?: number;
   /** Llamadas a la IA que informaron tokens / que no. */
   calls: { informed: number; notInformed: number }; toolCalls: number; llmMs: number;
   /** Llamadas con costo informado / sin él (un costo no informado NO cuenta como 0). */
@@ -40,9 +48,7 @@ const add = (a: number | undefined, b: number | undefined) => (typeof a === "num
 export function mergeModelos(dst: Map<string, LlmPorModelo>, src: LlmPorModelo[]): void {
   for (const m of src) {
     const key = `${m.connection}|${m.model ?? ""}`, x = dst.get(key) ?? dst.set(key, { connection: m.connection, ...(m.connectionName ? { connectionName: m.connectionName } : {}), ...(m.model ? { model: m.model } : {}), llamadas: 0, sinCosto: 0 }).get(key)!;
-    x.llamadas += m.llamadas; x.sinCosto += m.sinCosto; if (m.sinTokens) x.sinTokens = (x.sinTokens ?? 0) + m.sinTokens;
-    const tin = add(x.tokensIn, m.tokensIn), tout = add(x.tokensOut, m.tokensOut), c = add(x.costUsd, m.costUsd);
-    if (tin !== undefined) x.tokensIn = tin; if (tout !== undefined) x.tokensOut = tout; if (c !== undefined) x.costUsd = c;
+    sumarLlmTotales(x, m);
   }
 }
 /**
@@ -52,19 +58,20 @@ export function mergeModelos(dst: Map<string, LlmPorModelo>, src: LlmPorModelo[]
 export function runTotals(run: RunRecord): Totals {
   const t: Totals = { tokens: {}, calls: { informed: 0, notInformed: 0 }, costCalls: { informed: 0, notInformed: 0 }, toolCalls: 0, llmMs: 0, models: [] };
   const models = new Map<string, LlmPorModelo>();
-  for (const s of run.steps) {
+  for (const s of metricasDeCorrida(run)) {
+    t.toolCalls += s.herramientas;
     const a = llmDePaso(s); if (!a) continue;
     const g = a.total, sinTok = Math.min(g.llamadas, g.sinTokens ?? 0);
     t.calls.informed += g.llamadas - sinTok; t.calls.notInformed += sinTok;
     t.costCalls.informed += g.llamadas - g.sinCosto; t.costCalls.notInformed += g.sinCosto;
     t.tokens = { input: add(t.tokens.input, g.tokensIn), output: add(t.tokens.output, g.tokensOut), cacheRead: add(t.tokens.cacheRead, g.cacheRead), cacheWrite: add(t.tokens.cacheWrite, g.cacheWrite) };
-    t.costUsd = add(t.costUsd, g.costUsd); t.toolCalls += s.llm?.tools?.length ?? 0; t.llmMs += g.ms ?? 0;
+    t.costUsd = add(t.costUsd, g.costUsd); t.estimadoUsd = add(t.estimadoUsd, g.estimadoUsd); t.llmMs += g.ms ?? 0;
     mergeModelos(models, a.porModelo);
   }
   t.models = [...models.values()];
   return t;
 }
-export interface BotAggregate { runs: number; ok: number; failed: number; failRate: number; avgMs: number; tokens: TokenSums; costUsd?: number; calls: { informed: number; notInformed: number } }
+export interface BotAggregate { runs: number; ok: number; failed: number; failRate: number; avgMs: number; tokens: TokenSums; costUsd?: number; estimadoUsd?: number; calls: { informed: number; notInformed: number }; pendientes?: number }
 /** Resumen del bot sobre sus últimas `n` ejecuciones (la lista llega con la más nueva primero). */
 export function aggregateRuns(runs: RunRecord[], n = 30): BotAggregate {
   const last = runs.slice(0, Math.max(1, n)), a: BotAggregate = { runs: last.length, ok: 0, failed: 0, failRate: 0, avgMs: 0, tokens: {}, calls: { informed: 0, notInformed: 0 } };
@@ -74,6 +81,7 @@ export function aggregateRuns(runs: RunRecord[], n = 30): BotAggregate {
     ms += r.ms || 0;
     const t = runTotals(r); a.tokens = { input: add(a.tokens.input, t.tokens.input), output: add(a.tokens.output, t.tokens.output), cacheRead: add(a.tokens.cacheRead, t.tokens.cacheRead), cacheWrite: add(a.tokens.cacheWrite, t.tokens.cacheWrite) };
     a.costUsd = add(a.costUsd, t.costUsd); a.calls.informed += t.calls.informed; a.calls.notInformed += t.calls.notInformed;
+    a.estimadoUsd = add(a.estimadoUsd, t.estimadoUsd); a.pendientes = (a.pendientes ?? 0) + t.costCalls.notInformed;
   }
   a.failRate = a.runs ? a.failed / a.runs : 0; a.avgMs = a.runs ? Math.round(ms / a.runs) : 0;
   return a;
@@ -81,43 +89,60 @@ export function aggregateRuns(runs: RunRecord[], n = 30): BotAggregate {
 export const filterRuns = (runs: RunRecord[], onlyErrors: boolean): RunRecord[] => (onlyErrors ? runs.filter(r => !r.ok || r.steps.some(s => s.status === "error")) : runs);
 
 // ---------------------------------------------------------------- dashboard de rendimiento (determinista, sin modelo)
-export interface PerfStep { id: string; title: string; kind: string; count: number; avgMs: number; failures: number; costUsd?: number; callsNoCost: number }
-export interface PerfModel { key: string; connection: string; model?: string; calls: number; input?: number; output?: number; costUsd?: number; costPct?: number; callsNoCost: number; top: boolean }
-export interface PerfRun { at: string; ok: boolean; ms: number; costUsd?: number }
+export interface PerfStep { id: string; title: string; plantilla: string; ruta: string; kind: string; count: number; avgMs: number; maxMs: number; failures: number; costUsd?: number; estimadoUsd?: number; callsNoCost: number; tokensIn?: number; tokensOut?: number; herramientas: number; creditosHiggs?: number; skills?: string[] }
+export interface PerfModel { key: string; connection: string; model?: string; calls: number; input?: number; output?: number; costUsd?: number; estimadoUsd?: number; costPct?: number; callsNoCost: number; top: boolean }
+export interface PerfRun { objetivoDesde?: string; creditosHiggs?: number; at: string; plantilla: string; origen: string; ok: boolean; ms: number; costUsd?: number; estimadoUsd?: number; callsNoCost: number }
+export interface PerfPlantilla { creditosHiggs?: number; nombre: string; corridas: number; ms: number; maxMs: number; costUsd?: number; estimadoUsd?: number; callsNoCost: number }
 export interface PerfDashboard {
   runs: number; ok: number; okPct?: number; avgMs: number; last?: { at: string; ok: boolean; ms: number };
   /** Gasto: solo lo que el proveedor informó. `callsNoCost` = llamadas a la IA sin costo informado (no cuentan como gratis). */
-  cost: { totalUsd?: number; callsWithCost: number; callsNoCost: number };
-  perRun: PerfRun[]; steps: PerfStep[]; models: PerfModel[]; topModel?: string;
+  cost: { creditosHiggs?: number; totalUsd?: number; estimadoUsd?: number; callsWithCost: number; callsNoCost: number };
+  plantillas: PerfPlantilla[]; perRun: PerfRun[]; steps: PerfStep[]; models: PerfModel[]; topModel?: string;
   /** Gasto del «Chat visual» del bot: llamadas sueltas al modelo que NO son corridas (no entran en el gasto de las ejecuciones). */
   chat?: LlmTotal;
 }
 /** Rendimiento y gasto de las últimas ejecuciones (la lista llega con la más nueva primero). Un costo ausente queda ausente: nunca se suma un 0 inventado. */
 export function perfDashboard(runs: RunRecord[], chat?: LlmTotal): PerfDashboard {
-  const d: PerfDashboard = { runs: runs.length, ok: 0, avgMs: 0, cost: { callsWithCost: 0, callsNoCost: 0 }, perRun: [], steps: [], models: [], ...(chat?.llamadas ? { chat } : {}) };
+  const d: PerfDashboard = { runs: runs.length, ok: 0, avgMs: 0, cost: { callsWithCost: 0, callsNoCost: 0 }, plantillas: [], perRun: [], steps: [], models: [], ...(chat?.llamadas ? { chat } : {}) };
   if (!runs.length) return d;
-  const steps = new Map<string, PerfStep & { ms: number }>(), models = new Map<string, LlmPorModelo>();
+  const steps = new Map<string, PerfStep & { ms: number }>(), models = new Map<string, LlmPorModelo>(), plantillas = new Map<string, PerfPlantilla>();
   let ms = 0;
   for (const r of runs) {
     if (r.ok) d.ok++;
     ms += r.ms || 0;
     const t = runTotals(r);                                   // una sola suma: acumulado de todas las llamadas de cada tarjeta
-    d.cost.totalUsd = add(d.cost.totalUsd, t.costUsd); d.cost.callsWithCost += t.costCalls.informed; d.cost.callsNoCost += t.costCalls.notInformed;
+    d.cost.totalUsd = add(d.cost.totalUsd, t.costUsd); d.cost.estimadoUsd = add(d.cost.estimadoUsd, t.estimadoUsd); d.cost.callsWithCost += t.costCalls.informed; d.cost.callsNoCost += t.costCalls.notInformed;
     mergeModelos(models, t.models);
-    for (const s of r.steps) {
-      if (s.skipped) continue;
-      const st = steps.get(s.id) ?? steps.set(s.id, { id: s.id, title: s.title, kind: s.kind, count: 0, avgMs: 0, failures: 0, callsNoCost: 0, ms: 0 }).get(s.id)!;
-      st.count++; st.ms += s.ms || 0; if (s.status === "error") st.failures++;
-      const a = llmDePaso(s); if (!a) continue;
-      st.costUsd = add(st.costUsd, a.total.costUsd); st.callsNoCost += a.total.sinCosto;
+    const plantilla = r.templateName + " v" + r.version, clavePlantilla = JSON.stringify([r.template, r.version]);
+    const pl = plantillas.get(clavePlantilla) ?? { nombre: plantilla, corridas: 0, ms: 0, maxMs: 0, callsNoCost: 0 };
+    pl.corridas++; pl.ms += r.ms; pl.maxMs = Math.max(pl.maxMs, r.ms);
+    pl.costUsd = add(pl.costUsd, t.costUsd); pl.estimadoUsd = add(pl.estimadoUsd, t.estimadoUsd); pl.callsNoCost += t.costCalls.notInformed;
+    plantillas.set(clavePlantilla, pl);
+    let creditosHiggs: number | undefined;
+    for (const m of metricasDeCorrida(r)) {
+      const clave = JSON.stringify([clavePlantilla, m.ruta, m.id]);
+      const st = steps.get(clave) ?? { id: m.id, title: m.title, plantilla, ruta: m.ruta, kind: m.kind, count: 0, avgMs: 0, maxMs: 0, failures: 0, callsNoCost: 0, ms: 0, herramientas: 0 };
+      st.count += m.veces; st.ms += m.ms; st.maxMs = Math.max(st.maxMs, m.maxMs); st.failures += m.errores; st.herramientas += m.herramientas;
+      if (m.skills?.length) st.skills = [...new Set([...(st.skills ?? []), ...m.skills])];
+      const a = m.llmTotal;
+      if (a) {
+        st.costUsd = add(st.costUsd, a.costUsd); st.estimadoUsd = add(st.estimadoUsd, a.estimadoUsd); st.callsNoCost += a.sinCosto;
+        st.tokensIn = add(st.tokensIn, add(a.tokensIn, add(a.cacheRead, a.cacheWrite))); st.tokensOut = add(st.tokensOut, a.tokensOut);
+      }
+      st.creditosHiggs = add(st.creditosHiggs, m.creditosHiggs);
+      creditosHiggs = add(creditosHiggs, m.creditosHiggs);
+      steps.set(clave, st);
     }
-    d.perRun.unshift({ at: r.at, ok: r.ok, ms: r.ms || 0, ...(t.costUsd !== undefined ? { costUsd: t.costUsd } : {}) });
+    pl.creditosHiggs = add(pl.creditosHiggs, creditosHiggs);
+    d.cost.creditosHiggs = add(d.cost.creditosHiggs, creditosHiggs);
+    d.perRun.unshift({ objetivoDesde: r.objetivoDesde, creditosHiggs, at: r.at, plantilla, origen: r.origen === "objetivo" ? "Objetivo" : r.origen === "plantilla" ? "Plantilla" : "Sin origen registrado", ok: r.ok, ms: r.ms || 0, costUsd: t.costUsd, estimadoUsd: t.estimadoUsd, callsNoCost: t.costCalls.notInformed });
   }
+  d.plantillas = [...plantillas.values()];
   d.okPct = Math.round((d.ok / runs.length) * 100); d.avgMs = Math.round(ms / runs.length);
   d.last = { at: runs[0].at, ok: runs[0].ok, ms: runs[0].ms || 0 };
   d.steps = [...steps.values()].map(({ ms: total, ...s }) => ({ ...s, avgMs: Math.round(total / s.count) })).sort((a, b) => b.avgMs - a.avgMs);
   const spent = d.cost.totalUsd ?? 0;
-  d.models = [...models.values()].map((m): PerfModel => ({ key: `${m.connection}|${m.model ?? ""}`, connection: m.connectionName || m.connection, model: m.model, calls: m.llamadas, callsNoCost: m.sinCosto, input: m.tokensIn, output: m.tokensOut, costUsd: m.costUsd, top: false,
+  d.models = [...models.values()].map((m): PerfModel => ({ key: `${m.connection}|${m.model ?? ""}`, connection: m.connectionName || m.connection, model: m.model, calls: m.llamadas, callsNoCost: m.sinCosto, input: m.tokensIn, output: m.tokensOut, costUsd: m.costUsd, estimadoUsd: m.estimadoUsd, top: false,
       ...(m.costUsd !== undefined && spent > 0 ? { costPct: Math.round((m.costUsd / spent) * 1000) / 10 } : {}) }))
     .sort((a, b) => (b.costUsd ?? -1) - (a.costUsd ?? -1) || b.calls - a.calls);
   const top = d.models.find(m => m.costUsd !== undefined && m.costUsd > 0);
@@ -207,8 +232,8 @@ export function totalsHtml(run: RunRecord): string {
     <div class="insp-kv"><span>Más lenta</span><b>${slow ? esc(`${slow.title} · ${fmtMs(slow.ms)}`) : "—"}</b></div>
     ${n ? `<div class="insp-kv"><span>Llamadas a la IA</span><b>${n}${t.calls.notInformed ? ` (${t.calls.notInformed} sin tokens informados)` : ""}</b></div>
     <div class="insp-kv"><span>Tokens (entrada / salida)</span><b>${esc(fmtTokens(t.tokens.input))} / ${esc(fmtTokens(t.tokens.output))}</b></div>
-    <div class="insp-kv"><span>Caché (leída / escrita)</span><b>${esc(fmtTokens(t.tokens.cacheRead))} / ${esc(fmtTokens(t.tokens.cacheWrite))}</b></div>
-    <div class="insp-kv"><span>Costo</span><b class="${typeof t.costUsd === "number" ? "" : "ni"}">${esc(fmtCost(t.costUsd))}</b></div>` : ""}
+    <div class="insp-kv"><span>Caché (leída / escrita)</span><b>${esc(fmtTokens(t.tokens.cacheRead))} / ${esc(fmtTokens(t.tokens.cacheWrite))}</b></div>` : ""}
+    <div class="insp-kv"><span>Costo</span><b>${esc(fmtGastoIA(t.costUsd, t.costCalls.informed + t.costCalls.notInformed, t.costCalls.notInformed, t.estimadoUsd))}</b></div>
   </div>${run.trimmed ? `<p class="insp-note">${esc(run.trimmed)}</p>` : ""}`;
 }
 export function aggregateHtml(runs: RunRecord[], n = 30): string {
@@ -219,7 +244,8 @@ export function aggregateHtml(runs: RunRecord[], n = 30): string {
     <div class="insp-kv"><span>Últimas ${a.runs}</span><b>${a.ok} bien · ${a.failed} con falla</b></div>
     <div class="insp-kv"><span>Tasa de fallas</span><b>${Math.round(a.failRate * 100)} %</b></div>
     <div class="insp-kv"><span>Tiempo promedio</span><b>${esc(fmtMs(a.avgMs))}</b></div>
-    ${calls ? `<div class="insp-kv"><span>Tokens (entrada / salida)</span><b>${esc(fmtTokens(a.tokens.input))} / ${esc(fmtTokens(a.tokens.output))}</b></div><div class="insp-kv"><span>Costo acumulado</span><b class="${typeof a.costUsd === "number" ? "" : "ni"}">${esc(fmtCost(a.costUsd))}</b></div>` : ""}
+    ${calls ? `<div class="insp-kv"><span>Tokens (entrada / salida)</span><b>${esc(fmtTokens(a.tokens.input))} / ${esc(fmtTokens(a.tokens.output))}</b></div>` : ""}
+    <div class="insp-kv"><span>Costo acumulado</span><b>${esc(fmtGastoIA(a.costUsd, calls, a.pendientes, a.estimadoUsd))}</b></div>
   </div>`;
 }
 export function listHtml(runs: RunRecord[], st: InspState): string {
@@ -228,7 +254,8 @@ export function listHtml(runs: RunRecord[], st: InspState): string {
   if (!shown.length) return `<p class="insp-none">Ninguna de las últimas ${runs.length} ejecuciones tuvo errores.</p>`;
   return shown.map(r => {
     const bad = !r.ok || r.steps.some(s => s.status === "error");
-    return `<button class="insp-run ${r.id === st.runId ? "on" : ""} ${bad ? "bad" : ""}" data-run="${esc(r.id)}" aria-pressed="${r.id === st.runId}"><i class="dot ${r.ok ? "ok" : "bad"}"></i><span><b>${esc(fmtDate(r.at))}</b><small>${esc(TRIGGER_TXT[r.trigger] ?? r.trigger)}${r.flow ? " · " + esc(r.flow) : ""}${r.file ? " · " + esc(r.file) : ""}</small></span><em>${esc(fmtMs(r.ms))}</em></button>`;
+    const editorial = resultadoPublicacionRun(r);
+    return `<button class="insp-run ${r.id === st.runId ? "on" : ""} ${bad ? "bad" : ""}" data-run="${esc(r.id)}" aria-pressed="${r.id === st.runId}"><i class="dot ${editorial ? "warn" : r.ok ? "ok" : "bad"}"></i><span><b>${esc(fmtDate(r.at))}${editorial ? " · " + esc(editorial.etiqueta) : ""}</b><small>${esc(TRIGGER_TXT[r.trigger] ?? r.trigger)}${r.flow ? " · " + esc(r.flow) : ""}${r.file ? " · " + esc(r.file) : ""}</small></span><em>${esc(fmtMs(r.ms))}</em></button>`;
   }).join("");
 }
 export function timelineHtml(run: RunRecord, st: InspState): string {
@@ -240,7 +267,8 @@ export function timelineHtml(run: RunRecord, st: InspState): string {
 }
 /** Detalle de una tarjeta: entradas, salida (JSON o tabla), error, log y la medición de la IA. */
 export function stepHtml(run: RunRecord, index: number, st: InspState): string {
-  const s = run.steps[index]; if (!s) return `<p class="insp-none">Elige una tarjeta de la línea de tiempo.</p>`;
+  const paso = run.steps[index]; if (!paso) return `<p class="insp-none">Elige una tarjeta de la línea de tiempo.</p>`;
+  const s = { ...paso, ...estimarTarjetaGuardada(paso, run.at) };
   const laps = lapSeries(run, s.id), cur = laps.findIndex(p => p.index === index);
   const nav = laps.length > 1 ? `<div class="insp-lapnav" role="group" aria-label="Vuelta a vuelta"><button data-lapgo="-1" ${cur <= 0 ? "disabled" : ""} aria-label="Vuelta anterior">‹</button><span>vuelta <b>${esc(laps[cur]?.lap ?? "")}</b> · ${cur + 1} de ${laps.length} guardadas</span><button data-lapgo="1" ${cur >= laps.length - 1 ? "disabled" : ""} aria-label="Vuelta siguiente">›</button>${laps[cur]?.changed ? `<em class="insp-changed">cambió respecto a la anterior</em>` : ""}</div>` : "";
   const table = st.tab === "tabla" ? tableOf(s.output) : null;
@@ -272,7 +300,7 @@ export function llmTotalHtml(s: RunStepRecord): string {
   return `<h4>IA · todas las llamadas de la tarjeta</h4><div class="insp-grid">
     <div class="insp-kv"><span>Llamadas</span><b>${g.llamadas}${g.sinCosto ? ` · ${g.sinCosto} sin costo informado` : ""}</b></div>
     <div class="insp-kv"><span>Tiempo</span><b>${esc(fmtMs(g.ms))}</b></div>
-    <div class="insp-kv"><span>Costo</span><b class="${typeof g.costUsd === "number" ? "" : "ni"}">${esc(fmtCost(g.costUsd))}</b></div>
+    <div class="insp-kv"><span>Costo</span><b>${esc(fmtGastoIA(g.costUsd, g.llamadas, g.sinCosto, g.estimadoUsd))}</b></div>
     <div class="insp-kv"><span>Tokens (entrada / salida)</span><b>${esc(fmtTokens(g.tokensIn))} / ${esc(fmtTokens(g.tokensOut))}</b></div></div>
     ${pm.length > 1 ? `<table class="insp-tbl"><tbody>${pm.map(m => `<tr><th scope="row">${esc(m.connectionName ?? m.connection)}${m.model ? ` · ${esc(m.model)}` : ""}</th><td>${m.llamadas} llamadas</td><td>${esc(fmtCost(m.costUsd))}</td></tr>`).join("")}</tbody></table>` : ""}`;
 }
@@ -281,7 +309,7 @@ export function llmHtml(l: LlmTrace): string {
     <div class="insp-kv"><span>Conexión</span><b>${esc(l.connectionName ?? l.connection ?? "") || NI}</b></div>
     <div class="insp-kv"><span>Modelo</span><b class="${l.model ? "" : "ni"}">${esc(l.model ?? NI)}</b></div>
     <div class="insp-kv"><span>Tiempo</span><b>${esc(fmtMs(l.ms))}${l.rounds && l.rounds > 1 ? ` · ${l.rounds} rondas` : ""}</b></div>
-    <div class="insp-kv"><span>Costo</span><b class="${typeof l.costUsd === "number" ? "" : "ni"}">${esc(fmtCost(l.costUsd))}</b></div></div>
+    <div class="insp-kv"><span>Costo</span><b>${esc(fmtGastoIA(l.costUsd, l.rounds ?? 1, 0, l.costoEstimado ? l.costUsd : undefined))}</b></div></div>
     <div class="insp-grid tok" aria-label="Tokens">${tokenCells(l.tokens)}</div>
     ${l.tools?.length ? `<h4>Herramientas llamadas (${l.tools.length})</h4><div class="insp-tools">${l.tools.map(c => `<details class="insp-tool ${c.ok ? "" : "bad"}"><summary><i class="dot ${c.ok ? "ok" : "bad"}"></i><b>${esc(c.name)}</b><small>${esc(c.type)}${c.skipped ? " · omitida en la prueba" : ""}</small><em>${esc(fmtMs(c.ms))}</em></summary>${c.args ? `<p>Argumentos</p>${pre(c.args)}` : ""}${c.ok ? (c.result ? `<p>Resultado</p>${pre(c.result)}` : "") : `<p>Error</p>${pre(c.error, "bad")}`}</details>`).join("")}</div>` : ""}
     ${l.system !== undefined ? `<details class="insp-det"><summary>Prompt de sistema</summary>${pre(l.system)}</details>` : ""}
@@ -299,9 +327,12 @@ export function varsHtml(run: RunRecord): string {
 }
 export function detailHtml(run: RunRecord | undefined, st: InspState): string {
   if (!run) return `<p class="insp-none">Elige una ejecución de la lista.</p>`;
-  return `<div class="insp-dhead"><span class="insp-pill ${run.ok ? "ok" : "error"}">${run.ajusteEditorial ? "Montaje pendiente de ajustes" : run.ok ? "Terminó bien" : "Falló"}</span><b>${esc(fmtDate(run.at))}</b><small>${esc(run.templateName)} v${run.version}${run.flow ? " · " + esc(run.flow) : ""} · ${esc(TRIGGER_TXT[run.trigger] ?? run.trigger)}</small>
+  const editorial = resultadoPublicacionRun(run);
+  const estado = run.ajusteEditorial ? "Montaje pendiente de ajustes" : editorial?.etiqueta ?? (run.ok ? "Terminó bien" : "Falló");
+  return `<div class="insp-dhead"><span class="insp-pill ${editorial ? "warn" : run.ok ? "ok" : "error"}">${esc(estado)}</span><b>${esc(fmtDate(run.at))}</b><small>${esc(run.templateName)} v${run.version}${run.flow ? " · " + esc(run.flow) : ""} · ${esc(TRIGGER_TXT[run.trigger] ?? run.trigger)}</small>
     <span class="insp-acts"><button class="btn sm" data-act="copy">Copiar como JSON</button><button class="btn sm" data-act="export">Exportar a archivo</button>${run.retomable && !run.ok ? `<button class="btn sm pri" data-act="retomar" title="Vuelve a ejecutar la tarjeta que falló y sigue; lo ya hecho se conserva">Retomar desde donde falló</button><button class="btn sm" data-act="retomar-desde">Retomar desde…</button>` : ""}</span></div>
     ${run.ajusteEditorial ? `<div class="iwarn">${esc(run.ajusteEditorial)}</div>` : ""}
+    ${editorial?.detalle ? `<p class="iwarn editorial">${esc(editorial.detalle)}</p>` : ""}
     ${run.error ? `<div class="errbox">${esc(run.error)}</div>` : ""}
     ${totalsHtml(run)}${varsHtml(run)}
     <h4>Línea de tiempo</h4>${timelineHtml(run, st)}
@@ -312,8 +343,10 @@ export function normalizeState(runs: RunRecord[], st: InspState): InspState {
   const shown = filterRuns(runs, st.onlyErrors), run = shown.find(r => r.id === st.runId) ?? shown[0];
   if (!run) return { ...st, runId: undefined, step: undefined };
   if (run.id === st.runId && st.step !== undefined && run.steps[st.step]) return st;
-  const bad = run.steps.findIndex(s => s.status === "error"), slow = timeline(run).find(r => r.slowest)?.index;
-  return { ...st, runId: run.id, step: bad >= 0 ? bad : slow ?? (run.steps.length ? 0 : undefined) };
+  const aviso = resultadoPublicacionRun(run)?.stepId;
+  const relevante = run.steps.findIndex(s => aviso ? s.id === aviso : s.status === "error");
+  const slow = timeline(run).find(r => r.slowest)?.index;
+  return { ...st, runId: run.id, step: relevante >= 0 ? relevante : slow ?? (run.steps.length ? 0 : undefined) };
 }
 
 // ---------------------------------------------------------------- DOM (pegamento fino; la lógica está arriba)

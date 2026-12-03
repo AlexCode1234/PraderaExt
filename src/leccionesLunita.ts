@@ -108,3 +108,49 @@ export function actualizarFuenteLunita(actual: FlowTemplate): FlowTemplate | und
   plantilla.version++;
   return plantilla;
 }
+
+const LAMINAS_LUNITA = "Si para demostrar el ejemplo necesitas más espacio, devuelve laminasVisuales como un array de 2 a 5 objetos con tipo (explicacion, codigo o resultado), titulo (hasta 70 caracteres) y contenido (hasta 460). La portada ya introduce el tema. Usa láminas adicionales para entradas concretas, ejecución completa y salida observable, cada una con información distinta. En código incluye los fragmentos completos y en el resultado muestra filas o valores. Si el ejemplo es ficticio indícalo y distingue su salida esperada de una ejecución real. Para una noticia breve que se explica bien en la portada, omite laminasVisuales.";
+
+export function actualizarLaminasLunita(actual: FlowTemplate): FlowTemplate | undefined {
+  if (actual.id !== "lunita-ia-explicada") return;
+  const plantilla = structuredClone(actual);
+  let cambios = false;
+  for (const flujo of plantilla.flows ?? []) {
+    const imagen = flujo.steps.find(s => s.id === "ilustrar" && s.kind === "localimage");
+    const redactar = flujo.steps.find(s => s.id === "redactar" && s.kind === "llm");
+    if (imagen?.kind !== "localimage" || (!imagen.fichaDidactica && !imagen.fichaNoticia) || redactar?.kind !== "llm") continue;
+    if (!redactar.prompt.includes(LAMINAS_LUNITA)) {
+      redactar.prompt += "\n" + LAMINAS_LUNITA;
+      cambios = true;
+    }
+    for (const tarjeta of flujo.steps) {
+      if (tarjeta.kind !== "notify" || tarjeta.channel !== "linkedin" || tarjeta.image !== "{{steps.imagen.archivo}}") continue;
+      delete tarjeta.image;
+      tarjeta.images = "{{steps.imagen.archivos}}";
+      cambios = true;
+    }
+  }
+  if (!cambios) return;
+  const primero = plantilla.flows?.[0];
+  if (primero && plantilla.steps) plantilla.steps = primero.steps;
+  plantilla.version++;
+  return plantilla;
+}
+
+/** Los borradores de noticias de versiones anteriores usaban el modelo de imagen para escribir toda la infografía. */
+export function actualizarNoticiasLunita(actual: FlowTemplate): FlowTemplate | undefined {
+  if (actual.id !== "lunita-ia-explicada") return;
+  const plantilla = structuredClone(actual);
+  let cambios = false;
+  const grupos = [plantilla.steps, ...(plantilla.flows?.filter(f => f.id === "noticias").map(f => f.steps) ?? [])];
+  for (const steps of grupos) {
+    const tarjeta = steps?.find(s => s.id === "ilustrar" && s.kind === "localimage");
+    if (tarjeta?.kind !== "localimage" || tarjeta.fichaDidactica || tarjeta.fichaNoticia) continue;
+    tarjeta.fichaNoticia = "{{steps.editorial}}";
+    tarjeta.title = "Dibujar el texto comprobado de la noticia";
+    cambios = true;
+  }
+  if (!cambios) return;
+  plantilla.version++;
+  return plantilla;
+}

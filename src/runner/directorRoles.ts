@@ -211,7 +211,7 @@ const tipoTransicion = (v: unknown): string => texto(isObj(v) ? v.tipo : v);
  * ≥3 distintos desde 4 escenas, «dolly-zoom» a lo más una vez, un `encuadre` por escena y el plan de sonido (`audio.sonido`) con un FOL o SFX en cada escena con acción física.
  * `beats` (opcional) permite comprobar la regla de sonido; `sonido: false` la omite (solo para pruebas del montaje).
  */
-export function validarCamara(raw: unknown, o: { n: number; beats?: Beat[]; sonido?: boolean }): ValidacionRol<PlanCamara> {
+export function validarCamara(raw: unknown, o: { n: number; beats?: Beat[]; arte?: PlanArte; sonido?: boolean }): ValidacionRol<PlanCamara> {
   const er: string[] = [], av: string[] = [];
   let p: unknown = raw;
   try { p = parseGuion(raw); } catch { return { ok: false, errores: ["La respuesta no es un JSON: debe ser un objeto con «escenas»: [{beat, encuadre, camara, transicion, corteAlGolpe}] y «sonido»: [...]."], avisos: [] }; }
@@ -224,6 +224,10 @@ export function validarCamara(raw: unknown, o: { n: number; beats?: Beat[]; soni
     if (!isObj(x)) { er.push(`${r}: debe ser {beat, encuadre, camara, transicion, corteAlGolpe}.`); return; }
     const encuadre = texto(x.encuadre) as Encuadre, camara = texto(x.camara), transicion = tipoTransicion(x.transicion), beat = Number(x.beat ?? i + 1);
     if (beat !== i + 1) er.push(`${r}: «beat» debe ser ${i + 1} (una entrada por escena, en orden).`);
+    const arte = o.arte?.escenas[i];
+    if (arte && camara === "giro-cenital" && (arte.formato !== "capa3d" || !arte.datos.modelo || arte.datos.camara3d)) {
+      er.push(`${r}: «giro-cenital» necesita «capa3d» con un modelo y sin cámara 3D preasignada; elige otra cámara para esta escena.`);
+    }
     if (!(ENCUADRES as readonly string[]).includes(encuadre)) er.push(`${r}: «encuadre» debe ser ${ENCUADRES.join(", ")} (llegó «${texto(x.encuadre)}»).`);
     if (!(CAMARAS as readonly string[]).includes(camara)) er.push(`${r}: «camara» debe ser uno de: ${CAMARAS.join(", ")} (llegó «${camara}»).`);
     if (!(TRANSICIONES_DIRECCION as readonly string[]).includes(transicion)) er.push(`${r}: «transicion» debe ser una de: ${TRANSICIONES_DIRECCION.join(", ")} (llegó «${transicion}»).`);
@@ -320,6 +324,7 @@ export function promptSistemaArte(cat: Catalogo = catalogo(), maxImagenes = DIRE
     `Tipos de recurso y sus formatos en este catálogo (el recurso debe coincidir con el formato):\n${tablaRecursos(cat)}`,
     `MUNDOS (opcional, "mundo":{"tipo":…} en la escena): cambian el género visual de la escena SIN cambiar su formato, como metáfora de la idea. Úsalos solo donde la metáfora calza (a lo más la mitad de las escenas, nunca el mismo dos veces seguidas): ${MUNDOS.map(m => `«${m}» ${DOC_MUNDOS[m]}`).join(" · ")}.`,
     `Reglas: usa al menos 2 tipos de recurso distintos. ${imagen} Un gráfico (grafico-barras, grafico-linea, tabla-barras, contador, dato…) usa SOLO las cifras de «datosDuros» del Guionista, tal cual; sin datos duros no hay gráfico. Ningún formato tres veces seguidas; el último beat cierra con «cta»; el primero engancha con contraste (nunca un título quieto). Elige el estilo, la paleta y el fondo por el ánimo del tema; fondo no liso; 3 a 7 palabras por pantalla. No copies la receta de otros videos: si el motor te avisa que repites, cambia el tipo de recurso y el formato de los beats del medio.`,
+    cat.formatos.capa3d ? "Composición de perfil con titular detrás: si expresa el beat, usa capa3d con planos fondo, medio y frente. Titular real de 1–4 palabras en el plano medio; sujeto de perfil en el frente, hacia un tercio y mirando al espacio libre. Se puede ocultar una parte decorativa del titular; conserva cada palabra imprescindible legible. La imagen del sujeto debe ser original, sin letras y recortada si es un plano de imagen. Un modelo en frente admite pose y giro; deja camara3d al director de cámara." : "",
     ...(o.storyboard ? [docStoryboard()] : []),
     ...(animar ? [animar] : []),
     SISTEMA_COMUN, docGuionVideo(cat), docDireccion(cat), limitesReales(cat),
@@ -361,6 +366,7 @@ export function promptSistemaCamara(): string {
     `Vocabulario de cámara COMPLETO. Clásicos: acercar tensa, alejar revela, izquierda y derecha acompañan, arriba y abajo dan escala, orbita glorifica, sacudida solo sobre un impacto, ninguna = quieta. Con capas (el texto siempre queda en la zona segura): ${CAMARAS_NUEVAS.map(c => `«${c}» ${DOC_CAMARAS[c]}`).join(" · ")}. Encuadre: ${DOC_ENCUADRES}.`,
     `Transiciones (la transición de una escena es el paso a la siguiente; elígela por lo que CUENTA ese cambio): ${TRANSICIONES_CANON.map(t => `«${t}» ${DOC_TRANSICIONES[t]}`).join(" · ")}. Las motivadas (${TRANSICIONES_MOTIVADAS.join(", ")}) no se repiten seguidas; «portal» a lo más una vez y «glitch» a lo más dos. Si la escena siguiente tiene otro «mundo», el paso ideal es «portal» o «glitch». Ritmo: el motor corta solo de plano cada ~2–3 s dentro de cada escena (sub-planos); tú eliges el plano de arranque (encuadre y movimiento).`,
     `Reglas: el MISMO movimiento no se repite en escenas consecutivas; desde 4 escenas usa al menos 3 movimientos distintos (aprovecha el vocabulario con capas, no solo los clásicos); «dolly-zoom» a lo más una vez. Cada escena de más de 3 s lleva un movimiento, salvo los formatos que ya se mueven (${FORMATOS_CAMARA_PROPIA.join(", ")}: para esos puedes dejar «ninguna»). Alterna encuadres general, medio y detalle. Transiciones: no la misma en todas; «corteAlGolpe» true en los cambios de más energía (el cambio cae sobre el golpe del audio). Si la hoja midió que los cortes no caen sobre golpes (sync), ajusta transiciones y secciones de la música, no la narración.`,
+    "Decide por lo que descubre el plano. Usa seguimiento si un personaje camina; revelado-lateral si un objeto de primer término despeja el encuadre; órbita o arco si importa el volumen. Giro-cenital solo para capa3d con modelo y sin cámara 3D preasignada, cuando mirar desde arriba explica una relación espacial. Si el material es plano y necesita mostrar una vista desde arriba, parte de una referencia ya cenital y usa un movimiento 2D suave.",
     docSonido(4), SISTEMA_COMUN,
   ].join("\n\n");
 }
@@ -368,7 +374,7 @@ export function promptUsuarioCamara(e: DirectorEntrada, g: PlanGuionista, a: Pla
   const L: string[] = [`Ritmo/objetivo: ${e.objetivo || "informar"}. Escenas: ${a.escenas.length}.`];
   if (e.plan) L.push(e.plan.restricciones);
   L.push(`ESCENAS:
-${JSON.stringify(g.beats.map((b, i) => ({ beat: b.n, rol: b.rol, formato: a.escenas[i]?.formato, recurso: a.escenas[i]?.recurso, ...(a.escenas[i]?.mundo ? { mundo: a.escenas[i].mundo!.tipo } : {}), intencion: b.intencion, voz: b.voz })))}`);
+${JSON.stringify(g.beats.map((b, i) => ({ beat: b.n, rol: b.rol, formato: a.escenas[i]?.formato, recurso: a.escenas[i]?.recurso, modelo3d: Boolean(a.escenas[i]?.datos.modelo), camaraPreasignada: Boolean(a.escenas[i]?.datos.camara3d), ...(a.escenas[i]?.mundo ? { mundo: a.escenas[i].mundo!.tipo } : {}), intencion: b.intencion, voz: b.voz })))}`);
   if (e.lecciones) L.push(e.lecciones);
   return cierrePrompt(L, errores, previo, leccion);
 }
@@ -473,7 +479,7 @@ export async function dirigirPorRoles(e: DirectorEntrada, esc: EscalerasRoles, o
   const corre = {
     guionista: (extra: Partial<EntradaRol<PlanGuionista>> = {}) => correrRol<PlanGuionista>({ rol: "guionista", niveles: esc.guionista, sistema: sistema.guionista, prompt: (er, pv, le) => promptUsuarioGuionistaVideo(e, er, pv, le), validar: t => validarGuionista(t, { fuente, duracion: e.duracion, ...(e.plan ? { plan: e.plan } : {}) }), reintentos, rechazos, ...extra }).then(r => cuenta("guionista", r)),
     arte: (g: PlanGuionista, extra: Partial<EntradaRol<PlanArte>> = {}) => correrRol<PlanArte>({ rol: "arte", niveles: esc.arte, sistema: sistema.arte, prompt: (er, pv, le) => promptUsuarioArte(e, g, er, pv, le, opcionesBib), validar: t => validarArte(t, { cat, guionista: g, maxImagenes: max, imagenesLocales: e.imagenesLocales, plantillas: plantillasOfrecidas(), ...(ideaRec ? { ideaRecreacion: ideaRec } : {}), storyboard }), reintentos, rechazos, ...extra }).then(r => cuenta("arte", r)),
-    camara: (g: PlanGuionista, a: PlanArte, extra: Partial<EntradaRol<PlanCamara>> = {}) => correrRol<PlanCamara>({ rol: "camara", niveles: esc.camara, sistema: sistema.camara, prompt: (er, pv, le) => promptUsuarioCamara(e, g, a, er, pv, le), validar: t => validarCamara(t, { n: g.beats.length, beats: g.beats }), reintentos, rechazos, ...extra }).then(r => cuenta("camara", r)),
+    camara: (g: PlanGuionista, a: PlanArte, extra: Partial<EntradaRol<PlanCamara>> = {}) => correrRol<PlanCamara>({ rol: "camara", niveles: esc.camara, sistema: sistema.camara, prompt: (er, pv, le) => promptUsuarioCamara(e, g, a, er, pv, le), validar: t => validarCamara(t, { n: g.beats.length, beats: g.beats, arte: a }), reintentos, rechazos, ...extra }).then(r => cuenta("camara", r)),
   };
   const nombreDe = (r: RolVideo, st: Estado) => esc[r][(r === "guionista" ? st.g : r === "arte" ? st.a : st.c).nivel].nombre;
   const avisarRol = (rol: RolVideo, st: Estado) => o.onRol?.(rol, esc[rol][(rol === "guionista" ? st.g : rol === "arte" ? st.a : st.c).nivel]);

@@ -13,6 +13,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { parse as parseYaml } from "yaml";
+import { taparSecretos } from "./tapar";
 import type { SkillInfo } from "../types";
 
 export interface Skill extends SkillInfo { triggers: string[]; body: string; directory?: string }
@@ -68,7 +69,33 @@ export function matchSkills(skills: Skill[], text: string, max = 3): Skill[] {
   const t = " " + words(text) + " ";
   const query = new Set(words(text).split(" ").filter(w => w.length > 3));
   return skills
-    .map(s => ({ s, hits: s.triggers.filter(k => t.includes(" " + words(k) + " ")).length * 4
+    .map(s => ({ s, hits: (t.includes(" " + words(s.id) + " ") ? 12 : 0)
+      + s.triggers.filter(k => t.includes(" " + words(k) + " ")).length * 4
       + [...new Set(words(s.name + " " + s.description).split(" "))].filter(w => query.has(w)).length }))
     .filter(x => x.hits > 0).sort((a, b) => b.hits - a.hits).slice(0, max).map(x => x.s);
+}
+
+export interface BorradorSkill { id?: unknown; descripcion?: unknown; cuerpo?: unknown; activadores?: unknown }
+
+/** Genera solo texto de un procedimiento candidato. La biblioteca activa nunca lee este subdirectorio. */
+export async function guardarBorradorSkill(userDir: string, p: BorradorSkill, secretos: string[]): Promise<{ id: string; estado: "borrador" }> {
+  const id = typeof p.id === "string" ? p.id.trim() : "";
+  const descripcion = typeof p.descripcion === "string" ? p.descripcion.trim() : "";
+  const cuerpo = typeof p.cuerpo === "string" ? p.cuerpo.trim() : "";
+  const activadores = Array.isArray(p.activadores) ? p.activadores : [];
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || id.length > 64 ||
+      /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i.test(id)) throw new Error("Elige un id de 1 a 64 letras minúsculas, números y guiones.");
+  if (!descripcion || descripcion.length > 1024 || !cuerpo || cuerpo.length > 10000 ||
+      activadores.length > 12 || activadores.some(x => typeof x !== "string" || !x.trim() || x.length > 80)) {
+    throw new Error("El borrador necesita descripción, cuerpo y activadores de texto válidos.");
+  }
+  const nl = String.fromCharCode(10);
+  const raw = ["---", "name: " + id, "description: " + JSON.stringify(descripcion), "triggers: " + JSON.stringify(activadores), "---", "", cuerpo, ""].join(nl);
+  if (taparSecretos(raw, secretos).pegoClave) throw new Error("Retira los secretos y usa nombres de variables antes de guardar el borrador.");
+  const root = await fs.realpath(userDir);
+  const borradores = path.join(root, "_borradores");
+  await fs.mkdir(borradores, { recursive: true });
+  if (path.relative(root, await fs.realpath(borradores)) !== "_borradores") throw new Error("La carpeta de borradores debe estar en las skills de usuario.");
+  await fs.writeFile(path.join(borradores, id + ".md"), raw, { encoding: "utf8", flag: "wx", mode: 0o600 });
+  return { id, estado: "borrador" };
 }

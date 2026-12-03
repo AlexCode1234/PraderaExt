@@ -19,7 +19,7 @@ export const NOMBRE_USO: Record<UsoPerfil, string> = { chat: "Chat de Pradera", 
 /** El servidor MCP propio de Pradera (src/mcpPradera.ts): sus herramientas se llaman `mcp__pradera__<nombre>`. */
 export const SERVIDOR_PRADERA = "pradera";
 /** Todas las herramientas que expone el servidor de Pradera (el nombre exacto que ve el modelo). */
-export const HERRAMIENTAS_PRADERA = ["configurar_redes", "configurar_linkedin", "consultar_capacidades", "explorar_pagina", "pedir_datos", "listar_plantillas", "leer_plantilla", "indice_plantilla", "leer_paso", "reemplazar_paso", "validar_plantilla", "guardar_plantilla", "probar_flujo", "ejecutar_flujo", "ver_ejecucion", "listar_conexiones_y_cuentas", "listar_variables", "catalogo_de_tarjetas"] as const;
+export const HERRAMIENTAS_PRADERA = ["configurar_redes", "configurar_linkedin", "consultar_capacidades", "proponer_skill", "explorar_pagina", "pedir_datos", "listar_plantillas", "leer_plantilla", "indice_plantilla", "leer_paso", "reemplazar_paso", "validar_plantilla", "guardar_plantilla", "probar_flujo", "ejecutar_flujo", "ver_ejecucion", "listar_conexiones_y_cuentas", "listar_variables", "catalogo_de_tarjetas"] as const;
 export type HerramientaPradera = (typeof HERRAMIENTAS_PRADERA)[number];
 /** Herramientas que NINGÚN agente de Pradera recibe: archivos, shell, red genérica y delegación libre. */
 export const PROHIBIDAS_BASE: readonly string[] = ["Bash", "PowerShell", "BashOutput", "KillShell", "Write", "Edit", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch", "Task", "Agent", "Monitor", "SlashCommand", "Skill", "REPL"];
@@ -204,6 +204,7 @@ export function argsCli(c: ConexionMin, perfil: PerfilAgente, modoPedido: Aislam
   }
   // codex
   const k = o.caps.cli === "codex" ? o.caps.c : undefined, args: string[] = ["exec", "--skip-git-repo-check"];
+  if (k?.json) args.push("--json");
   if (limpio && (!k || k.ignoreUserConfig)) args.push("--ignore-user-config");
   if (limpio && (!k || k.ignoreRules)) args.push("--ignore-rules");
   if (modo !== "global" && (!k || k.sandbox)) args.push("-s", "read-only");

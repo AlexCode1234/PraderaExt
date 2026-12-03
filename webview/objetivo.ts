@@ -4,6 +4,7 @@
  * gasto acumulado y los botones Pausar / Seguir / Detener / Cambiar de enfoque. Solo estilos con variables del tema; todo texto va escapado.
  */
 import type { AlCumplir, Bot, FromWebview, Goal, GoalEstado, GoalHerramienta, GoalModo, GoalModoFlujo, GoalRevisor, GoalVuelta } from "../src/types";
+import { fmtCost, fmtDate, fmtMs, fmtTokens } from "./inspector";
 
 /** Las conexiones de IA que se pueden elegir como juez (id, nombre, modelos). */
 export interface ConnOpt { id: string; name: string; models?: Array<{ id: string; label?: string }> }
@@ -41,7 +42,7 @@ const FLUJO_TXT: Array<{ v: GoalModoFlujo; t: string; d: string }> = [
   { v: "modifica", t: "Modificar el flujo actual", d: "La IA recibe el flujo completo y lo cambia (versiones nuevas del mismo flujo)." },
   { v: "agrega", t: "Agregar una parte al flujo", d: "La IA conserva todos los pasos actuales y añade los nuevos; si falta alguno, se rechaza." },
 ];
-const gastoTxt = (g: Goal) => { const n = (g.descartadas ?? 0) + g.vueltas.length; return `${n} vuelta${n === 1 ? "" : "s"} · ${g.usd !== undefined ? "US$ " + g.usd.toFixed(2) : "costo no informado"} · ${nf(g.llamadas ?? 0)} llamada(s)`; };
+const gastoTxt = (g: Goal) => { const n = (g.descartadas ?? 0) + g.vueltas.length; return `${n} vuelta${n === 1 ? "" : "s"} · ${g.usd !== undefined ? "US$ " + g.usd.toFixed(6) : "costo no informado"} · ${nf(g.llamadas ?? 0)} llamada(s)`; };
 const fechaTxt = (g: Goal) => { const f = g.endedAt || g.startedAt; return f ? new Date(f).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" }) : "sin fecha"; };
 const pillOf = (e: GoalEstado) => (e === "trabajando" ? "run" : e === "esperando" || e === "pausado" ? "sleep" : e === "cumplido" ? "ok" : e === "inactivo" ? "" : "err");
 export const goalBusy = (g?: Goal) => g?.estado === "trabajando";
@@ -121,8 +122,8 @@ export function objetivoHtml(b: Bot, conns: ConnOpt[] = []): string {
   const tools = g?.herramientas?.length ? `<div class="gsec"><div class="ihead">Herramientas creadas<small>código visible; puedes revocarlas</small></div>${g.herramientas.map(toolHtml).join("")}</div>` : "";
   const avs = g?.avisos?.length ? `<details class="gsec"><summary class="ihead">Avisos enviados (${g.avisos.length})<small>WhatsApp o correo: enviado o falló</small></summary><ul class="gen">${g.avisos.slice().reverse().map(a => `<li><b>${a.tipo === "recordatorio" ? "recordatorio" : "aviso"}</b> · ${a.ok ? "enviado" : "falló"} · ${esc(a.canal ?? "—")} <span>${esc(a.at.slice(0, 16).replace("T", " "))}${a.error ? " · " + esc(a.error) : ""}</span></li>`).join("")}</ul></details>` : "";
   const rev = g?.revisiones?.length ? `<details class="gsec"><summary class="ihead">Revisiones de código (${g.revisiones.length})<small>quién, veredicto y motivo</small></summary><ul class="gen">${g.revisiones.slice().reverse().slice(0, 30).map(r => `<li><b>${esc(r.quien === "juez" ? r.via ?? "juez" : "persona")}</b> · ${esc(r.veredicto)} · ${esc(r.herramienta ?? "")} <span>${esc(r.huella.slice(0, 10))} · ${esc(r.at.slice(0, 16).replace("T", " "))}${r.motivo ? " · " + esc(r.motivo) : ""}${r.riesgos?.length ? " · riesgos: " + esc(r.riesgos.join("; ")) : ""}</span></li>`).join("")}</ul></details>` : "";
-  const gj = g?.gastoJuez ? ` · del juez: ${nf(g.gastoJuez.llamadas)} llamada(s), tokens ${g.gastoJuez.tokIn !== undefined || g.gastoJuez.tokOut !== undefined ? nf(g.gastoJuez.tokIn ?? 0) + "/" + nf(g.gastoJuez.tokOut ?? 0) : "no informado"}, costo ${g.gastoJuez.usd !== undefined ? "US$ " + g.gastoJuez.usd.toFixed(2) : "no informado"}` : "";
-  const gasto = g && (g.llamadas || n) ? `<p class="gspend"><b>Gasto:</b> ${nf(n)} vuelta(s) · ${nf(g.llamadas ?? 0)} llamada(s) a la IA · tokens: ${g.tokIn !== undefined || g.tokOut !== undefined ? `${nf(g.tokIn ?? 0)} entrada / ${nf(g.tokOut ?? 0)} salida` : "no informado"} · costo: ${g.usd !== undefined ? "US$ " + g.usd.toFixed(2) : "no informado"} · tiempo activo: ${horasTxt(Math.round((g.msUsados ?? 0) / 60000))} · frenos: ${g.maxVueltas > 0 ? g.maxVueltas + " vueltas" : "sin tope de vueltas"}, ${horasTxt(g.tiempoMin)}${g.maxUsd ? ", US$ " + g.maxUsd : ""}${g.maxLlamadas ? ", " + nf(g.maxLlamadas) + " llamadas" : ""}${gj}</p>` : "";
+  const gj = g?.gastoJuez ? ` · del juez: ${nf(g.gastoJuez.llamadas)} llamada(s), tokens ${g.gastoJuez.tokIn !== undefined || g.gastoJuez.tokOut !== undefined ? nf(g.gastoJuez.tokIn ?? 0) + "/" + nf(g.gastoJuez.tokOut ?? 0) : "no informado"}, costo ${g.gastoJuez.usd !== undefined ? "US$ " + g.gastoJuez.usd.toFixed(6) : "no informado"}` : "";
+  const gasto = g && (g.llamadas || n) ? `<p class="gspend"><b>Gasto:</b> ${nf(n)} vuelta(s) · ${nf(g.llamadas ?? 0)} llamada(s) a la IA · tokens: ${g.tokIn !== undefined || g.tokOut !== undefined ? `${nf(g.tokIn ?? 0)} entrada / ${nf(g.tokOut ?? 0)} salida` : "no informado"} · costo: ${g.usd !== undefined ? "US$ " + g.usd.toFixed(6) : "no informado"} · tiempo activo: ${horasTxt(Math.round((g.msUsados ?? 0) / 60000))} · frenos: ${g.maxVueltas > 0 ? g.maxVueltas + " vueltas" : "sin tope de vueltas"}, ${horasTxt(g.tiempoMin)}${g.maxUsd ? ", US$ " + g.maxUsd : ""}${g.maxLlamadas ? ", " + nf(g.maxLlamadas) + " llamadas" : ""}${gj}</p>` : "";
   const ctl = g?.estado === "trabajando" || g?.estado === "esperando"
     ? `<div class="irow"><button class="btn sm" id="gPause">Pausar</button><button class="btn sm" id="gStop">Detener</button></div>`
     : g?.estado === "pausado" ? `<div class="irow"><button class="btn sm" id="gStop">Detener</button></div>` : "";
@@ -160,12 +161,32 @@ export function objetivoHtml(b: Bot, conns: ConnOpt[] = []): string {
       <label class="ilabel">Llamadas<input id="gLlam" type="number" min="0" step="10" value="${d.llam}" ${act ? "disabled" : ""} aria-label="Tope de llamadas a la IA, 0 = sin tope"></label></div>
     <div class="irow"><label class="ilabel gchk"><input id="gAbrir" type="checkbox" ${(d.abrirTocado ? d.abrir : d.sinTope) ? "checked" : ""} ${act ? "disabled" : ""}>Seguir al abrir VS Code si estaba trabajando</label></div>
     <div class="irow">${g && ["esperando", "pausado", "cumplido", "imposible", "detenido", "agotado"].includes(g.estado) ? `<button class="btn sm" id="gNew">${["esperando", "pausado"].includes(g.estado) ? "Detener y empezar de cero" : "Editar esta meta"}</button>` : ""}<button class="btn sm pri" id="gGo" ${act ? "disabled" : ""}>${busy ? "Trabajando…" : g?.estado === "detenido" ? "Empezar de cero" : "Cumplir objetivo"}</button></div>`;
+  const actividad = (meta: Goal | undefined): string => {
+    if (!meta) return "";
+    const actividad = meta.actividad ?? [], gastoCards = meta.gastoPlantillas;
+    const filas = actividad.slice().reverse().map(p => {
+      const tin = p.tokens?.input === undefined ? undefined : p.tokens.input + (p.tokens.cacheRead ?? 0) + (p.tokens.cacheWrite ?? 0);
+      const uso = p.skills?.length ? "<p>Skills cargadas · " + esc(p.skills.join(", ")) + "</p>" : "";
+      const tools = p.herramientas?.length ? "<ul>" + p.herramientas.map(h => "<li>" + esc(h.nombre) + (h.comando ? " · <code>" + esc(h.comando) + "</code>" : "") + "</li>").join("") + "</ul>" : "";
+      const titulo = [p.fase === "modelo" ? "Planificación" : p.fase === "juez" ? "Juez" : "Plantilla", p.plantilla ?? p.conexion, p.modelo].filter(Boolean).join(" · ");
+      return '<details class="g-history"><summary><b>' + esc(titulo) + '</b> · ' + esc(fmtDate(p.at)) + ' · ' + esc(fmtMs(p.ms)) + (p.ok ? "" : " · interrumpida") + '</summary><div class="g-history-body">'
+        + (p.corrida ? "<p>Corrida " + esc(p.corrida) + " · detalle en Dashboard</p>" : "")
+        + ((p.fase !== "plantilla" || p.tokens || p.costUsd !== undefined) ? "<p>Entrada " + esc(fmtTokens(tin)) + " · salida " + esc(fmtTokens(p.tokens?.output)) + " · costo " + esc(fmtCost(p.costUsd)) + (p.estimado ? " (estimado)" : "") + "</p>" : "")
+        + uso + tools + '</div></details>';
+    });
+    const actual = meta.estado === "trabajando" && meta.actividadDesde
+      ? '<p><b>Ahora</b> · ' + esc(meta.actual ?? "Trabajando") + ' · <span data-g-elapsed="' + esc(meta.actividadDesde) + '">' + esc(fmtMs(Math.max(0, Date.now()-Date.parse(meta.actividadDesde)))) + '</span></p>'
+        + (meta.herramientaActual ? "<p>Actividad reportada · " + esc(meta.herramientaActual.nombre) + (meta.herramientaActual.comando ? " · <code>" + esc(meta.herramientaActual.comando) + "</code>" : "") + "</p>" : "") : "";
+    return '<section class="glog"><div class="ihead">Actividad de ejecución</div>' + actual
+      + (gastoCards?.llamadas ? '<p>Tarjetas del objetivo · ' + esc(fmtCost(gastoCards.costUsd)) + (gastoCards.estimadoUsd !== undefined ? ' · estimado ' + esc(fmtCost(gastoCards.estimadoUsd)) : '') + (gastoCards.sinCosto ? ' · ' + esc(gastoCards.sinCosto) + ' llamadas sin costo informado' : '') + '</p>' : "")
+      + (filas.length ? filas.join("") : '<p class="gnote">Aún no hay actividad medida para este objetivo.</p>') + '</section>';
+  };
   const hist = b.goalHistory ?? [];
   const historial = hist.length ? `<div class="ghistory-list">${hist.map((old, idx) => ({ old, idx })).reverse().map(({ old, idx }) => {
     const estado = ESTADO_TXT[old.estado] ?? old.estado, ultimoCumplido = old.estado === "cumplido" && !old.plantillaCreada && idx === hist.map(x => x.estado).lastIndexOf("cumplido");
     return `<details class="g-history"><summary><b>${esc(old.text || "Objetivo sin título")}</b><span><span class="pill ${pillOf(old.estado)}">${esc(estado)}</span> ${esc(fechaTxt(old))} · ${esc(gastoTxt(old))}${old.plantillaCreada ? " · dejó una plantilla" : ""}</span></summary><div class="g-history-body">${old.resumen ? `<p><b>Resultado:</b> ${esc(old.resumen)}</p>` : ""}${old.criterio ? `<p><b>Criterio:</b> ${esc(old.criterio)}</p>` : ""}${old.plantillaCreada ? `<p>Resultado guardado como plantilla reutilizable (${esc(old.plantillaCreada.id)}).</p>` : ""}
       <div class="irow"><button class="btn sm pri" data-gbase="${idx}" ${act ? "disabled" : ""} title="Precarga un objetivo nuevo con esta meta">Usar como base</button>${ultimoCumplido ? `<button class="btn sm" id="gPromH">Guardar como plantilla</button>` : ""}</div>
-      ${old.vueltas.length ? old.vueltas.slice().reverse().map(vueltaHtml).join("") : "<p>Sin vueltas registradas.</p>"}</div></details>`;
+      ${actividad(old)}${old.vueltas.length ? old.vueltas.slice().reverse().map(vueltaHtml).join("") : "<p>Sin vueltas registradas.</p>"}</div></details>`;
   }).join("")}</div>` : `<p class="gnote">Todavía no hay objetivos en el histórico. Cada objetivo cumplido queda aquí al terminar; los demás, cuando empiezas uno nuevo.</p>`;
   const ult = hist.at(-1), dc = b.decisionCumplido;
   const decide = dc ? `<div class="gdecide" role="status" aria-live="polite"><b>Objetivo cumplido. ¿Qué hago ahora?</b>${ult?.resumen ? `<p>${esc(ult.resumen)}</p>` : ""}${dc.sugiereRecurrente ? `<p class="grec"><b>Recomendación del agente:</b> este resultado se va a necesitar de nuevo, conviene dejarlo como plantilla. Tú decides.</p>` : ""}${dc.bloqueo ? `<p class="gwarn">${esc(dc.bloqueo)}</p>` : ""}
@@ -180,7 +201,7 @@ export function objetivoHtml(b: Bot, conns: ConnOpt[] = []): string {
   return `<div class="inputs goal"><div class="ihead">Objetivo<small>un resultado que el bot logra probando caminos; al cumplirse pasa al histórico y tú decides si el bot se queda con un flujo repetible</small></div>
     ${decide}${tabBar}
     ${pan("objetivo", `<p class="gnote">Cada objetivo es un trabajo hacia un resultado (por ejemplo, crear un flujo): puede iterar y corregirse hasta cumplir el criterio. No se repite solo; para eso deja el flujo como plantilla y configura un horario o disparador.</p><p class="gnote" id="gBaseMsg" role="status" aria-live="polite"></p>${sinPlantilla}${form}`)}
-    ${pan("progreso", `${vacioProgreso}${head}${nec}${prom}${cont}${ctl}${back}${hitos}${caminos}${decs}${modelos}${enf}${mem}${tools}${rev}${avs}${rethink}${gasto}${g?.vueltas.length ? `<div class="glog"><div class="ihead">Bitácora<small>${g.descartadas ? `últimas ${g.vueltas.length} vueltas (${g.descartadas} anteriores resumidas en enfoques e hitos)` : "una fila por vuelta"}</small></div>${g.vueltas.slice().reverse().map(vueltaHtml).join("")}</div>` : ""}`)}
+    ${pan("progreso", `${vacioProgreso}${head}${nec}${prom}${cont}${ctl}${back}${hitos}${caminos}${decs}${modelos}${enf}${mem}${tools}${rev}${avs}${rethink}${gasto}${actividad(g)}${g?.vueltas.length ? `<div class="glog"><div class="ihead">Bitácora<small>${g.descartadas ? `últimas ${g.vueltas.length} vueltas (${g.descartadas} anteriores resumidas en enfoques e hitos)` : "una fila por vuelta"}</small></div>${g.vueltas.slice().reverse().map(vueltaHtml).join("")}</div>` : ""}`)}
     ${pan("historico", `<div class="ihead">Histórico<small>cada objetivo con su estado, gasto y la plantilla que dejó</small></div>${historial}`)}</div>`;
 }
 
@@ -305,3 +326,10 @@ export function goalClip(prev: Goal | undefined, cur: Goal | undefined): "work" 
   if ((cur.estado === "agotado" || cur.estado === "pausado") && prev?.estado !== cur.estado) return "sleep";
   return null;
 }
+
+setInterval(() => {
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>("[data-g-elapsed]"))) {
+    const desde = Date.parse(el.dataset.gElapsed ?? "");
+    if (Number.isFinite(desde)) el.textContent = fmtMs(Math.max(0, Date.now() - desde));
+  }
+}, 1000);

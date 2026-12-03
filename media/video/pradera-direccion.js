@@ -205,6 +205,8 @@
       case "derecha": return { z: 1.1, x: -0.04 + 0.08 * e, y: 0, rot: 0 };
       case "arriba": return { z: 1.1, x: 0, y: 0.04 - 0.08 * e, rot: 0 };
       case "abajo": return { z: 1.1, x: 0, y: -0.04 + 0.08 * e, rot: 0 };
+      case "revelado-lateral": return { z: 1.12, x: -0.05 * (1 - e), y: 0, rot: 0 };
+      case "giro-cenital":
       case "orbita": return { z: 1.06, x: 0.022 * Math.sin(tl * 0.55 + s), y: 0.016 * Math.cos(tl * 0.45 + s), rot: 0.006 * Math.sin(tl * 0.4 + s) };
       case "sacudida": return { z: 1.02, x: 0.006 * (Math.sin(tl * 37 + s) + 0.5 * Math.sin(tl * 61 + s * 2)), y: 0.005 * (Math.sin(tl * 43 + s * 3) + 0.5 * Math.sin(tl * 71 + s)), rot: 0.0025 * Math.sin(tl * 29 + s) };
       default: return { z: 1, x: 0, y: 0, rot: 0 };

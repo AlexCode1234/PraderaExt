@@ -403,7 +403,8 @@
     {
       "id": "ilustrar",
       "kind": "localimage",
-      "title": "Ilustrar el concepto con el modelo local",
+      "title": "Dibujar el texto comprobado de la noticia",
+      "fichaNoticia": "{{steps.editorial}}",
       "prompt": "{{steps.editorial.imagen}}",
       "path": "{{vars.SALIDA}}/{{date}}-noticia.png",
       "saveAs": "imagen",
@@ -820,7 +821,8 @@
         {
           "id": "ilustrar",
           "kind": "localimage",
-          "title": "Ilustrar el concepto con el modelo local",
+          "title": "Dibujar el texto comprobado de la noticia",
+          "fichaNoticia": "{{steps.editorial}}",
           "prompt": "{{steps.editorial.imagen}}",
           "path": "{{vars.SALIDA}}/{{date}}-noticia.png",
           "saveAs": "imagen",

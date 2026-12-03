@@ -1,0 +1,33 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "aws-regiones-disponibles",
+  "name": "AWS · Listar regiones",
+  "version": 1,
+  "description": "Consulta el MCP público AWS Knowledge sin una cuenta AWS. Agrega el preset aws-knowledge.",
+  "categoria": "Automatización",
+  "subcategoria": "Operación empresarial",
+  "steps": [
+    {
+      "id": "inicio",
+      "title": "Ejecutar a pedido",
+      "kind": "trigger",
+      "trigger": "manual"
+    },
+    {
+      "id": "consulta",
+      "title": "Consultar aws-knowledge",
+      "kind": "mcp",
+      "server": "aws-knowledge",
+      "tool": "aws___list_regions",
+      "args": {},
+      "saveAs": "consulta"
+    },
+    {
+      "id": "resultado",
+      "title": "Mostrar resultado en Pradera",
+      "kind": "notify",
+      "channel": "ide",
+      "message": "Regiones de AWS · {{steps.consulta}}"
+    }
+  ]
+}

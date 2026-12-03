@@ -5,7 +5,9 @@
  * Lo que se impide: cifras fuera de la fuente y código que no corre. Todo lo demás son observaciones.
  */
 export interface Cifra { texto: string; valor: number; unidad: string; contexto: string }
-export interface FuenteExtra { medio: string; url: string; fecha?: string; autor?: string; /** Frases literales o datos medidos que se leyeron de esa fuente. */ extractos: string[] }
+export type EvidenciaFuente = "prueba-terceros" | "prueba-fabricante" | "anuncio" | "documentacion";
+const tiposEvidencia: readonly EvidenciaFuente[] = ["prueba-terceros", "prueba-fabricante", "anuncio", "documentacion"];
+export interface FuenteExtra { medio: string; url: string; fecha?: string; autor?: string; tipoEvidencia?: EvidenciaFuente; /** Frases literales o datos medidos que se leyeron de esa fuente. */ extractos: string[] }
 export interface FuenteEditorial {
   titulo: string; medio?: string; autor?: string; fecha?: string; url?: string; texto: string;
   cifras: Cifra[]; nombres: string[]; /** Frases que contrastan (pero, sin embargo, en cambio, rejected…): material de contexto. */ contraste: string[];
@@ -115,9 +117,10 @@ export function promptInvestigacion(f: FuenteEditorial, tema: string, extras: Fu
   const system = [
     "Eres el investigador de un canal de tecnología. Tu trabajo: BUSCAR EN LA WEB y LEER de verdad 2-4 fuentes adicionales (distintas de la fuente principal) que den lo que el artículo principal no da: el mecanismo exacto, ejemplos concretos, cifras medidas, el porqué y qué hacer.",
     "Usa las herramientas de búsqueda y de lectura de páginas. Prefiere fuentes primarias (documentación del proveedor, estudios, papers, investigaciones con metodología) a notas que repiten la noticia. Cada fuente se LEE completa; no resumas desde el buscador.",
+    "Para afirmaciones de rendimiento o capacidad, busca específicamente quién ejecutó la prueba, con qué versión, hardware o proveedor y bajo qué carga. Prioriza pruebas independientes con metodología y resultados propios; identifica mediciones del fabricante y notas que solo reproducen el anuncio. No infieras que nadie lo probó si tu búsqueda no encontró una medición comparable.",
     "De cada fuente copia 2-5 extractos LITERALES (frase tal cual está en la página, en su idioma, sin parafrasear ni juntar frases). Si la página no tiene el dato, no lo escribas. PROHIBIDO inventar cifras, nombres o URLs: solo lo que leíste.",
     ...(nota ? [nota] : []),
-    "Responde SOLO JSON: {\"fuentes\":[{\"medio\":\"…\",\"url\":\"https://…\",\"fecha\":\"AAAA-MM-DD\"?,\"autor\":\"…\"?,\"extractos\":[\"frase literal\",\"…\"]}]} con 2 a 4 fuentes.",
+    "Responde SOLO JSON con un array fuentes. Cada fuente lleva medio, url, fecha, autor, tipoEvidencia (prueba-terceros, prueba-fabricante, anuncio o documentacion) y extractos literales. Para una prueba incluye extractos de la metodología y del resultado.",
   ].join("\n");
   const prompt = `TEMA: ${tema}
 Lo que la gente quiere saber: ${tema}
@@ -150,7 +153,7 @@ export async function leerUrl(url: string): Promise<string | undefined> {
 /** Lee la respuesta del investigador: solo fuentes con URL http(s) y extractos de texto. */
 export function extrasDeRespuesta(txt: string): FuenteExtra[] {
   const j = parsearJSON<{ fuentes?: unknown[] }>(txt); if (!j || !Array.isArray(j.fuentes)) return [];
-  return j.fuentes.flatMap(x => { const o = x as Partial<FuenteExtra>; if (!o?.medio || typeof o.url !== "string" || !/^https?:\/\//i.test(o.url) || !Array.isArray(o.extractos)) return []; const ex = o.extractos.filter((e): e is string => typeof e === "string" && e.trim().length > 15).slice(0, 6); return ex.length ? [{ medio: String(o.medio), url: o.url, ...(o.fecha ? { fecha: String(o.fecha) } : {}), ...(o.autor ? { autor: String(o.autor) } : {}), extractos: ex }] : []; });
+  return j.fuentes.flatMap(x => { const o = x as Partial<FuenteExtra>; if (!o?.medio || typeof o.url !== "string" || !/^https?:\/\//i.test(o.url) || !Array.isArray(o.extractos)) return []; const ex = o.extractos.filter((e): e is string => typeof e === "string" && e.trim().length > 15).slice(0, 6); return ex.length ? [{ medio: String(o.medio), url: o.url, ...(o.fecha ? { fecha: String(o.fecha) } : {}), ...(o.autor ? { autor: String(o.autor) } : {}), ...(o.tipoEvidencia && tiposEvidencia.includes(o.tipoEvidencia) ? { tipoEvidencia: o.tipoEvidencia } : {}), extractos: ex }] : []; });
 }
 export function parsearJSON<T>(txt: string): T | undefined {
   const t = txt.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, ""), i = t.indexOf("{"), j = t.lastIndexOf("}");

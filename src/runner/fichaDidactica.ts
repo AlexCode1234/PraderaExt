@@ -169,7 +169,7 @@ export function componerFicha(entrada: unknown, opciones: OpcionesFicha = {}): s
     const valor = data?.[nombre];
     if (opcional && (valor === undefined || valor === null || valor === "")) return undefined;
     if (typeof valor !== "string" || !valor.trim() || valor.trim().length > max)
-      throw new Error(`La lámina necesita «${nombre}» con entre 1 y ${max} caracteres.`);
+      throw new ObservacionLamina(`La lámina necesita «${nombre}» con entre 1 y ${max} caracteres.`);
     return valor.trim();
   }
   const tema = crudo("temaVisual", 32)!, pregunta = crudo("preguntaVisual", 75)!;
@@ -265,4 +265,77 @@ export async function renderizarFicha(entrada: unknown, archivo: string, marca?:
     }
     throw new Error(`La lámina no cabe en ${LAMINA_ANCHO}x${LAMINA_ALTO} ni con el tamaño mínimo legible: acorta la pregunta, el código o el resultado.`);
   } finally { await r.cerrar(); }
+}
+
+export interface LaminaEditorial { tipo: "explicacion" | "codigo" | "resultado"; titulo: string; contenido: string }
+
+/** Cada lámina aporta una parte distinta del ejemplo y puede leerse por sí sola. */
+export function laminasEditoriales(entrada: unknown): LaminaEditorial[] {
+  const dato = typeof entrada === "string" ? JSON.parse(entrada.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "")) : entrada;
+  const candidatas = dato?.laminasVisuales;
+  if (!Array.isArray(candidatas) || candidatas.length < 2 || candidatas.length > 5) return [];
+  const tipos = ["explicacion", "codigo", "resultado"];
+  if (candidatas.some(l => !l || !tipos.includes(l.tipo) || typeof l.titulo !== "string" || !l.titulo.trim() || l.titulo.length > 70 || typeof l.contenido !== "string" || !l.contenido.trim() || l.contenido.length > 460)) return [];
+  if (new Set(candidatas.map(l => l.contenido.trim().toLowerCase())).size !== candidatas.length) return [];
+  return candidatas.map(l => ({ tipo: l.tipo, titulo: l.titulo.trim(), contenido: l.contenido.trim() }));
+}
+
+export async function renderizarLaminas(entrada: unknown, portada: string, marca?: MarcaFicha): Promise<string[]> {
+  const laminas = laminasEditoriales(entrada);
+  if (!laminas.length) return [portada];
+  const raster = await abrirRasterizador("dibujar las láminas", "Las láminas necesitan Chrome o Edge para dibujar el contenido.");
+  try {
+    const archivos: string[] = [];
+    for (const [i, lamina] of laminas.entries()) {
+      const clase = lamina.tipo;
+      const contenido = esc(clase === "codigo" ? componerCodigo(lamina.contenido).lineas.join("\n") : lamina.contenido);
+      const tpl = `<!doctype html><html lang="es"><meta charset="utf-8"><style>
+        body{margin:0;color:#102e32;font-family:system-ui,sans-serif;background:#f5f1e8}
+        main{box-sizing:border-box;width:1080px;min-height:1350px;padding:80px;display:flex;flex-direction:column}
+        h1{font-size:74px;line-height:1.06;margin:32px 0 52px;overflow-wrap:anywhere}
+        section{font-size:43px;line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere;border-top:7px solid #008176;padding-top:38px}
+        .codigo section{font-family:monospace;font-size:28px;background:#102e32;color:white;border:0;border-radius:24px;padding:36px}
+        .resultado section{background:#e0ebe4;border:0;border-left:10px solid #008176;padding:42px}
+        footer{margin-top:auto;padding-top:50px;color:#006455;font-size:31px;font-weight:700}
+      </style><main class="${clase}"><h1>${esc(lamina.titulo)}</h1><section>${contenido}</section><footer>${esc(marca?.nombre ?? "")} &nbsp; ${i+2} / ${laminas.length+1}</footer></main></html>`;
+      const png = await raster.png(tpl, { ancho: LAMINA_ANCHO, alto: LAMINA_ALTO, selector: "main", sinSelector: "No se pudo dibujar la lámina." });
+      if (Buffer.from(png).readUInt32BE(20) !== LAMINA_ALTO) throw new Error(`La lámina ${i+2} excede la altura de publicación.`);
+      const archivo = portada.replace(/(?:\.png)?$/i, `-${i+2}.png`);
+      escribirAtomico(archivo, png);
+      archivos.push(archivo);
+    }
+    return [portada, ...archivos];
+  } finally { await raster.cerrar(); }
+}
+
+/** Usa el título y gancho del JSON aprobado por el flujo de noticias. Los rótulos son texto real. */
+export function componerNoticia(entrada: unknown, marca?: MarcaFicha, ilustracion?: Buffer): string {
+  const datos = typeof entrada === "string" ? JSON.parse(entrada.trim().replace(/^`{3}(?:json)?\s*|\s*`{3}$/gi, "")) : entrada;
+  const titulo = typeof datos?.titulo === "string" ? datos.titulo.trim() : "";
+  const gancho = typeof datos?.gancho === "string" ? datos.gancho.trim() : "";
+  if (!titulo || !gancho) throw new Error("La lámina de noticia necesita el título y el gancho del borrador.");
+  const logo = marca?.logoPng ? '<img alt="" width="76" height="76" src="data:image/png;base64,' + leerLogo(marca.logoPng).buf.toString("base64") + '">' : "";
+  const figura = ilustracion ? '<img class="ilustracion" alt="" src="data:image/png;base64,' + ilustracion.toString("base64") + '">' : "";
+  const tamaño = titulo.length > 100 ? 62 : 78;
+  return '<!doctype html><html lang="es"><meta charset="utf-8"><style>'
+    + 'body{margin:0;background:#f5f1e8;color:#102e32;font-family:system-ui,sans-serif}main{box-sizing:border-box;width:1080px;min-height:1350px;padding:100px 88px 75px;display:flex;flex-direction:column}'
+    + 'h1{font-size:' + tamaño + 'px;line-height:1.02;margin:0;overflow-wrap:anywhere;text-wrap:balance}'
+    + 'article{margin:auto 0;padding:42px 0;border-top:7px solid #008176;border-bottom:2px solid #bdcec5}'
+    + 'p{font-size:42px;line-height:1.35;overflow-wrap:anywhere;margin:0}footer{display:flex;align-items:center;gap:18px;color:#006455;font-weight:700;font-size:32px;padding-top:25px}img{object-fit:contain}</style>'
+    + '<style>.ilustrada article{margin:0 0 28px;padding:30px 0}.ilustracion{display:block;width:100%;height:440px;object-fit:contain;margin:26px 0;flex-shrink:0}.ilustrada footer{margin-top:auto}</style>'
+    + '<main' + (figura ? ' class="ilustrada"' : '') + '><article><h1>' + esc(titulo) + '</h1></article><p>' + esc(gancho) + '</p>' + figura
+    + '<footer>' + logo + esc(marca?.nombre ?? "") + '</footer></main></html>';
+}
+
+export async function renderizarNoticia(entrada: unknown, archivo: string, marca?: MarcaFicha, ilustracion?: Buffer) {
+  const html = componerNoticia(entrada, marca, ilustracion);
+  const raster = await abrirRasterizador("dibujar la noticia", "La lámina necesita Chrome o Edge para dibujar el texto.");
+  try {
+    const bytes = await raster.png(html, { ancho: LAMINA_ANCHO, alto: LAMINA_ALTO, selector: "main", sinSelector: "No se pudo dibujar la noticia." });
+    if (Buffer.from(bytes).readUInt32BE(20) !== LAMINA_ALTO) throw new Error("La lámina de noticias excede el alto previsto. Acorta el título o gancho.");
+    await mkdir(dirname(archivo), { recursive: true });
+    escribirAtomico(archivo, bytes);
+    const archivos = await renderizarLaminas(entrada, archivo, marca);
+    return { archivo, archivos, ancho: LAMINA_ANCHO, alto: LAMINA_ALTO };
+  } finally { await raster.cerrar(); }
 }

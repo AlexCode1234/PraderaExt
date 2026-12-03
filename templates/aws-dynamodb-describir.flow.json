@@ -1,0 +1,90 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "aws-dynamodb-describir",
+  "name": "DynamoDB · Revisar esquema e índices",
+  "version": 1,
+  "description": "Consulta DescribeTable mediante AWS CLI con un perfil y región declarados. La tarjeta Programa requiere aprobación; el perfil debe tener dynamodb:DescribeTable.",
+  "categoria": "Automatización",
+  "subcategoria": "Operación empresarial",
+  "steps": [
+    {
+      "id": "inicio",
+      "title": "Ejecutar a pedido",
+      "kind": "trigger",
+      "trigger": "manual"
+    },
+    {
+      "id": "tabla",
+      "title": "Describir tabla DynamoDB",
+      "kind": "program",
+      "program": "aws",
+      "args": [
+        "--profile",
+        "{{vars.PERFIL_AWS}}",
+        "--region",
+        "{{vars.REGION_AWS}}",
+        "--no-cli-pager",
+        "dynamodb",
+        "describe-table",
+        "--table-name",
+        "{{vars.TABLA}}",
+        "--query",
+        "Table.{Nombre:TableName,Estado:TableStatus,Claves:KeySchema,Indices:GlobalSecondaryIndexes[].{Nombre:IndexName,Claves:KeySchema}}",
+        "--output",
+        "json"
+      ],
+      "env": {
+        "AWS_CONFIG_FILE": "{{vars.ARCHIVO_AWS_CONFIG}}"
+      },
+      "timeout": 45,
+      "saveAs": "tabla"
+    },
+    {
+      "id": "verificar",
+      "title": "¿La consulta respondió?",
+      "kind": "logic",
+      "op": "if",
+      "expr": "{{steps.tabla.codigo}} == 0",
+      "then": "resultado",
+      "else": "error"
+    },
+    {
+      "id": "resultado",
+      "title": "Mostrar resultado en Pradera",
+      "kind": "notify",
+      "channel": "ide",
+      "message": "Esquema e índices · {{steps.tabla.salida}}",
+      "next": null
+    },
+    {
+      "id": "error",
+      "title": "Revisar perfil y permisos de AWS",
+      "kind": "notify",
+      "channel": "ide",
+      "level": "warn",
+      "message": "{{steps.tabla.error}}"
+    }
+  ],
+  "vars": {
+    "PERFIL_AWS": {
+      "tipo": "texto",
+      "required": true,
+      "description": "Perfil AWS CLI de lectura, autenticado."
+    },
+    "REGION_AWS": {
+      "tipo": "texto",
+      "required": true,
+      "description": "Región de la tabla."
+    },
+    "TABLA": {
+      "tipo": "texto",
+      "required": true,
+      "description": "Nombre de la tabla aprobada."
+    },
+    "ARCHIVO_AWS_CONFIG": {
+      "tipo": "archivo",
+      "required": true,
+      "description": "Ruta absoluta al archivo de configuración AWS para resolver el perfil."
+    }
+  }
+}

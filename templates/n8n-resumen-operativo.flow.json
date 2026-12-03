@@ -1,0 +1,42 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "n8n-resumen-operativo",
+  "name": "Consultar estado operativo en n8n",
+  "version": 1,
+  "description": "Consulta un workflow de n8n para resumir el estado de un proyecto y muestra la respuesta en Pradera. Agrega n8n · Workflow por MCP y expón una herramienta resumir_estado con un argumento proyecto.",
+  "categoria": "Automatización",
+  "subcategoria": "Consultas MCP",
+  "vars": {
+    "PROYECTO": {
+      "description": "Proyecto de prueba que entiende el workflow de n8n.",
+      "default": "demo",
+      "tipo": "texto"
+    }
+  },
+  "steps": [
+    {
+      "id": "inicio",
+      "kind": "trigger",
+      "trigger": "manual",
+      "title": "Consultar a pedido"
+    },
+    {
+      "id": "estado",
+      "kind": "mcp",
+      "title": "Consultar estado en n8n",
+      "server": "n8n-workflow",
+      "tool": "resumir_estado",
+      "args": {
+        "proyecto": "{{vars.PROYECTO}}"
+      },
+      "saveAs": "resumen"
+    },
+    {
+      "id": "mostrar",
+      "kind": "notify",
+      "title": "Ver el resumen en el IDE",
+      "channel": "ide",
+      "message": "{{steps.resumen}}"
+    }
+  ]
+}

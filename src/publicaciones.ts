@@ -308,9 +308,21 @@ export const mismaCuenta = (p: Pick<Publicacion, "cuentaId">, cuenta?: string | 
   const cuentas = typeof cuenta === "string" ? [cuenta] : cuenta ?? [];
   return !p.cuentaId || !cuentas.length || cuentas.includes(p.cuentaId);
 };
+/** Identidad del conjunto ordenado mostrado en la bandeja. */
+export function huellaImagenes(medios: readonly MedioPublicacion[]): string | undefined {
+  const imagenes = medios.filter(m => m.tipo === "imagen");
+  if (imagenes.length < 2 || imagenes.some(m => !m.hash)) return undefined;
+  return "imagenes:" + imagenes.map(m => m.hash).join(":");
+}
+
+export function coincideMedio(medios: readonly MedioPublicacion[], hash: string): boolean {
+  const conjunto = huellaImagenes(medios);
+  return conjunto ? conjunto === hash : medios.some(m => m.hash === hash);
+}
+
 /** ¿Esta pieza ya salió a esa red (y a esa cuenta)? Mira todos los registros del bot y las marcas de lo eliminado (huella del video + red + cuenta). */
 export function yaPublicadaEn(items: readonly Pick<Publicacion, "botId" | "red" | "redElegida" | "estado" | "medios" | "eliminada" | "cuentaId">[], botId: string, red: RedVideo, hash: string, cuentaId?: string | readonly string[]): boolean {
-  return items.some(p => p.botId === botId && (p.red === NOMBRES_REDES_VIDEO[red] || p.redElegida === red) && p.estado === "publicada" && p.medios.some(m => m.hash === hash) && mismaCuenta(p, cuentaId));
+  return items.some(p => p.botId === botId && (p.red === NOMBRES_REDES_VIDEO[red] || p.redElegida === red) && p.estado === "publicada" && coincideMedio(p.medios, hash) && mismaCuenta(p, cuentaId));
 }
 /** ¿Esta pieza ya salió a esa red (y a esa cuenta) y se eliminó su registro? Solo mira las marcas mínimas que deja una `publicada` eliminada. */
 export const marcaEliminadaEn = (items: readonly Pick<Publicacion, "botId" | "red" | "redElegida" | "estado" | "medios" | "eliminada" | "cuentaId">[], botId: string, red: RedVideo, hash: string, cuentaId?: string | readonly string[]): boolean =>

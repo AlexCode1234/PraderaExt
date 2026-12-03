@@ -22,7 +22,7 @@ import { consultarCapacidades } from "./contextoCapacidades";
 import { loadSkills, matchSkills } from "./skills";
 import { codeHash } from "../runner/codeHash";
 import { askCodeReview } from "../runner/codeApproval";
-import { MCP_PRESETS, type McpServerConfig } from "../runner/mcp";
+import { MCP_PRESETS, servidoresParaObjetivo, type McpServerConfig } from "../runner/mcp";
 import { SERVICES } from "../services";
 import { normalizarSitio } from "../variablesGlobales";
 import { subagentesObjetivo, notaSubagentes } from "./subagentes";
@@ -161,6 +161,7 @@ export class GoalManager {
   }
 
   private deps(botId: string): ObjetivoDeps {
+    let skillsCargadas: string[] = [];
     const { store, runner, conns } = this.s;
     const bot = () => store.bot(botId);
     const cfg = () => vscode.workspace.getConfiguration("pradera");
@@ -179,7 +180,7 @@ export class GoalManager {
         const useMcp = !!cfg().get("goal.useMcp", true), b = bot();
         const herr = await Promise.resolve().then(() => conns.puedeUsarHerramientas?.(b?.engine ?? "claude", "objetivo", b?.perfilAgente)).catch(() => false) === true;
         const paso = g.hitos?.[g.hitoActual ?? 0]?.texto;
-        return prepareContract(this.s as Services, paso ?? g.text, useMcp ? Object.keys(runner.mcp.configs()) : [], paso ? "" : g.criterio ?? "", herr);
+        return prepareContract(this.s as Services, paso ?? g.text, useMcp ? Object.keys(runner.mcp.configs()) : [], paso ? "" : g.criterio ?? "", herr, ids => { skillsCargadas = ids; });
       },
       perfil: g => this.perfil(botId, g),
       escaladasDisponibles: g => {
@@ -190,23 +191,26 @@ export class GoalManager {
       },
       necesitaPersona: () => runner.personaPendiente?.(botId),
       perfilExiste: p => { const base = runner.perfilesBase; if (!base) return false; try { return fs.existsSync(dirPerfil(base, p)); } catch { return false; } },
-      preguntar: async (system, prompt, signal, ruta) => {
+      preguntar: async (system, prompt, signal, ruta, herramienta) => {
         // 0.23.0: perfil de agente del objetivo, herramientas de Pradera (si el CLI las soporta), un proceso vivo por bot (se recicla cada 6 vueltas para que el contexto no crezca sin fin) y subagentes
         const b = bot(), engine = ruta?.connection ?? b?.engine ?? "claude", c = conns.get(engine), perfilBot = engine === b?.engine ? b?.perfilAgente : undefined;
         const herr = await Promise.resolve().then(() => conns.puedeUsarHerramientas?.(engine, "objetivo", perfilBot)).catch(() => false) === true;
         const vivo = await Promise.resolve().then(() => conns.admiteVivo?.(engine)).catch(() => false) === true;
         const perfil = c && conns.perfilDe ? conns.perfilDe(c, "objetivo", perfilBot) : undefined;
         const subs = herr && perfil?.subagentes ? subagentesObjetivo(perfil.herramientasPradera) : undefined;
-        const useMcp = !!cfg().get("goal.useMcp", true), nombres = useMcp ? Object.keys(runner.mcp.configs()) : [];
+        const useMcp = !!cfg().get("goal.useMcp", true), configs = useMcp ? runner.mcp.configs() : {};
+        const nombres = Object.keys(configs), meta = b?.goal;
+        const hito = meta?.hitos?.[meta.hitoActual ?? 0]?.texto;
+        const relevantes = servidoresParaObjetivo(configs, hito || [meta?.text, meta?.criterio].filter(Boolean).join(" "));
         const r = await conns.runDetailed(engine, prompt, {
           system: system + (subs ? notaSubagentes(subs) : ""), model: (ruta ? ruta.model : b?.engineModel) || undefined, timeoutMs: 300_000, cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, signal,
-          uso: "objetivo", perfil: perfilBot,
+          uso: "objetivo", perfil: perfilBot, onHerramienta: herramienta,
           ...(herr ? { herramientas: { botId, quien: `${b?.name ?? "El bot"}${this.ubicacion(botId)} (objetivo)`, servidores: nombres } } : {}),
           ...(subs ? { subagentes: subs } : {}),
-          ...(nombres.length ? { mcpExternos: Object.fromEntries(Object.entries(runner.mcp.configs()).filter(([n]) => nombres.includes(n))) } : {}),
-          ...(vivo ? { vivo: { clave: `goal:${botId}${ruta ? `:${ruta.connection}:${ruta.model ?? ""}` : ""}`, reciclarCada: 6 } } : {}),
+          ...(relevantes.length ? { mcpExternos: Object.fromEntries(relevantes.map(n => [n, configs[n]])) } : {}),
+          ...(vivo ? { vivo: { clave: `goal:${botId}${ruta ? `:${ruta.connection}:${ruta.model ?? ""}` : ""}:mcp:${nombres.join(",")}:${relevantes.join(",")}`, reciclarCada: 6 } } : {}),
         });
-        return { text: r.text, tokens: r.tokens, costUsd: r.costUsd };
+        return { text: r.text, tokens: r.tokens, costUsd: r.costUsd, costoEstimado: r.costoEstimado, conexion: r.connectionName ?? r.connection, modelo: r.model, skills: skillsCargadas, tools: r.tools };
       },
       guardarPlantilla: async (flow: FlowTemplate) => {
         await store.upsertTemplate(flow);
@@ -217,7 +221,7 @@ export class GoalManager {
       avisarEspera: this.avisarEspera(botId),
       pedirAprobacion: r => this.pedirAprobacion(botId, r),
       mcpExiste: name => !!runner.mcp.configs()[name],
-      presetsMcp: () => MCP_PRESETS,
+      presetsMcp: () => MCP_PRESETS.filter(p => !p.confirmacion),
       agregarMcp: (name, config) => runner.mcp.addServer(name, config as McpServerConfig),
       pedirAprobacionMcp: async m => {
         const b = bot();
@@ -250,7 +254,7 @@ export class GoalManager {
       juezMs: 120_000,
       juzgar: async (system, prompt, signal, juez) => {
         const r = await conns.runDetailed(juez.connection, prompt, { system, model: juez.model || undefined, timeoutMs: 120_000, signal, silencioso: true, uso: "juez" });
-        return { text: r.text, tokens: r.tokens, costUsd: r.costUsd };
+        return { text: r.text, tokens: r.tokens, costUsd: r.costUsd, costoEstimado: r.costoEstimado, conexion: r.connectionName ?? r.connection, modelo: r.model, tools: r.tools };
       },
       secretos: () => this.secretos.get(botId) ?? [],
       plantillaActual: id => store.template(id),

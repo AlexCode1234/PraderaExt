@@ -114,6 +114,10 @@
     var g = (c.o.grados === undefined ? 120 : c.o.grados) * RAD * c.amp * e;
     return { pos: orbitar(c.pos, c.target, g, 0, c.D) };
   });
+  def("giro-cenital", "Giro cenital", "in-out-sine", "Plano casi vertical con giro óptico sobre un sujeto con volumen.", function (c, u, e) {
+    var g = (c.o.grados === undefined ? 35 : c.o.grados) * RAD * c.amp;
+    return { pos: orbitar(c.pos, c.target, 0, 1.44, c.D), roll: g * (e - 0.5) };
+  });
   def("arco", "Arco", "suave", "Medio círculo corto con un poco de altura y acercamiento.", function (c, u, e) {
     return { pos: orbitar(c.pos, c.target, 55 * RAD * c.amp * e, 10 * RAD * c.amp * e, c.D * (1 - 0.1 * c.amp * e)) };
   });
@@ -182,7 +186,7 @@
    */
   var MAPA_3D_A_2D = {
     "fija": "ninguna", "dolly-in": "acercar", "dolly-out": "alejar", "truck-izq": "izquierda", "truck-der": "derecha", "pedestal-arriba": "arriba", "pedestal-abajo": "abajo",
-    "paneo": "paneo-inercia", "tilt": "arriba", "orbita": "orbita", "arco": "orbita", "grua": "arriba", "dolly-zoom": "dolly-zoom", "seguimiento": "seguimiento", "rack-focus": "foco",
+    "giro-cenital": "orbita", "paneo": "paneo-inercia", "tilt": "arriba", "orbita": "orbita", "arco": "orbita", "grua": "arriba", "dolly-zoom": "dolly-zoom", "seguimiento": "seguimiento", "rack-focus": "foco",
     "mano-alzada": "temblor-mano", "empuje-a-punto": "empuje-dato", "revelado-lateral": "derecha", "push-in-overshoot": "acercar",
   };
   /** Equivalente 2D de un movimiento (de 3D o ya 2D); null si no se reconoce. */

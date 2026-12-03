@@ -1,0 +1,86 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "voz-higgsfield-espanol-nativo",
+  "name": "Narración en español · Higgsfield y ElevenLabs",
+  "version": 1,
+  "categoria": "Video",
+  "subcategoria": "Voz y música",
+  "description": "Usa ElevenLabs dentro de Higgsfield. Selecciona una voz previamente escuchada en la variante de español que buscas. No usa un preset de idioma sin validar.",
+  "vars": {
+    "VOICE_ID": {
+      "tipo": "texto",
+      "required": true,
+      "description": "ID de una voz de Higgsfield validada con una toma corta en el acento deseado."
+    },
+    "VOICE_TYPE": {
+      "tipo": "opcion",
+      "default": "preset",
+      "opciones": [
+        {
+          "valor": "preset",
+          "etiqueta": "Preset de Higgsfield"
+        },
+        {
+          "valor": "element",
+          "etiqueta": "Voz personalizada autorizada"
+        }
+      ]
+    },
+    "GUION": {
+      "tipo": "texto-largo",
+      "required": true,
+      "description": "Guion escrito en español. No incluyas indicaciones que no deban leerse."
+    },
+    "SALIDA": {
+      "tipo": "archivo",
+      "default": "~/Pradera/audio/{{date}}-espanol.mp3",
+      "description": "Archivo de narración."
+    }
+  },
+  "steps": [
+    {
+      "id": "inicio",
+      "title": "Narrar a pedido",
+      "kind": "trigger",
+      "trigger": "manual"
+    },
+    {
+      "id": "voz",
+      "title": "Narrar con ElevenLabs en Higgsfield",
+      "kind": "higgsfield",
+      "op": "voz-ia",
+      "vozMotor": "elevenlabs",
+      "prompt": "{{vars.GUION}}",
+      "vozId": "{{vars.VOICE_ID}}",
+      "vozTipo": "{{vars.VOICE_TYPE}}",
+      "path": "{{vars.SALIDA}}",
+      "saveAs": "voz",
+      "writes": true
+    },
+    {
+      "id": "estado",
+      "title": "¿Hay audio nuevo?",
+      "kind": "logic",
+      "op": "if",
+      "expr": "{{steps.voz.generado}} == true",
+      "then": "listo",
+      "else": "sin-audio"
+    },
+    {
+      "id": "listo",
+      "title": "Escuchar y revisar acento",
+      "kind": "notify",
+      "channel": "ide",
+      "message": "Audio generado: {{steps.voz.archivo}}. Escucha la pronunciación y la cadencia antes de usarlo en el video.",
+      "next": null
+    },
+    {
+      "id": "sin-audio",
+      "title": "Narración pendiente",
+      "kind": "notify",
+      "channel": "ide",
+      "level": "warn",
+      "message": "{{steps.voz.aviso}}"
+    }
+  ]
+}

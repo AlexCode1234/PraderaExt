@@ -1,3 +1,4 @@
+import type { LlmTotal } from "../types";
 /**
  * Modo Objetivo (0.19.0; 0.21.0: bot con objetivo, persistencia, necesidades y tres niveles de autonomía).
  * La persona escribe una meta; el bot, con su conexión de IA, construye SU plantilla (o evoluciona la que tenía), la ejecuta, mira el resultado,
@@ -19,6 +20,9 @@ import { flowsOf, normGoalModo } from "../types";
 import { parseReply, referenciaRota, sugerenciasFlujo, type AgentReply, type ObjetivoNecesito } from "./contract";
 import { pasosActuan, pasosEscriben } from "../runner/navegadorReglas";
 import { CONN_WRITES } from "../services";
+import { metricasDeCorrida } from "../metricasTarjetas";
+import { sumarLlmTotales } from "../llmAcum";
+import type { ActividadObjetivo, LlmToolCall } from "../types";
 import { maskSecrets, codeHash } from "../runner/codeHash";
 import { detenerGoal, goalShouldAutoResume } from "./goalControls";
 import { SaberDeCorrida, type PuertoSaber } from "../runner/saber";
@@ -64,7 +68,7 @@ export function tarjetaSale(step: Step): string | null {
   if (kind === "fs" && (op === "delete" || tpl(c.op))) return "borra archivos";
   if (kind === "db") { const con = s(c.connection); return con && con !== "pradera" && op !== "select" ? `base de datos externa (${op || "sql"})` : null; }
   if (kind === "eleven" && op === "partitura") return "envía la partitura a ElevenLabs y usa cupo de música";
-  if (kind === "mcp") return c.writes === true || s(c.writes) === "true" ? `mcp ${s(c.server)}.${s(c.tool)} (escribe)` : null;
+  if (kind === "mcp") return c.writes === true || s(c.writes) === "true" || s(c.guardarImagen) ? `mcp ${s(c.server)}.${s(c.tool)} (escribe)` : null;
   if (kind === "ai") {
     // IA con herramientas (0.20.0): una herramienta que escribe o envía (http que no es GET, MCP o flujo declarados con writes) saca datos por su cuenta; y la memoria «por red» es una base externa.
     const raw = c.tools, list: unknown[] = Array.isArray(raw) ? raw : typeof raw === "string" && raw.trim() ? (() => { try { const j = JSON.parse(raw); return Array.isArray(j) ? j : []; } catch { return []; } })() : [];
@@ -363,7 +367,7 @@ export function construirPrompt(g: Goal, n: number, opts: OpcionesPrompt = {}): 
 
 // ---------------------------------------------------------------- el bucle
 export interface ResumenAprobacion { vuelta: number; de: number | string; plan: string; tarjetas: string[]; escriben: string[]; salen: Salida[]; motivo: "modo" | "sale"; /** pasos del navegador que aceptan, pagan, borran, publican o crean algo */ delicadas?: string[] }
-export interface RespuestaIA { text: string; tokens?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number }; costUsd?: number }
+export interface RespuestaIA { text: string; tokens?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number }; costUsd?: number; costoEstimado?: boolean; conexion?: string; modelo?: string; skills?: string[]; tools?: LlmToolCall[] }
 export interface ObjetivoDeps {
   /** El contrato del agente (cuando no hay, solo la sección de objetivo). */
   contrato(g: Goal): Promise<string>;
@@ -372,7 +376,7 @@ export interface ObjetivoDeps {
   /** El perfil del bot para el prompt (nombre, plantilla, entradas, cuentas, MCP…). */
   perfil?(g: Goal): Promise<PerfilBot | undefined> | PerfilBot | undefined;
   /** Una llamada a la IA del bot. Debe terminar (rechazar) si `signal` se aborta. Puede devolver solo el texto o también tokens y costo. */
-  preguntar(system: string, prompt: string, signal: AbortSignal, ruta?: GoalModeloRef): Promise<string | RespuestaIA>;
+  preguntar(system: string, prompt: string, signal: AbortSignal, ruta?: GoalModeloRef, herramienta?: (h: LlmToolCall) => void): Promise<string | RespuestaIA>;
   /** Tras ejecutar: lo que el navegador necesita de la persona (se consume al leerlo). */
   necesitaPersona?(): GoalPersona | undefined;
   /** ¿Ya existe ese perfil del navegador? (puede tener una sesión guardada: usarlo requiere permiso) */
@@ -462,6 +466,32 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
   const flujoId = () => g.flujoId ?? flowIdOf(inp.botId);
   /** Modo «agrega»: el flujo propuesto debe conservar TODOS los pasos que el bot ya tenía; si no, es un flujo inválido. */
   const faltaBase = (fl: FlowTemplate): string | undefined => { if (g.plantillaModo !== "agrega") return undefined; const f = pasosFaltantes(g.pasosBase, fl); return f.length ? `modo «agregar una parte»: faltan pasos que debías conservar (${f.slice(0, 8).join(", ")}); devuelve el flujo COMPLETO con todos los pasos actuales y los nuevos` : undefined; };
+  const iniciarActividad = (): number => {
+    const t = Date.now(); g.herramientaActual = undefined; g.actividadDesde = new Date(t).toISOString(); return t;
+  };
+  const terminarActividad = (fase: ActividadObjetivo["fase"], t: number, ok: boolean, ia?: RespuestaIA, rec?: RunRecord) => {
+    g.actividadDesde = undefined;
+    g.herramientaActual = undefined;
+    const entrada: ActividadObjetivo = { fase, at: new Date(t).toISOString(), ms: Date.now() - t, ok,
+      conexion: ia?.conexion, modelo: ia?.modelo, tokens: ia?.tokens, costUsd: ia?.costUsd, estimado: ia?.costoEstimado, skills: ia?.skills,
+      herramientas: ia?.tools?.slice(0, 30).map(tool => ({ nombre: maskSecrets(tool.name, sec()), ...(tool.type === "comando" && tool.args ? { comando: maskSecrets(tool.args, sec()).slice(0, 240) } : {}) })),
+      corrida: rec?.id, plantilla: rec?.templateName };
+    if (rec?.id) {
+      const medidas = metricasDeCorrida(rec), skills = medidas.flatMap(p => p.skills ?? []);
+      const acum = g.gastoPlantillas ?? { llamadas: 0, sinCosto: 0, ms: 0 };
+      const total = { llamadas: 0, sinCosto: 0, ms: 0 } as LlmTotal;
+      for (const m of medidas) if (m.llmTotal) sumarLlmTotales(total, m.llmTotal);
+      if (total.llamadas) {
+        g.gastoPlantillas = sumarLlmTotales(acum, total);
+        entrada.costUsd = total.costUsd;
+        entrada.estimado = total.estimadoUsd !== undefined;
+        entrada.tokens = { input: total.tokensIn, output: total.tokensOut, cacheRead: total.cacheRead, cacheWrite: total.cacheWrite };
+      }
+      entrada.skills = [...new Set(skills)];
+      entrada.herramientas = medidas.filter(m => m.kind === "mcp" || m.kind === "program" || m.kind === "code").map(m => ({ nombre: maskSecrets(m.title, sec()) }));
+    }
+    g.actividad = [...(g.actividad ?? []), entrada].slice(-60);
+  };
   const mk = (t: string | undefined, s: string[]) => (t ? maskSecrets(t, s) : t);
   const save = async () => {
     const s = sec();
@@ -478,7 +508,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
   const spent = () => spentBefore + (now() - segStart);
   const cerrarPendientes = (to: GoalVeredicto) => g.vueltas.map(v => (v.veredicto === "pendiente" ? { ...v, veredicto: to } : v));
   const fin = async (estado: Goal["estado"], motivo?: string): Promise<Goal> => {
-    const ended = estado === "detenido" ? detenerGoal(g, motivo, iso()) : { ...g, vueltas: cerrarPendientes("detenido"), estado, motivo, esperaTipo: undefined, necesidad: undefined, pregunta: undefined, actual: undefined, proximaEn: undefined, endedAt: iso() };
+    const ended = estado === "detenido" ? detenerGoal(g, motivo, iso()) : { ...g, vueltas: cerrarPendientes("detenido"), estado, motivo, actividadDesde: undefined, esperaTipo: undefined, necesidad: undefined, pregunta: undefined, actual: undefined, proximaEn: undefined, endedAt: iso() };
     g = { ...ended, msUsados: spent() };
     await save(); return g;
   };
@@ -539,9 +569,11 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
     const cand = eq.clis.filter(c => CLI_DE_NUBE.has(c.cli) && (c.perfiles === undefined || c.perfiles.length > 0));
     if (!cand.length) return undefined;
     const gj = g.gastoJuez ?? { llamadas: 0 }; gj.llamadas++; g.gastoJuez = gj; g.llamadas = (g.llamadas ?? 0) + 1;
+    const inicioJuezConexion = Date.now();
     try {
       const r = await Promise.race([deps.juzgar(SISTEMA_JUEZ_CONEXION, `Servicio que pidió la IA: ${maskSecrets(servicio, sec())}\nPara: ${maskSecrets(para ?? "", sec())}\nMeta: ${maskSecrets(g.text, sec())}\nCLIs instaladas: ${cand.map(c => c.cli).join(", ")}`, sig, g.juez), new Promise<never>((_, rej) => { const t = setTimeout(() => rej(new Error("el juez no respondió a tiempo")), deps.juezMs ?? 120_000); sig.addEventListener("abort", () => { clearTimeout(t); rej(new Error("abortado")); }, { once: true }); })]);
       const ia: RespuestaIA = typeof r === "string" ? { text: r } : r;
+      terminarActividad("juez", inicioJuezConexion, true, ia);
       if (typeof ia.costUsd === "number" && Number.isFinite(ia.costUsd)) { g.usd = (g.usd ?? 0) + ia.costUsd; gj.usd = (gj.usd ?? 0) + ia.costUsd; }
       const m = /\{[\s\S]*?\}/.exec(ia.text), cli = m ? (JSON.parse(m[0]) as { cli?: unknown }).cli : undefined;
       const c = typeof cli === "string" ? cand.find(x => x.cli === cli) : undefined;
@@ -556,14 +588,17 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
     const req = { codigo: maskSecrets(code, sec()), lang: String(c.lang ?? ""), para: maskSecrets(tool?.descripcion || vuelta.motivo || "", sec()), meta: maskSecrets(g.text, sec()), titulo: st.title };
     g.actual = `El juez revisa el código «${st.title}»…`; g.llamadas = (g.llamadas ?? 0) + 1;
     const gj = g.gastoJuez ?? { llamadas: 0 }; gj.llamadas++; g.gastoJuez = gj; await save();
+    const inicioJuez = iniciarActividad();
     let ia: RespuestaIA;
     try {
       const r = await Promise.race([deps.juzgar!(SISTEMA_JUEZ, promptJuez(req), sig, g.juez!), new Promise<never>((_, rej) => { const t = setTimeout(() => rej(new Error("el juez no respondió a tiempo")), deps.juezMs ?? 120_000); sig.addEventListener("abort", () => clearTimeout(t), { once: true }); })]);
       ia = typeof r === "string" ? { text: r } : r;
     } catch (e) {
+      terminarActividad("juez", inicioJuez, false);
       revision({ huella: hash, quien: "juez", via: viaJuez(), veredicto: "error", herramienta: st.title, motivo: maskSecrets(e instanceof Error ? e.message : String(e), sec()).slice(0, 300) });
       return "persona";
     }
+    terminarActividad("juez", inicioJuez, true, ia);
     if (ia.tokens && (ia.tokens.input !== undefined || ia.tokens.output !== undefined)) { const ti = (ia.tokens.input ?? 0) + (ia.tokens.cacheRead ?? 0) + (ia.tokens.cacheWrite ?? 0), to = ia.tokens.output ?? 0; g.tokIn = (g.tokIn ?? 0) + ti; g.tokOut = (g.tokOut ?? 0) + to; gj.tokIn = (gj.tokIn ?? 0) + ti; gj.tokOut = (gj.tokOut ?? 0) + to; }
     if (typeof ia.costUsd === "number" && Number.isFinite(ia.costUsd)) { g.usd = (g.usd ?? 0) + ia.costUsd; gj.usd = (gj.usd ?? 0) + ia.costUsd; }
     const v = parseVeredictoJuez(ia.text);
@@ -689,13 +724,23 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
           const b = lv?.ejecutada && lv.ok === false && !lv.persona ? sb.trasFallo(ultimoFallo?.n === lv.n ? ultimoFallo : { n: lv.n, plan: lv.plan, error: lv.errorKey ?? lv.resultado }) : "";
           return [a, b].filter(Boolean).join("\n\n");
         }, "") : "";
-        g.actual = `Pensando la vuelta ${n}${g.replanteo ? " (replanteo)" : ""}…`; g.llamadas = (g.llamadas ?? 0) + 1; await save();
+        g.actual = `Pensando la vuelta ${n}${g.replanteo ? " (replanteo)" : ""}…`; g.llamadas = (g.llamadas ?? 0) + 1; const inicioModelo = iniciarActividad(); await save();
         let ia: RespuestaIA;
         try {
           const system = maskSecrets(await deps.contrato(g), sec()) + "\n\n" + seccionObjetivo(g, n) + (consultaPendiente ? "\n\n## Referencias consultadas para este paso\n" + consultaPendiente : "");
-          const r = await deps.preguntar(system, maskSecrets(construirPrompt(g, n, { lastFlow: prev, avisoRechazo, perfil, saber: saberTxt }), sec()), sig, rutaIA(g));
+          let pendientes = Promise.resolve();
+          let ultimaVista = 0;
+          const mostrarHerramienta = (h: LlmToolCall) => {
+            g.herramientaActual = { nombre: maskSecrets(h.name, sec()), ...(h.type === "comando" && h.args ? { comando: maskSecrets(h.args, sec()).slice(0, 240) } : {}) };
+            if (Date.now() - ultimaVista < 250) return;
+            ultimaVista = Date.now();
+            pendientes = pendientes.then(save).catch(() => {});
+          };
+          const r = await deps.preguntar(system, maskSecrets(construirPrompt(g, n, { lastFlow: prev, avisoRechazo, perfil, saber: saberTxt }), sec()), sig, rutaIA(g), mostrarHerramienta)
+            .finally(() => pendientes);
           ia = typeof r === "string" ? { text: r } : r;
         } catch (e) {
+          terminarActividad("modelo", inicioModelo, false);
           if (sig.aborted) return await abortado();
           const msg = maskSecrets(e instanceof Error ? e.message : String(e), sec()).slice(0, 300), k = clasificarFalloIA(e);
           const resp = siguienteRespaldo(g);                  // ¿hay otro modelo configurado? se sigue con él, sin esperar
@@ -705,6 +750,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
           if (k === "fatal" || g.fallasInfra >= MAX_INFRA) return await pausar(`La conexión de IA no responde: ${msg}`, false);
           g.actual = `La IA no respondió (${msg.slice(0, 100)}); se reintenta.`; await save(); continue;      // no cuenta como vuelta de la meta
         }
+        terminarActividad("modelo", inicioModelo, true, ia);
         g.fallasInfra = 0;
         if (ia.tokens && (ia.tokens.input !== undefined || ia.tokens.output !== undefined)) { g.tokIn = (g.tokIn ?? 0) + (ia.tokens.input ?? 0) + (ia.tokens.cacheRead ?? 0) + (ia.tokens.cacheWrite ?? 0); g.tokOut = (g.tokOut ?? 0) + (ia.tokens.output ?? 0); }
         if (typeof ia.costUsd === "number" && Number.isFinite(ia.costUsd)) g.usd = (g.usd ?? 0) + ia.costUsd;
@@ -919,6 +965,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
       g.puntoLectura = undefined;
       g.actual = `Ejecutando: ${vuelta.plan}`.slice(0, 240); await save();
       if (sig.aborted) { vuelta.ejecutada = yaEjecutada; g.puntoLectura = punto; return await abortado(); }
+      const inicioFlujo = iniciarActividad(); await save();
       let rec: RunRecord | undefined;
       try { rec = await deps.ejecutar(punto); } catch (e) {
         if (punto) {
@@ -929,6 +976,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
           return await fin("detenido", "La retomada se interrumpió. Revisa el último registro antes de empezar de nuevo.");
         }
         rec = { ok: false, error: e instanceof Error ? e.message : String(e), steps: [], ms: 0 } as unknown as RunRecord; }
+      terminarActividad("plantilla", inicioFlujo, rec?.ok ?? false, undefined, rec);
       if (sig.aborted) { vuelta.ejecutada = true; vuelta.ok = false; vuelta.veredicto = "detenido"; return await abortado(); }
       if (!rec) rec = { ok: false, error: "El bot no pudo ejecutar el flujo.", steps: [], ms: 0 } as unknown as RunRecord;
       vuelta.ejecutada = true; vuelta.ok = rec.ok; vuelta.resultado = resumirEjecucion(rec, sec()); vuelta.errorKey = errorKeyOf(rec); vuelta.veredicto = "seguir";

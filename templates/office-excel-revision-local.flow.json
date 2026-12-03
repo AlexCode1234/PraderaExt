@@ -1,0 +1,45 @@
+{
+  "schema": "pradera.flow/1",
+  "id": "office-excel-revision-local",
+  "name": "Office local · Resumir una hoja",
+  "version": 1,
+  "description": "Lee un XLSX local y muestra sus filas en Pradera. No usa Microsoft Graph ni una conexión de nube.",
+  "categoria": "Automatización",
+  "subcategoria": "Operación empresarial",
+  "steps": [
+    {
+      "id": "inicio",
+      "title": "Ejecutar a pedido",
+      "kind": "trigger",
+      "trigger": "manual"
+    },
+    {
+      "id": "leer",
+      "title": "Leer la hoja",
+      "kind": "excel",
+      "op": "read",
+      "path": "{{vars.ARCHIVO}}",
+      "sheet": "{{vars.HOJA}}",
+      "saveAs": "filas"
+    },
+    {
+      "id": "resultado",
+      "title": "Mostrar resultado en Pradera",
+      "kind": "notify",
+      "channel": "ide",
+      "message": "Filas leídas · {{steps.filas}}"
+    }
+  ],
+  "vars": {
+    "ARCHIVO": {
+      "tipo": "archivo",
+      "required": true,
+      "description": "Ruta a un archivo Excel local con datos permitidos."
+    },
+    "HOJA": {
+      "tipo": "texto",
+      "required": true,
+      "description": "Nombre de la hoja."
+    }
+  }
+}

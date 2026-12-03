@@ -10,7 +10,7 @@ import { gestionarRedesHost } from "./runner/redesHost";
 import { ServidorHerramientas, type DepsHerramientas, type ResumenEjecucion } from "./mcpPradera";
 import { AgentChatPanel, type Services } from "./agent/chatPanel";
 import { consultarCapacidades } from "./agent/contextoCapacidades";
-import { loadSkills } from "./agent/skills";
+import { guardarBorradorSkill, loadSkills } from "./agent/skills";
 import { MODULE_CATALOG, validateFlow } from "./agent/contract";
 import { explorar as explorarReal, informeComoTexto } from "./runner/navegador";
 import { taparSecretos } from "./agent/tapar";
@@ -51,6 +51,11 @@ export function depsHerramientasIDE(s: Services): DepsHerramientas {
     validar: validateFlow,
     catalogo: () => MODULE_CATALOG,
     canalLinkedIn: p=>canalLinkedInHost(s.notifier,p),
+    proponerSkill: async (p, se) => {
+      const secretos = await store.todosLosSecretos();
+      const deBot = se.botId ? await runner.secretsFor(se.botId) : [];
+      return guardarBorradorSkill(s.skillsUser, p, [...secretos, ...deBot]);
+    },
     capacidades: (p, se) => consultarCapacidades({
       skills: () => loadSkills(s.skillsBuiltin, s.skillsUser),
       servidores: () => Object.entries(runner.mcp.configs()).map(([nombre,c]) => ({nombre,descripcion:c.description})),

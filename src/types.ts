@@ -113,7 +113,26 @@ export interface GoalRevision { huella: string; quien: "persona" | "juez"; via?:
 export interface GoalHerramienta { id: string; nombre: string; descripcion: string; code: string; lang: string; at: string; revocada?: boolean; usos?: number; hashes?: string[]; red?: boolean; /** quién la aprobó: «persona» o «juez (conexión · modelo)»; sin valor = todavía sin revisión */ aprobadaPor?: string }
 export interface GoalEnfoque { n: number; texto: string; porque: string }
 export interface GoalHito { texto: string; hecho?: boolean }
+export interface ActividadObjetivo {
+  fase: "modelo" | "juez" | "plantilla";
+  at: string;
+  ms: number;
+  ok: boolean;
+  conexion?: string;
+  modelo?: string;
+  tokens?: LlmUsage;
+  costUsd?: number;
+  estimado?: boolean;
+  skills?: string[];
+  herramientas?: Array<{ nombre: string; comando?: string }>;
+  corrida?: string;
+  plantilla?: string;
+}
 export interface Goal {
+  actividadDesde?: string;
+  herramientaActual?: { nombre: string; comando?: string };
+  actividad?: ActividadObjetivo[];
+  gastoPlantillas?: LlmTotal;
   text: string; criterio?: string; modo: GoalModo;
   /** Tope de vueltas; 0 = sin tope (mandan el tiempo, el presupuesto y la espera creciente). */
   maxVueltas: number;
@@ -291,7 +310,7 @@ export interface StepBase {
 export interface TriggerStep extends StepBase { kind: "trigger"; trigger: TriggerKind; cron?: string; glob?: string; path?: string; pattern?: string;
   url?: string; every?: number | string; host?: string; user?: string; pass?: string; port?: number; mailbox?: string; limit?: number | string;
   account?: string; chat?: string; chats?: string; prefix?: string }
-export interface McpStep extends StepBase { kind: "mcp"; server: string; tool: string; args: Record<string, unknown>; saveAs?: string }
+export interface McpStep extends StepBase { kind: "mcp"; server: string; tool: string; args: Record<string, unknown>; guardarImagen?: string; saveAs?: string }
 export interface LlmStep extends StepBase { kind: "llm"; engine?: EngineId; model?: string; system?: string; prompt: string; saveAs?: string; cwd?: string }
 /**
  * Lógica. if: salta a `then`/`else` según `expr` · wait · aggregate (suma/cuenta por grupo) · set
@@ -348,6 +367,7 @@ export interface LogicStep extends StepBase { kind: "logic"; op: "if" | "wait" |
  */
 export interface NotifyStep extends StepBase { kind: "notify"; account?: string; message: string; level?: "info" | "warn" | "error"; channel?: NotifyChannel; to?: string; subject?: string;
   image?: string;                // linkedin: ruta de una imagen para adjuntar a la publicación
+  images?: string[] | string;    // linkedin: rutas en el orden en que aparecen en el post
   video?: string; videoTitle?: string; saveAs?: string;
   redesVideo?: { instagram: string; tiktok: string; cuentaInstagram?: string; paginaInstagram?: string; threads?: string; youtube?: string; cuentaYoutube?: string; facebook?: string; cuentaFacebook?: string; paginaFacebook?: string;
     cuentaThreads?: string; cuentaTiktok?: string; videoUrl?: string; perfil?: string;
@@ -456,7 +476,7 @@ export interface ProgramStep extends StepBase { kind: "program"; program: string
 export interface CutoutStep extends StepBase { kind: "cutout"; file: string; path: string; saveAs?: string }
 /** Tira vertical (webtoon) de un episodio. Op «fichas»: lista los personajes disponibles (de la biblioteca de producción o del JSON). Op «tira»: guion de viñetas → una imagen por viñeta (imagen local) → tramos PNG de 800 px de ANCHO y hasta 1280 px de ALTO (corte sin partir viñetas ni globos) → hoja de contacto. «carpeta» es donde queda todo. */
 export interface WebtoonStep extends StepBase { kind: "webtoon"; op: "fichas" | "tira"; /** JSON de fichas o «biblioteca:<serie>». */ fichas?: string; /** Viñetas del episodio (JSON de la tarjeta anterior). */ guion?: string; carpeta?: string; estilo?: string; altoMaxTramo?: number | string; /** Tope de tramos (10 = carrusel de Instagram): si no cabe, se detiene antes de dibujar. */ maxTramos?: number | string; canaleta?: string; prefijo?: string; /** Id de una conexión «Local · Imagen»; vacío = los ajustes pradera.localImage.*. */ connection?: string; saveAs?: string }
-export interface LocalImageStep extends StepBase { kind: "localimage"; prompt: string; /** Id de una conexión «Local · Imagen». Vacío = los ajustes pradera.localImage.* (como antes). */ connection?: string; preset?: string; width?: number | string; height?: number | string; seed?: number | string; steps?: number | string; cfg?: number | string; path: string; /** «clave» = pide el sujeto sobre fondo plano de color y lo recorta (PNG con alfa para el collage). */ recorte?: string; marcaLogo?: string; fichaDidactica?: string; saveAs?: string }
+export interface LocalImageStep extends StepBase { kind: "localimage"; prompt: string; /** Id de una conexión «Local · Imagen». Vacío = los ajustes pradera.localImage.* (como antes). */ connection?: string; preset?: string; width?: number | string; height?: number | string; seed?: number | string; steps?: number | string; cfg?: number | string; path: string; /** «clave» = pide el sujeto sobre fondo plano de color y lo recorta (PNG con alfa para el collage). */ recorte?: string; marcaLogo?: string; fichaDidactica?: string; fichaNoticia?: string; saveAs?: string }
 /**
  * Video local (imagen → clip, sin nube): Wan 2.2 5B con sd-cli. El programa y los modelos salen de los ajustes `pradera.localImage.exe` y `pradera.localVideo.*`.
  * `image` (ruta), `prompt` (movimiento, en inglés), `seconds` (2 a 5), `preset` auto | horizontal | vertical (o 16:9, 9:16…), `seed`, `path` (.mp4).
@@ -475,7 +495,7 @@ export interface CryptoStep extends StepBase { kind: "crypto"; op: "hash" | "hma
 export interface SoundStep extends StepBase { kind: "sound"; op: "buscar" | "descargar" | "creditos"; q?: string; tipo?: string; licencia?: string; duracionMax?: number | string; limit?: number | string; sonido?: string; url?: string; path?: string; carpeta?: string; archivos?: unknown; account?: string; saveAs?: string }
 /** Clip de video IA (Higgsfield, de pago): op «clip». Sin llave, sin saldo, con un tope alcanzado o con error NO corta la plantilla: devuelve {generado:false, aviso} y sigue el motor de siempre. La llave vive en una cuenta (SecretStorage). */
 /** Higgsfield: «clip» = por la API con llave (Kling 2.6); «imagen-ia» y «clip-ia» = por la herramienta oficial de terminal (`higgsfield`), con topes de créditos por corrida y por día y sin llave en el flujo. */
-export interface HiggsfieldStep extends StepBase { kind: "higgsfield"; op: "clip" | "imagen-ia" | "clip-ia"; calidad?: string; prompt?: string; imagen?: string; duracion?: number | string; aspecto?: string; sonido?: string; modelo?: string; path?: string; espera?: number | string; account?: string; saveAs?: string }
+export interface HiggsfieldStep extends StepBase { kind: "higgsfield"; op: "clip" | "imagen-ia" | "clip-ia" | "voz-ia"; vozId?: string; vozTipo?: "preset" | "element"; vozMotor?: "seed_audio" | "elevenlabs" | "seed_speech"; calidad?: string; prompt?: string; imagen?: string; imagenFin?: string; referenciasImagen?: string | string[]; referenciasVideo?: string | string[]; referenciasAudio?: string | string[]; duracion?: number | string; aspecto?: string; sonido?: string; modelo?: string; path?: string; espera?: number | string; account?: string; saveAs?: string }
 /** Escuchar audio (análisis local): medir | imagen | transcribir | resumen | cortes | sincronia | planos | colocar. */
 export interface ListenStep extends StepBase { kind: "listen"; op: "medir" | "imagen" | "transcribir" | "resumen" | "cortes" | "sincronia" | "planos" | "colocar"; file?: string; path?: string; connection?: string; language?: string; cada?: string; min?: number | string; max?: number | string; cortes?: unknown; medida?: unknown; sensibilidad?: number | string; efectos?: unknown; palabras?: unknown; saveAs?: string }
 export type NotifyChannel = "ide" | "whatsapp" | "email" | "linkedin";
@@ -670,20 +690,36 @@ export interface RunStepRecord { id: string; title: string; kind: StepKind; op?:
   rama?: string }              // 2026-11-21: la rama de un «En paralelo» en que corrió (con paralelos anidados: «externa › interna»)
 /** Tokens de una llamada a la IA. Un campo que el proveedor no informó queda AUSENTE (la interfaz dice «no informado»): nunca un 0 inventado. */
 export interface LlmUsage { input?: number; output?: number; cacheRead?: number; cacheWrite?: number }
-export interface LlmToolCall { name: string; type: string; args?: string; result?: string; ok: boolean; ms: number; error?: string; skipped?: boolean }
-export interface LlmTurn { prompt?: string; response?: string; tokens?: LlmUsage; costUsd?: number; ms: number }
+export interface LlmToolCall { name: string; type: string; args?: string; result?: string; ok: boolean; ms?: number; error?: string; skipped?: boolean }
+export interface UsoModeloIA { model: string; tokens?: LlmUsage; costUsd?: number }
+export interface LlmTurn { modelos?: UsoModeloIA[]; connection?: string; connectionName?: string; model?: string; costoEstimado?: boolean; prompt?: string; response?: string; tokens?: LlmUsage; costUsd?: number; ms: number }
 /** Acumulado de las llamadas a la IA de una tarjeta. Tokens y costo AUSENTES = ninguna llamada los informó (nunca un 0 inventado); `sinCosto`/`sinTokens` cuentan las llamadas que no los informaron. */
-export interface LlmTotal { llamadas: number; tokensIn?: number; tokensOut?: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; sinCosto: number; sinTokens?: number; ms: number }
-export interface LlmPorModelo { connection: string; connectionName?: string; model?: string; llamadas: number; tokensIn?: number; tokensOut?: number; costUsd?: number; sinCosto: number; sinTokens?: number; ms?: number }
+export interface LlmTotal { llamadas: number; tokensIn?: number; tokensOut?: number; cacheRead?: number; cacheWrite?: number; costUsd?: number; estimadoUsd?: number; sinCosto: number; sinTokens?: number; ms: number }
+export interface LlmPorModelo { connection: string; connectionName?: string; model?: string; llamadas: number; tokensIn?: number; tokensOut?: number; costUsd?: number; estimadoUsd?: number; sinCosto: number; sinTokens?: number; ms?: number }
 export interface LlmTrace {
   connection: string; connectionName?: string; model?: string;
+  skills?: string[];
+  modelos?: UsoModeloIA[];
   system?: string; prompt?: string; response?: string;        // el prompt de la primera ronda y la respuesta final
-  tokens?: LlmUsage; costUsd?: number; ms: number;            // sumados de todas las rondas; ausentes si el proveedor no los informa
+  tokens?: LlmUsage; costUsd?: number; costoEstimado?: boolean; ms: number;            // sumados de todas las rondas; ausentes si el proveedor no los informa
   rounds?: number; tools?: LlmToolCall[]; turns?: LlmTurn[];   // con herramientas: cada ronda y cada llamada
 }
 /** Un valor que quedó en `steps.*` al terminar la ejecución. */
 export interface StepsFinalItem { name: string; type: string; size?: string; value: string }
+export interface MetricasTarjeta extends Pick<RunStepRecord, "id" | "title" | "kind" | "llmTotal" | "llmPorModelo"> {
+  ruta: string;
+  veces: number;
+  ms: number;
+  maxMs: number;
+  errores: number;
+  herramientas: number;
+  creditosHiggs?: number;
+  skills?: string[];
+}
 export interface RunRecord {
+  origen?: "plantilla" | "objetivo";
+  objetivoDesde?: string;
+  metricasTarjetas?: MetricasTarjeta[];
   ajusteEditorial?: string;
   publicacionPendiente?: string;
   id: string; botId: string; template: string; templateName: string; version: number; flow?: string;
@@ -699,7 +735,7 @@ export interface LastRun { ajusteEditorial?: string; runId?: string; at: string;
 export interface CodeInterpreterInfo { found: boolean; version?: string; hint?: string }
 export interface McpServerInfo { name: string; transport: "stdio" | "http"; target: string; state: "unknown" | "ok" | "error"; tools?: Array<{ name: string; description?: string }>; error?: string }
 export interface SkillInfo { id: string; name: string; description: string; source: "pradera" | "usuario" }
-export interface McpPreset { name: string; label: string; description: string; config: Record<string, unknown> }
+export interface McpPreset { confirmacion?: boolean; name: string; label: string; description: string; config: Record<string, unknown> }
 
 
 // ---------------------------------------------------------------- temas (un archivo JSON por tema en media/themes)
@@ -902,6 +938,7 @@ export type FromWebview =
   | { type: "goal:resume"; id: string }
   | { type: "goal:approveCode"; id: string }
   | { type: "run:resume"; id: string; run: string; elegir?: boolean }          // 0.23.3: «Retomar desde donde falló» (o «Retomar desde…» con elegir)
+  | { type: "run:repair"; id: string; run: string }
   | { type: "bot:run"; id: string; flow?: string }                         // flow = id de un flujo concreto de la plantilla
   | { type: "bot:runFile"; id: string }                                   // abre selector de archivo
   | { type: "bot:drop"; id: string; name: string; dataB64?: string; uri?: string }   // archivo arrastrado al bot

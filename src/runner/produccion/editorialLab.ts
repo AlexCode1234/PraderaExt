@@ -126,7 +126,65 @@ export const labPromedioGpu: Laboratorio = {
     return med;
   },
 };
-export const LABORATORIOS: Laboratorio[] = [labGitPush, labPromedioGpu];
+
+/** Ambas alternativas consumen las mismas consultas, incluidas las que no encuentran un valor. */
+export function compararMembresia(tamano: number, consultas: readonly number[]) {
+  const lista = Array.from({ length: tamano }, (_, i) => i);
+  const indice = new Set(lista);
+  const probar = (tiene: (x: number) => boolean) => consultas.reduce((n, x) => n + Number(tiene(x)), 0);
+  return { lista: () => probar(x => lista.includes(x)), indice: () => probar(x => indice.has(x)) };
+}
+
+const labMembresia: Laboratorio = {
+  id: "js-includes-vs-set", titulo: "Búsqueda de pertenencia con Array.includes y Set.has", binarios: [],
+  aplica: t => /\b(?:array\.)?includes\b/i.test(t) && /\bset\.has\b/i.test(t),
+  async ejecutar(dir) {
+    fs.mkdirSync(dir, { recursive: true });
+    const tamano = 10_000, rondas = 7;
+    const consultas = Array.from({ length: 2_000 }, (_, i) => (i * 7919) % (tamano * 2));
+    const m = compararMembresia(tamano, consultas);
+    const esperado = m.lista();
+    if (esperado !== m.indice()) throw new Error("Las dos variantes no devuelven el mismo resultado.");
+    const a: number[] = [], b: number[] = [];
+    const tiempo = (fn: () => number) => {
+      const t = performance.now();
+      if (fn() !== esperado) throw new Error("La medición cambió la salida.");
+      return performance.now() - t;
+    };
+    for (let i = 0; i < rondas; i++) {
+      if (i % 2) { b.push(tiempo(m.indice)); a.push(tiempo(m.lista)); }
+      else { a.push(tiempo(m.lista)); b.push(tiempo(m.indice)); }
+    }
+    const mediana = (xs: number[]) => Number(xs.slice().sort((x, y) => x - y)[Math.floor(xs.length / 2)].toFixed(3));
+    const resultados = { tamano, consultas: consultas.length, coincidencias: esperado, includes_ms: mediana(a), set_has_ms: mediana(b) };
+    const medida: Medicion = {
+      laboratorio: "js-includes-vs-set", titulo: labMembresia.titulo,
+      declaracion: "PRUEBA LOCAL · JavaScript · datos sintéticos",
+      entorno: { so: os.platform() + " " + os.release(), cpus: os.cpus().length, fecha: new Date().toISOString() },
+      pruebas: rondas, resultados,
+      comoSeMidio: [
+        "Siete rondas alternando el orden después de una pasada de calentamiento por variante.",
+        consultas.length + " consultas reproducibles sobre " + tamano + " enteros en Node " + process.version + ". Se compara la mediana de consultas e igualdad de resultados.",
+        "Los tiempos excluyen la construcción del array y del Set. Se comparan búsquedas repetidas con el índice ya construido.",
+      ],
+      extractos: [
+        "En prueba local de " + consultas.length + " consultas, Array.includes mediana " + resultados.includes_ms + " ms y Set.has mediana " + resultados.set_has_ms + " ms con el Set ya construido.",
+        "Ambos métodos encontraron " + esperado + " coincidencias. La construcción previa del Set quedó fuera del tiempo.",
+      ],
+    };
+    fs.writeFileSync(path.join(dir, "medicion.json"), JSON.stringify(medida, null, 2));
+    fs.writeFileSync(path.join(dir, "como-se-midio.md"), medida.comoSeMidio.join("\n"));
+    return medida;
+  },
+};
+export const LABORATORIOS: Laboratorio[] = [labGitPush, labPromedioGpu, labMembresia];
 export function elegirLaboratorio(tema: string, texto: string): Laboratorio | undefined { return LABORATORIOS.find(l => l.aplica(tema, texto)); }
+
+/** El navegador del laboratorio mide ejemplos de JavaScript que corren completos en el equipo. */
+export function admiteComparacionLocal(tema: string): boolean {
+  return /\b(?:javascript|typescript|node(?:\.js)?)\b/i.test(tema)
+    && /\b(?:compar|rendimiento|benchmark|velocidad|latencia)|más r[áa]pid[oa]/i.test(tema)
+    && !/\b(?:gpu|servidor|server|cloud|bedrock|modelo|producci[óo]n)\b/i.test(tema);
+}
 /** La medición entra como una fuente más (el lector la ve rotulada: «prueba propia, local»). */
 export function fuenteDeMedicion(m: Medicion): FuenteExtra { return { medio: "Laboratorio local", url: "laboratorio://" + m.laboratorio, fecha: m.entorno.fecha.slice(0, 10), extractos: [m.declaracion, ...m.extractos] }; }

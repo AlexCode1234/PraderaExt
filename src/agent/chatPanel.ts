@@ -32,11 +32,12 @@ export interface Services {
  * El contrato del agente para un pedido: MCP marcados (con sus tools reales), skills que calzan, memoria durable, plantillas y bots.
  * Lo comparten el chat y el modo Objetivo (src/agent/objetivoHost.ts) para no duplicar la preparación.
  */
-export async function prepareContract(s: Services, userText: string, servers: string[], recentText = "", herramientas = false): Promise<string> {
+export async function prepareContract(s: Services, userText: string, servers: string[], recentText = "", herramientas = false, anotarSkills?: (ids: string[]) => void): Promise<string> {
   const configs = s.runner.mcp.configs();
   const mcpLines = servers.filter(n => !!configs[n]).map(name => `- ${name}${configs[name].description ? ": " + configs[name].description!.slice(0, 200) : ""} — consultar capacidades para sus herramientas`);
   const skills = await loadSkills(s.skillsBuiltin, s.skillsUser);
   const seleccionadas = skillsParaPaso(skills, userText, recentText);
+  anotarSkills?.(seleccionadas.map(k => k.id));
   const praderas = s.store.praderas;                                     // el chat y el contrato conocen las cajas: un bot nuevo cae en la activa
   return buildContract({
     mcpLines,

@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { archivoRevisiones } from "./publicaciones";
 import { canalesConCupos, aprobacionVencida, MOTIVO_APROBACION_VENCIDA, cuposDeCuentas, elegirParaCupo, fechaAnterior, fechaLocal, horasDeProduccion, planProduccion, topeEnEspera, ZONA_CHILE, type BotDeCuenta, type CadenciaBot, type PiezaAgenda, type RegistroCupo } from "../cadencia";
-import { NOMBRES_REDES_VIDEO, type MedioPublicacion, type RedVideo } from "../publicaciones";
+import { NOMBRES_REDES_VIDEO, huellaImagenes, type MedioPublicacion, type RedVideo } from "../publicaciones";
 
 /**
  * COLA DE CUPOS (2026-11-28): piezas que esperan su cupo por bot y canal, y el registro de cada cupo (enviado / hueco / fallido / incierto).
@@ -184,16 +184,20 @@ export class ColaCupos {
       await this.refrescar();
       // medio principal: el video (Homura) o, si no hay, la imagen (láminas de lunita). Su huella es la del doble envío.
       const video = n.medios.find(m => m.tipo === "video") ?? n.medios.find(m => m.tipo === "imagen");
-      // un post de LinkedIn de solo texto también espera aprobación y cupo; su huella es la del texto.
-      const hash = video ? await this.io.hash(video.archivo) : createHash("sha256").update("texto:" + n.texto.trim()).digest("hex");
-      if (video?.hash && video.hash !== hash) throw new Error("El archivo cambió desde el dictamen. Vuelve a evaluar la pieza.");
+      // B1 (Reze): un post de LinkedIn de solo texto también espera aprobación y cupo; su huella es la del texto.
+      const originales = await Promise.all(n.medios.map(async m => {
+        const hash = await this.io.hash(m.archivo);
+        if (m.hash && m.hash !== hash) throw new Error("El archivo cambió desde el dictamen. Vuelve a evaluar la pieza.");
+        return { ...m, hash };
+      }));
+      const hash = huellaImagenes(originales) ?? (video ? originales[n.medios.indexOf(video)].hash : createHash("sha256").update("texto:" + n.texto.trim()).digest("hex"));
       const previa = this.e.espera.find(p => p.botId === n.botId && p.red === n.red && p.hash === hash && p.estado !== "descartada");
       if (previa) return { pieza: clonar(previa), nueva: false };
       const tope = n.tope ?? Infinity;
       if (this.enEspera(n.botId, n.red) >= tope) return { motivo: `${NOMBRES_REDES_VIDEO[n.red]}: ya hay ${tope} piezas esperando su cupo; esta no se suma.` };
       const id = randomUUID(), medios: MedioPublicacion[] = [];
-      for (const [i, m] of n.medios.entries()) {
-        const h = m === video ? hash : await this.io.hash(m.archivo);
+      for (const [i, m] of originales.entries()) {
+        const h = m.hash;
         const archivo = await this.io.copiar(m, id, i);
         if (await this.io.hash(archivo) !== h) throw new Error("El archivo cambió mientras se guardaba para su cupo. Vuelve a intentarlo.");
         medios.push({ ...m, archivo, hash: h, nombre: m.nombre ?? path.basename(m.archivo) });

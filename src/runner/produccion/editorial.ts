@@ -10,9 +10,9 @@ import path from "node:path";
 import { corpusDe, cotejarExtras, extrasDeRespuesta, leerFuente, parsearJSON, promptAngulo, promptInvestigacion, validarAngulo, type Angulo, type FuenteEditorial, type FuenteExtra } from "./editorialFuente";
 import { DURACION_OBJETIVO_VOZ, esPlantillaEditorial, palabrasHabladas, planPorReglas, bloqueFuentes, fuentesUsadas, limpiarPlan, promptDirector, propuestaRecorte, recortarEscena, repararGolpes, temaDeCanal, textoPublicacion, validarPlan, type PlanEditorial, type VisualId, CANALES } from "./editorialGuion";
 import { conEtiquetaIA, textosPorRed, type TextosRedes } from "./editorialTextos";
-import { elegirLaboratorio, fuenteDeMedicion, type Medicion } from "./editorialLab";
+import { admiteComparacionLocal, elegirLaboratorio, fuenteDeMedicion, type Medicion } from "./editorialLab";
 import { armarTimeline, srt, type DatosHtml } from "./editorialTimeline";
-import { tokensDe, vozEleven, vozLocal, type OpcionesEleven, type ResultadoVoz } from "./editorialVoz";
+import { tokensDe, vozEleven, vozHiggs, vozLocal, type OpcionesEleven, type OpcionesVozHiggs, type ResultadoVoz } from "./editorialVoz";
 import { armarHtml, hojaDeContacto, mezclar, renderizar } from "./editorialRender";
 import { verificar, type Verificacion } from "./editorialVerificar";
 import { modoDeIdea } from "./editorialIdeas";
@@ -28,7 +28,7 @@ export interface DepsEditorial {
   /** Modelo director (ángulo, guion, corrección). Si falla o no existe, el host elige visuales por reglas. */
   ia?: (system: string, prompt: string, fase: "investigacion" | "angulo" | "guion" | "correccion" | "laboratorio") => Promise<string>;
   /** Búsqueda de 2-4 fuentes adicionales (paso web/investigar del flujo). Si no se entrega, `ia(…, "investigacion")` hace la búsqueda con las herramientas web del modelo. */ investigar?: (tema: string, f: FuenteEditorial) => Promise<FuenteExtra[]>;
-  laboratorio?: boolean; voz: { eleven?: OpcionesEleven; permitirLocal?: boolean };
+  laboratorio?: boolean; voz: { eleven?: OpcionesEleven; higgs?: OpcionesVozHiggs; permitirLocal?: boolean };
   musica?: (o: { segundos: number; prompt: string; canal: string }) => Promise<string | undefined>;
   /** HIGGSFIELD activado en la plantilla: la herramienta de terminal ya construida (con sus topes) y la calidad. Sin esto el visual «generado» ni se ofrece al director. */
   generado?: { cli: HiggsCli; calidad: DepsGenerado["calidad"]; cuadros?: DepsGenerado["cuadros"] };
@@ -129,7 +129,7 @@ export async function producirEditorial(e: EntradaEditorial, d: DepsEditorial): 
   else if (d.ia && e.investigar !== false && modo !== "juego") { // el modelo busca y lee 2-4 fuentes reales; el host coteja cada extracto con la página
     try {
       const p = promptInvestigacion(fuente, e.tema, extras, modo ? NOTA_INVESTIGACION : undefined), nuevas = extrasDeRespuesta(await d.ia(p.system, p.prompt, "investigacion")), c = await cotejarExtras(nuevas);
-      extras.push(...c.extras); obs.push(...c.observaciones); log(`  [editorial] investigación: ${c.extras.length} fuente(s) leída(s) (${c.extras.map(x => x.medio).join(", ")})`);
+      extras.push(...c.extras.flatMap(f => { const extractos = f.extractos.filter((_, i) => f.verificado[i]); return extractos.length ? [{ ...f, extractos }] : []; })); obs.push(...c.observaciones); log(`  [editorial] investigación: ${c.extras.length} fuente(s) leída(s) (${c.extras.map(x => x.medio).join(", ")})`);
       if (!c.extras.length) obs.push("la investigación no trajo fuentes adicionales con URL y extractos");
     } catch (x) { obs.push("la investigación adicional falló: " + (x as Error).message); }
   }
@@ -143,7 +143,18 @@ export async function producirEditorial(e: EntradaEditorial, d: DepsEditorial): 
       const guardada = fs.existsSync(previa) ? (JSON.parse(fs.readFileSync(previa, "utf8")) as Medicion) : undefined;
       if (guardada?.laboratorio === lab.id) { r.medicion = guardada; log(`  [editorial] laboratorio «${lab.id}»: medición reutilizada de ${previa}`); }
       else { log(`  [editorial] laboratorio «${lab.id}»…`); r.medicion = await lab.ejecutar(dirLab, { log }); }
-      extras.push(fuenteDeMedicion(r.medicion)); } catch (x) { obs.push(`el laboratorio «${lab.id}» no corrió: ${(x as Error).message}; el aporte viene de la investigación y se cuenta como hecho verificado, con la fuente en pantalla y en el texto de publicación`); } }
+      extras.push(fuenteDeMedicion(r.medicion)); } catch (x) { obs.push(`el laboratorio «${lab.id}» no corrió: ${(x as Error).message}; la evidencia restante se atribuye a quien hizo la prueba o publicó el anuncio`); } }
+    if (!r.medicion && !lab && d.ia && admiteComparacionLocal(e.tema)) {
+      try {
+        const local = await laboratorioConstruccion({ tema: e.tema, dir: path.join(carpeta, "laboratorio-comparacion"), ia: d.ia, navegador: d.navegador, log });
+        obs.push(...local.observaciones);
+        if (local.ok && local.material) {
+          material = local.material;
+          r.medicion = material.medicion;
+          extras.push(fuenteDeMedicion(r.medicion));
+        }
+      } catch (x) { obs.push("El ejemplo local no entregó una medición: " + (x as Error).message); }
+    }
   }
   r.extras = extras; guardar(carpeta, "fuentes-extra.json", extras);
   // 4. ángulo
@@ -168,7 +179,7 @@ export async function producirEditorial(e: EntradaEditorial, d: DepsEditorial): 
   let generados: ResultadoGenerado | undefined;
   { const res = resolverGenerado(plan, { habilitado: generadoOk, max: MAX_GENERADOS }); plan = res.plan; obs.push(...res.observaciones);
     if (generadoOk && res.pedidas.length && d.generado) { generados = await producirGenerados(plan, { cli: d.generado.cli, calidad: d.generado.calidad, carpeta: path.join(carpeta, "generado"), tema: canal, ...(d.generado.cuadros ? { cuadros: d.generado.cuadros } : {}), log }); plan = generados.plan; obs.push(...generados.observaciones); } }
-  const usaIA = plan.escenas.some(x => x.visual.tipo === "generado");
+  let usaIA = plan.escenas.some(x => x.visual.tipo === "generado");
   if (generados || usaIA) r.ia = { generado: usaIA, etiqueta: usaIA ? ETIQUETA_IA : "", usos: generados?.usos ?? [], creditos: Math.round((generados?.usos ?? []).reduce((a, u) => a + u.creditos, 0) * 10000) / 10000, omitidas: generados?.omitidas ?? [] };
   if (r.ia) guardar(carpeta, "metadatos-ia.json", r.ia);
   r.plan = plan; guardar(carpeta, "plan.json", plan);
@@ -182,13 +193,37 @@ export async function producirEditorial(e: EntradaEditorial, d: DepsEditorial): 
   let voz: ResultadoVoz | undefined;
   // la misma voz con el mismo guion no se vuelve a pagar: la toma y sus tiempos quedan en voz-cache.json
   const huellaVoz = createHash("sha256").update(JSON.stringify([habla, d.voz.eleven?.voiceId ?? "local", d.voz.eleven?.model ?? ""])).digest("hex").slice(0, 24), cacheVoz = path.join(carpeta, "voz-cache.json");
-  if (fs.existsSync(cacheVoz) && fs.existsSync(path.join(carpeta, "voz.wav"))) { try { const c = JSON.parse(fs.readFileSync(cacheVoz, "utf8")) as { huella: string; voz: ResultadoVoz }; if (c.huella === huellaVoz) { voz = c.voz; log("  [editorial] voz reutilizada de voz-cache.json (mismo guion y misma voz)"); } } catch { /* se vuelve a pedir */ } }
+  if (d.voz.higgs) {
+    try {
+      voz = await vozHiggs(tokens, d.voz.higgs, carpeta);
+      // Una voz de Higgsfield reemplaza voz.wav. La huella anterior de ElevenLabs ya no corresponde a ese archivo.
+      fs.rmSync(cacheVoz, { force: true });
+    } catch (x) { obs.push("Higgsfield voz: " + (x as Error).message); }
+  }
+  if (!voz && fs.existsSync(cacheVoz) && fs.existsSync(path.join(carpeta, "voz.wav"))) { try { const c = JSON.parse(fs.readFileSync(cacheVoz, "utf8")) as { huella: string; voz: ResultadoVoz }; if (c.huella === huellaVoz) { voz = c.voz; log("  [editorial] voz reutilizada de voz-cache.json (mismo guion y misma voz)"); } } catch { /* se vuelve a pedir */ } }
   if (!voz && d.voz.eleven) { try { voz = await vozEleven(tokens, habla, d.voz.eleven, carpeta); fs.writeFileSync(cacheVoz, JSON.stringify({ huella: huellaVoz, voz })); } catch (x) { obs.push("ElevenLabs falló: " + (x as Error).message); } }
-  if (!voz) { if (d.voz.permitirLocal === false) { errores.push("no hay voz disponible"); return r; } voz = await vozLocal(tokens, habla, carpeta); obs.push("voz local (System.Speech): ElevenLabs no estuvo disponible"); }
+  if (!voz && fs.existsSync(cacheVoz)) fs.rmSync(cacheVoz, { force: true });
+  if (!voz) { if (d.voz.permitirLocal === false) { errores.push("no hay voz disponible"); return r; } voz = await vozLocal(tokens, habla, carpeta); obs.push("voz local (System.Speech): no hubo una toma disponible del proveedor"); }
+  if (voz.motor.startsWith("Higgsfield")) {
+    r.ia = { generado: true, etiqueta: ETIQUETA_IA, usos: r.ia?.usos ?? [], creditos: Math.round(((r.ia?.creditos ?? 0) + (voz.creditos ?? 0)) * 10000) / 10000, omitidas: r.ia?.omitidas ?? [] };
+    guardar(carpeta, "metadatos-ia.json", r.ia);
+    if (!usaIA) {
+      usaIA = true;
+      r.textos = conEtiquetaIA(r.textos);
+      r.publicacion += "\n\n" + ETIQUETA_IA;
+      guardar(carpeta, "textos-redes.json", r.textos);
+      guardar(carpeta, "publicacion.txt", r.publicacion);
+    }
+  }
   const { palabras, ...vsinP } = voz; r.voz = vsinP; { const n = palabrasHabladas(plan.escenas.map(x => x.voz)), ritmo = n / voz.duracion; if (voz.duracion > DURACION_OBJETIVO_VOZ + 1) obs.push(`la voz dura ${voz.duracion.toFixed(1)} s (${n} palabras habladas, ${ritmo.toFixed(2)}/s): sobre el objetivo de 40-55 s; con esta voz el presupuesto es ~${Math.round(ritmo * DURACION_OBJETIVO_VOZ)} palabras`); } log(`  [editorial] voz ${voz.motor} · ${voz.duracion.toFixed(1)} s · ${palabras.length} palabras`);
   const pie = e.pie ?? (modo ? (usadas[0] ? `FUENTE: ${usadas[0].medio.toUpperCase()}` : modo === "juego" ? "JUEGO REAL · CORRE EN ESTE EQUIPO" : "PRUEBA LOCAL · EJEMPLO FICTICIO") : `FUENTE: ${(fuente.medio ?? "").toUpperCase()}${fuente.autor ? " · " + fuente.autor.toUpperCase() : ""}`), fecha = (fuente.fecha ?? "").slice(0, 10);
   const rotuloLab = r.medicion ? r.medicion.declaracion.split(" · ").slice(0, 3).join(" · ") : undefined;
-  const tl = armarTimeline(plan, canal, palabras, voz.duracion, { semilla, previa: d.previa, pie, fecha, rotuloLab }); obs.push(...tl.observaciones); r.datos = tl.datos;
+  const rotulosExternos = new Map<string, string>();
+  for (const fuente of extras) {
+    const tipo = fuente.tipoEvidencia === "prueba-terceros" ? "PRUEBA DE TERCEROS" : fuente.tipoEvidencia === "prueba-fabricante" ? "PRUEBA DEL FABRICANTE" : fuente.tipoEvidencia === "anuncio" ? "ANUNCIO" : undefined;
+    if (tipo) rotulosExternos.set(fuente.medio, tipo + " · " + fuente.medio.slice(0, 38));
+  }
+  const tl = armarTimeline(plan, canal, palabras, voz.duracion, { semilla, previa: d.previa, pie, fecha, rotuloLab, rotulosExternos }); obs.push(...tl.observaciones); r.datos = tl.datos;
   guardar(carpeta, "timeline.json", tl.datos); fs.writeFileSync(path.join(carpeta, "subtitulos.srt"), srt(tl.datos.captions), "utf8");
   const htmlFile = path.join(carpeta, `${e.plantillaId}.html`); fs.writeFileSync(htmlFile, armarHtml((() => { const capt: Record<string, Clip> = { ...(material?.clips ?? {}), ...(generados?.clips ?? {}) }; return Object.keys(capt).length ? { ...tl.datos, capturas: capt } : tl.datos; })(), d.mediaDir), "utf8"); r.html = htmlFile;
   if (d.renderVideo === false) { r.ok = true; guardar(carpeta, "observaciones.json", obs); return r; }

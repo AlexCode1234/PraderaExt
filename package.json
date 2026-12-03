@@ -2,7 +2,7 @@
   "name": "pradera",
   "displayName": "Pradera — bots 3D que automatizan",
   "description": "Una pradera 3D estilo anime dentro del IDE: perritos, gatos y robots ejecutan flujos por pasos (MCP, Excel, PDF, Word, web, correo, IA) por horario, carpeta, arrastre o a mano.",
-  "version": "0.37.20",
+  "version": "0.37.26",
   "publisher": "pradera",
   "icon": "media/icon.png",
   "license": "Apache-2.0",
@@ -261,11 +261,61 @@
           "minimum": 0,
           "description": "Tope DIARIO de gasto estimado de Higgsfield, en USD, por cuenta (se reinicia cada día y queda guardado en disco). Superado, la tarjeta no llama a la API y avisa."
         },
+        "pradera.llm.tarifas": {
+          "type": "array",
+          "default": [],
+          "description": "Tarifas opcionales en USD por millón de tokens para llamadas sin un importe del proveedor. Configura conexión, modelo y fecha de vigencia. Pradera muestra estos montos como estimados.",
+          "items": {
+            "type": "object",
+            "required": ["conexion", "modelo", "entradaUsdPorMillon", "salidaUsdPorMillon"],
+            "properties": {
+              "conexion": { "type": "string" },
+              "modelo": { "type": "string" },
+              "desde": { "type": "string", "description": "Fecha UTC de inicio de vigencia en formato AAAA-MM-DD." },
+              "entradaUsdPorMillon": { "type": "number", "minimum": 0 },
+              "salidaUsdPorMillon": { "type": "number", "minimum": 0 },
+              "lecturaCacheUsdPorMillon": { "type": "number", "minimum": 0 },
+              "escrituraCacheUsdPorMillon": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "pradera.llm.tarifasMedios": {
+          "type": "array",
+          "default": [],
+          "description": "Tarifa en USD por imagen o por carácter de voz para conectores que no devuelven el cobro. Se muestra como estimación.",
+          "items": {
+            "type": "object",
+            "required": ["conexion", "modelo", "unidad", "usdPorUnidad"],
+            "properties": {
+              "conexion": { "type": "string" },
+              "modelo": { "type": "string" },
+              "unidad": { "type": "string", "enum": ["imagen", "carácter"] },
+              "usdPorUnidad": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "pradera.higgsfield.vozMotor": {
+          "type": "string",
+          "enum": ["seed_audio", "elevenlabs", "seed_speech"],
+          "default": "seed_audio",
+          "description": "Motor de narración dentro de Higgsfield. Para un acento nativo selecciona una voz con la variante de español validada. El motor no determina el acento de la voz."
+        },
+        "pradera.higgsfield.vozId": {
+          "type": "string",
+          "default": "3c2b83c0-2e0a-5ae8-998a-a5fe71b7eccd",
+          "description": "ID de la voz editorial principal de Higgsfield. El ID se obtiene del catálogo de Higgsfield. Vacío omite Higgsfield y prueba ElevenLabs y la voz local."
+        },
+        "pradera.higgsfield.vozTipo": {
+          "type": "string",
+          "enum": ["preset", "element"],
+          "default": "preset",
+          "description": "Tipo de la voz: preset del catálogo o referencia de la cuenta (element)."
+        },
         "pradera.higgsfield.creditosPorCorrida": {
           "type": "number",
           "default": 8,
           "minimum": 0,
-          "description": "Tope de CRÉDITOS de Higgsfield (herramienta de terminal) por corrida: imágenes y clips generados con IA dentro de un video o por las tarjetas «Imagen generada» y «Clip generado». Antes de cada generación se mide el costo; si pasa el tope NO se genera, la corrida sigue sin ese material y queda dicho cuánto costaba y cuánto quedaba. 0 = nada se genera."
+          "description": "Tope de CRÉDITOS de Higgsfield (herramienta de terminal) por corrida: voces, imágenes y clips generados con IA dentro de un video o por las tarjetas «Imagen generada» y «Clip generado». Antes de cada generación se mide el costo; si pasa el tope NO se genera, la corrida sigue sin ese material y queda dicho cuánto costaba y cuánto quedaba. 0 = nada se genera."
         },
         "pradera.higgsfield.creditosPorDia": {
           "type": "number",

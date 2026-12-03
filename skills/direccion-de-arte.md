@@ -40,3 +40,11 @@ Si el Guionista pide algo que ninguna fila cubre, elige la más cercana y cuént
 4. **Material**: fondo malla, degradado o patrón; imágenes con la misma luz y paleta.
 5. **Prohibido**: logos, marcas, personas reales, texto en imagen, más de 7 palabras por pantalla.
 Entre videos de una serie cambia el tipo de recurso y la secuencia de formatos, no solo los textos: el motor compara la huella visual con los últimos 5 videos.
+
+## Titulares detrás de personajes
+Elige la composición por la idea del beat. Usa perfil y aire hacia la mirada para una presentación, espalda y titular de fondo para una entrada, dos figuras a lados opuestos para un contraste, o repetición de siluetas para un acento. En vertical revisa el cuadro a tamaño de teléfono: los trazos secundarios se pueden recortar, las palabras necesarias deben quedar completas. Si existe `capa3d`, compón fondo, titular tipográfico en el plano medio y personaje al frente. El arte generado queda libre de texto. Muestra una sola jerarquía principal y usa contraste de luminancia incluso cuando el personaje tapa una parte del titular.
+
+Revisado en Creepy Nuts × Mashle: [0:07, espalda y kanji de fondo](https://www.youtube.com/watch?v=mLW35YMzELE&t=7s), [0:20, personaje lateral y letras detrás](https://www.youtube.com/watch?v=mLW35YMzELE&t=20s), [0:38, pareja bilateral](https://www.youtube.com/watch?v=mLW35YMzELE&t=38s) y [0:51, perfil entre columnas](https://www.youtube.com/watch?v=mLW35YMzELE&t=51s). Usa estas estructuras con personajes y diseño propios.
+
+## Personajes persistentes
+Registra por separado la identidad versionada, el vestuario, la locación y los objetos. Prepara una lámina con retrato frontal neutro y cuerpo de frente y espalda a la misma escala. Omite los rasgos faciales de los cuerpos mediante encuadre o máscara para que el retrato gobierne la identidad. Conserva el retrato, las vistas de silueta y cada cambio de ropa como archivos separados. Para planos con giro o diálogo, añade una cara a tres cuartos y un perfil aprobados y usa una referencia individual por función. Genera primero el fotograma de cada escena y verifica cara, proporciones, peinado, ropa, manos y dirección de luz antes de animarlo.
