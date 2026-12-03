@@ -6,7 +6,7 @@ import { stat } from "node:fs/promises";
 import { Readable } from "node:stream";
 
 const API = "https://www.googleapis.com/youtube/v3/";
-const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const URL_TOKEN = "https://oauth2.googleapis.com/token";
 const SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
 type Cliente = { client_id: string; client_secret: string };
 type Conexion = { client: string; refreshToken?: string };
@@ -30,7 +30,7 @@ export function clienteYoutube(json: string): Cliente {
 }
 
 async function canjear(c: Cliente, campos: Record<string,string>, request: typeof fetch) {
-  const res = await request(TOKEN_URL, {
+  const res = await request(URL_TOKEN, {
     method:"POST", body:new URLSearchParams({...c,...campos}), redirect:"error", signal:AbortSignal.timeout(20_000),
   });
   const j = await res.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; error?: string };

@@ -102,7 +102,9 @@ export interface GoalVuelta {
   veredicto: GoalVeredicto; motivo?: string; evidencia?: string;
 }
 /** Algo que la IA necesita para seguir: un servidor MCP, una cuenta o conexión (nunca la llave), un dato. */
-export interface GoalNecesidad { tipo: "mcp" | "cuenta" | "conexion" | "dato"; name?: string; config?: Record<string, unknown>; servicio?: string; para?: string; pregunta?: string }
+export interface GoalNecesidad { tipo: "mcp" | "cuenta" | "conexion" | "dato"; name?: string; config?: Record<string, unknown>; servicio?: string; para?: string; pregunta?: string;
+  /** 0.37.19: lo que ya hay en el equipo y podría resolverlo (CLI + perfil, solo nombres): la persona elige una y el objetivo sigue sin crear nada. `texto` es la respuesta que recibe el bot. */
+  opciones?: Array<{ cli: string; perfil?: string; texto: string }> }
 /** Herramienta propia: una tarjeta de código JS que el objetivo creó. Solo `js` puede correr sin aprobar tarjeta (nivel «herramientas»). */
 /** Quién revisa el código que escribe el bot: la persona (por defecto) o un juez (otra llamada a una IA que la persona escoge). El juez nunca decide solo lo dudoso. */
 export type GoalRevisor = "humano" | "juez";
@@ -156,6 +158,8 @@ export interface Goal {
   sesiones?: Array<{ perfil: string; at: string; origen: "persona" | "nuevo" }>;   // perfiles que este objetivo puede usar
   dominiosVetados?: string[]; dominiosAprobados?: string[];
   decisiones?: GoalDecision[]; rebotes?: number;
+  /** 0.37.19: cuántas veces el chequeo «¿lo resuelve lo ya instalado?» devolvió al planificador un pedido de cuenta/conexión, por servicio (tope: después, pregunta a la persona). */
+  rebotesConexion?: Record<string, number>;
   modeloActivo?: GoalModeloRef & { por: "caida" | "atasco" }; respaldoIdx?: number; escaladas?: number; cambiosModelo?: GoalCambioModelo[];
   plantillaCreada?: { id: string; version: number };
   /** Al cumplirse: resumen corto del resultado y si el agente cree que es recurrente (solo recomendación). */
@@ -588,6 +592,8 @@ export interface FlowTemplate {
   id: string;
   name: string;
   version: number;
+  /** 0.37.11: una copia propia de un bot recuerda de qué plantilla (y versión) salió; así retomar y las actualizaciones por id la siguen. */
+  origen?: { id: string; version: number };
   description?: string;
   /** 0.23.1: clasificación del cajón «Plantillas» (opcional, texto corto). Si la persona la elige, manda sobre la que se deduce de las tarjetas; viaja al exportar. */
   categoria?: string; subcategoria?: string;
@@ -832,18 +838,18 @@ export type FromWebview =
   | { type: "publicacion:audio"; id:string; index:number }
   | { type: "publicaciones:listar" }
   | { type: "marcas:tablero"; /** Solo los bots de esta pradera; ausente = todas. */ pradera?: string }                                              // tablero por marca: pide el resumen de gasto y producción
-  | { type: "publicaciones:decidir"; id: string; aprobar: boolean; red?: import("./publicaciones").RedVideo }
+  | { type: "publicaciones:decidir"; id: string; aprobar: boolean; red?: import("./publicaciones").RedVideo; /** TikTok: la privacidad elegida en el selector; el anfitrión la valida contra creator_info y la guarda en el bot antes de enviar. */ privacidad?: string }
   | { type: "publicaciones:copiar"; id: string; campo: "ruta" | "texto" }
   | { type: "publicaciones:noPublicado"; id: string }
   | { type: "publicaciones:sePublico"; id: string }
   | { type: "publicaciones:eliminar"; ids: string[] }
-  | { type: "publicaciones:publicarEn"; id: string; red: import("./publicaciones").RedVideo }
-  | { type: "publicaciones:publicarTodos"; pasos: { id: string; red: import("./publicaciones").RedVideo; via: "aprobar" | "directo" | "cupo" }[]; /** Canales que la ficha dejó fuera, con su motivo: el resumen los informa como omitidos. */ fuera?: { red: import("./publicaciones").RedVideo; motivo: string }[]; /** La ficha ya pidió la confirmación DENTRO de la pantalla: el host no abre otro cuadro del IDE. */ confirmado?: boolean }
+  | { type: "publicaciones:publicarEn"; id: string; red: import("./publicaciones").RedVideo; privacidad?: string; /** 0.37.13 «Publicar de nuevo»: ya está publicada en esa red; crea un duplicado (el cuadro del IDE lo dice). */ duplicar?: boolean }
+  | { type: "publicaciones:publicarTodos"; privacidad?: string; pasos: { id: string; red: import("./publicaciones").RedVideo; via: "aprobar" | "directo" | "cupo" }[]; /** Canales que la ficha dejó fuera, con su motivo: el resumen los informa como omitidos. */ fuera?: { red: import("./publicaciones").RedVideo; motivo: string }[]; /** La ficha ya pidió la confirmación DENTRO de la pantalla: el host no abre otro cuadro del IDE. */ confirmado?: boolean }
   | { type: "publicaciones:rechazarPieza"; ids: string[] }
   /** La persona hizo algo en la ficha que no llega al host por otro camino (p. ej. canceló la confirmación): queda una línea en el registro `[publicaciones]`. */
   | { type: "publicaciones:rastro"; accion: string; detalle: string }
   /** Lote (selección múltiple de Publicaciones): UN cuadro del IDE y cada pieza por su camino de siempre. publicar: pasos de «publicar en todos» por pieza; rechazar: ids de cada pieza. */
-  | { type: "publicaciones:lote"; accion: "publicar"; piezas: { pasos: { id: string; red: import("./publicaciones").RedVideo; via: "aprobar" | "directo" | "cupo" }[]; fuera?: { red: import("./publicaciones").RedVideo; motivo: string }[] }[] }
+  | { type: "publicaciones:lote"; accion: "publicar"; piezas: { pasos: { id: string; red: import("./publicaciones").RedVideo; via: "aprobar" | "directo" | "cupo" }[]; fuera?: { red: import("./publicaciones").RedVideo; motivo: string }[]; /** 0.37.13: privacidad de TikTok respondida UNA vez en el lote (se valida y se guarda en el bot antes de enviar). */ privacidad?: string }[] }
   | { type: "publicaciones:lote"; accion: "rechazar"; piezas: string[][] }
   | { type: "publicaciones:devolverJuez"; ids: string[]; texto: string; /** persona/juez: devuelve la pieza; aceptar/editar/correr: decisiones de una pieza que agotó sus correcciones (o «Correr el bot ahora» del respaldo). */ origen: "persona" | "juez" | "aceptar" | "editar" | "correr" }
   | { type: "publicaciones:texto"; id: string; red: import("./publicaciones").RedVideo; texto: string }
@@ -915,7 +921,7 @@ export type FromWebview =
   | { type: "entrada:elegir"; id: string; nombre: string; modo: "carpeta" | "archivo" }   // 0.24.1: «Elegir…» de una entrada de carpeta o archivo: el IDE abre su diálogo y guarda la ruta en el bot
   | { type: "webhook:copy"; id: string; flow: string; what: "url" | "curl" }   // copia al portapapeles (el host arma el curl con el token)
   | { type: "webhook:token"; id: string }                                  // regenerar el token del webhook de un bot
-  | { type: "template:save"; template: FlowTemplate }                      // guardar desde el editor visual (el host valida)
+  | { type: "template:save"; template: FlowTemplate; botId?: string }                      // guardar desde el editor visual (el host valida)
   /** Probar desde el editor (sin guardar): corre el flujo hasta `upTo`; las tarjetas que escriben o envían se saltan. `botId` = usar las entradas de ese bot. */
   | { type: "template:test"; template: FlowTemplate; flow?: string; upTo?: string; botId?: string }
   | { type: "channels:save"; channels: ChannelsConfig }
@@ -990,5 +996,6 @@ export type FromWebview =
   | { type: "skills:open" }
   | { type: "agent:open"; prompt?: string; /** «Pedir un cambio» desde el bot: el chat se abre enfocado en esa plantilla de ese bot, con sugerencias. */ foco?: { botId: string; bot: string; plantillaId: string; plantilla: string; deFabrica: boolean; sugerencias: string[] } }
   | { type: "bot:plantillaPropia"; botId: string }
+  | { type: "bot:plantillaOriginal"; botId: string }
   | { type: "theme:set"; patch: Partial<ThemeConfig> }                      // el selector de la pradera cambia un ajuste `pradera.*`
   | { type: "import" } | { type: "export"; ids?: string[] };

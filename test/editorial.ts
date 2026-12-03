@@ -188,6 +188,7 @@ test("motor: el panel crece con cada elemento, muestra su marco con etiqueta has
   const js = fs.readFileSync(path.join(media, "editorial", "motor.js"), "utf8"), vis = fs.readFileSync(path.join(media, "editorial", "visuales.js"), "utf8");
   assert.match(js, /function altoPanel\(sc, t, box\)/); assert.match(js, /function etiquetaEspera\(/); assert.match(js, /ry = 1656/); assert.match(js, /ww \* \(isEn \? 1\.1 : 1\)/);
   assert.match(vis, /V\["codigo"\] = \{\s+tardio: true/); assert.match(vis, /rhs: function \(p, w, E\)/);
+  assert.doesNotMatch(js, /function gestos\(|g\.arc\(f\.x, f\.y, 40 \+ 360/, "0.37.12: ningún anillo de sub-golpe se dibuja (se veía como un pulso circular pestañeante)");
 });
 
 test("presupuesto a la velocidad medida de la voz: una voz lenta recibe menos palabras para entrar en el mismo tiempo", () => {

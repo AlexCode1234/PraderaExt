@@ -3,6 +3,8 @@
   "id": "codigo-arcade-un-minuto",
   "name": "Código Arcade · Videojuegos en un minuto",
   "version": 2,
+  "categoria": "Video",
+  "subcategoria": "Desde una idea",
   "description": "Videojuegos hechos con código, paso a paso y en un minuto. Parte de una IDEA de minijuego (lista editable, sin RSS ni noticias): el modelo escribe el juego en HTML + canvas, el host lo corre sin cabeza de forma determinista y captura el juego funcionando; el video muestra el juego corriendo, la idea en una frase, 3-4 pasos con su código REAL y el efecto visible de cada uno, el juego completo y un reto. Nace sin cuentas y por revisión.",
   "vars": {
     "TONO": {
@@ -215,7 +217,7 @@
     },
     "VOZ_HOMURA": {
       "default": "",
-      "tipo": "texto",
+      "tipo": "voz", "de": "VOZ",
       "grupo": "Audio",
       "description": "Voz de ElevenLabs para la narración editorial: pega aquí el id de tu voz. Vacía = la voz de la conexión o la local."
     },

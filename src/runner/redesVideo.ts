@@ -342,7 +342,7 @@ async function tiktokPublicar(fields: Record<string, string>, token: string, p: 
 
   const creator = await tiktokCreator(token, request, fields);
   const privacy = text(p.privacy_level || p.privacidad);
-  if (!privacy) throw new Error("Elige explícitamente una opción de privacidad devuelta por TikTok.");
+  if (!privacy) throw new Error("Falta elegir quién puede ver el video en TikTok: elige una de las opciones que devuelve TikTok para tu cuenta.");
   if (!creator.privacy_level_options.includes(privacy)) throw new Error("La opción de privacidad ya no está disponible para esta cuenta TikTok; vuelve a consultar creator_info.");
   const allowComments = choiceFlag(p.comments_enabled ?? p.comentarios, "comentarios");
   const allowDuet = choiceFlag(p.duet_enabled ?? p.duetos, "Duet");

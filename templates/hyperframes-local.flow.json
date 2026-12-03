@@ -3,11 +3,13 @@
   "id": "hyperframes-render-local",
   "name": "Render local de HyperFrames",
   "version": 1,
+  "categoria": "Video",
+  "subcategoria": "Render local",
   "description": "Revisa una composición HTML de HyperFrames y renderiza su MP4 desde una CLI local.",
   "vars": {
-    "HF_CLI": { "description": "Ruta absoluta a hyperframes.mjs de la instalación local", "required": true },
-    "HF_PROYECTO": { "description": "Carpeta de la composición con index.html", "required": true },
-    "HF_SALIDA": { "description": "Ruta absoluta del MP4 de salida", "required": true }
+    "HF_CLI": { "tipo": "archivo", "etiqueta": "Programa de HyperFrames", "description": "Ruta absoluta a hyperframes.mjs de la instalación local", "required": true },
+    "HF_PROYECTO": { "tipo": "carpeta", "etiqueta": "Carpeta de la composición", "description": "Carpeta de la composición con index.html", "required": true },
+    "HF_SALIDA": { "tipo": "archivo", "etiqueta": "MP4 de salida", "description": "Ruta absoluta del MP4 de salida", "required": true }
   },
   "steps": [
     { "id": "manual", "title": "Renderizar una composición", "kind": "trigger", "trigger": "manual" },

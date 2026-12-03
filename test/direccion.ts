@@ -9,7 +9,7 @@ import * as fss from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
-import { validateFlow, buildContract } from "../src/agent/contract";
+import { validateFlow, buildContract, MODULE_CATALOG } from "../src/agent/contract";
 import { CARDS, VIDEO_FORMATOS } from "../src/catalog";
 import { Connections } from "../src/runner/llm";
 import { catalogo, validarGuion, compilarGuion, fuentesDe, guionDeFormato, type Guion } from "../src/runner/guion";
@@ -252,6 +252,10 @@ export async function direccionParte1Director(ok: Ok, eq: Eq, tmp: string, root:
     ok("dos temas distintos dan paletas, ritmos y formatos distintos (la dirección NO es constante)", new Set([key(a), key(b), key(c)]).size === 3 && new Set([a, b, c].map(x => x.guion.direccion?.paleta?.fondo)).size === 3 && new Set([a, b, c].map(x => x.guion.direccion?.ritmo)).size === 3, [a, b, c].map(key).join("\n"));
     ok("el objetivo manda el ritmo (vender = rápido, explicar = calmo) y la misma entrada da la misma dirección (semilla)", b.guion.direccion?.ritmo === "rapido" && c.guion.direccion?.ritmo === "calmo" && key(a) === key(direccionSegura({ tema: "Resultados trimestrales de una startup de logística. Subió el 12%. Hay un récord de entregas.", objetivo: "informar" }, cat)));
     ok("toda dirección segura cumple el contraste (texto ≥ 4,5:1)", [a, b, c].every(x => PD.contraste(x.guion.direccion!.paleta!.texto, x.guion.direccion!.paleta!.fondo) >= 4.5));
+    // 0.37.17: la estructura del respaldo sale del objetivo/tema (no es un molde) y el respaldo se declara como tal para que el juez lo devuelva
+    ok("el respaldo varía de estructura por objetivo (informar = lámina, vender = dividida, explicar = terminal) y no es un molde único", [a, b, c].map(x => x.guion.escenas[1].formato).join(",") === "lamina,dividida,terminal");
+    const caida = await dirigir({ tema: "Una noticia cualquiera. Tiene un dato. Y otro más." }, async () => { throw new Error("sin red"); }, { cat });
+    ok("si el director falla, el respaldo queda declarado (segura = true y aviso «RESPALDO, no es el camino normal»)", caida.segura === true && caida.avisos.some(x => /RESPALDO, no es el camino normal/.test(x)));
   }
   // el catálogo del prompt sale del código
   {
@@ -428,7 +432,7 @@ async function direccionParte3Render(ok: Ok, eq: Eq, tmp: string, root: string, 
     const c = compilarGuion(v.guion!, { cat }), fr = c.escenas[0].frases!;
     ok("subtítulo en caja: 2 a 4 palabras por vez, el adelanto de 200 ms se normaliza a 0,2 s y la palabra marcada con *asteriscos* es la clave", c.subtitulos.adelanto === 0.2 && fr.length >= 3 && fr.every(f => f.texto.split(" ").length <= 4 && f.texto.split(" ").length >= 1) && fr.some(f => f.clave !== undefined && f.texto.split(" ")[f.clave].toLowerCase() === "todo"), JSON.stringify(fr.map(f => [f.texto, f.clave])));
   }
-  ok("el catálogo del contrato y la tarjeta de video conocen los formatos nuevos y la hoja de contacto", ["lamina", "dividida", "comparador", "terminal", "contador", "progreso", "tabla-barras", "tira-film", "tarjeta-codigo", "ventana-app", "paisaje"].every(f => VIDEO_FORMATOS.some(x => x[0] === f)) && !!CARDS.find(c => c.kind === "video")!.fields.find(f => f.key === "hoja") && !!CARDS.find(c => c.kind === "director" && c.op === "revisar") && /hoja:"si"/.test(buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] })) && /Dirección de video/.test(buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] })));
+  ok("el catálogo del contrato y la tarjeta de video conocen los formatos nuevos y la hoja de contacto", ["lamina", "dividida", "comparador", "terminal", "contador", "progreso", "tabla-barras", "tira-film", "tarjeta-codigo", "ventana-app", "paisaje"].every(f => VIDEO_FORMATOS.some(x => x[0] === f)) && !!CARDS.find(c => c.kind === "video")!.fields.find(f => f.key === "hoja") && !!CARDS.find(c => c.kind === "director" && c.op === "revisar") && /hoja:"si"/.test(MODULE_CATALOG) && /Dirección de video/.test(MODULE_CATALOG) && /catalogo_de_tarjetas/.test(buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] })));
   {
     const vf = (s: Record<string, unknown>) => validateFlow({ schema: "pradera.flow/1", id: "x", name: "X", version: 1, steps: [{ id: "t", kind: "trigger", title: "t", trigger: "manual" }, { id: "s", kind: "director", title: "d", ...s }] } as never);
     ok("contrato: la tarjeta Director en modo «revisar» exige el plan y las métricas", /le faltan el plan/.test(vf({ op: "revisar" }) ?? "") && vf({ op: "revisar", plan: "{{steps.dir}}", metricas: "{{steps.videoHoja}}" }) === null);

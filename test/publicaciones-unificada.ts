@@ -75,7 +75,7 @@ test("ficha: el canal de la cola dice «Espera tu aprobación · cupo», su text
   assert.match(html, /<textarea id="pubCanal-ig-linkedin-txt" rows="4" maxlength="5000" data-crece>Texto para LinkedIn<\/textarea>/);
   assert.match(html, /data-cad-descartar="c2">No publicar en LinkedIn/);
   assert.match(html, /data-pub-en="tt" data-red="linkedin"[^>]*>Publicar ahora en LinkedIn/, "sin esperar el cupo, por el envío de la ficha (consume su lugar en la cola)");
-  assert.match(html, /Aceptar y publicar en todos los canales \(2\)/); assert.match(html, /Sale en TikTok\. LinkedIn queda aprobada para su cupo 20:30\./);
+  assert.match(html, />Publicar en 2 canales</); assert.match(html, /Sale en TikTok\. LinkedIn queda aprobada para su cupo 20:30\./);
   // «Rechazar» deja sin publicar la revisión pendiente Y lo que espera en la cola
   assert.match(html, /data-pub-reject-ficha="tt cupo:c2">Rechazar/);
   // lo publicado: qué salió, cuándo, quién y con qué texto
@@ -87,7 +87,7 @@ test("ficha: el canal de la cola dice «Espera tu aprobación · cupo», su text
   const [ff] = agruparPublicaciones(unificarPublicaciones([], [cola({ estado: "fallida", motivo: "La API devolvió 500" })]));
   assert.equal(planPublicarTodos(canalesDeFicha(ff)).fuera[0].red, "linkedin");
   assert.match(fichaHtml(ff), /data-cad-reencolar="c1">Revisé la red: volver a la cola/);
-  assert.doesNotMatch(fichaHtml(ff), /data-pub-del-ficha/, "lo de la cola se rechaza, no se elimina de la bandeja");
+  assert.match(fichaHtml(ff), /data-pub-del-ficha="[^"]*"[^>]*>Eliminar<\/button>/, "0.37.10: lo de la cola también se elimina de Publicaciones (el anfitrión retira su entrada)");
 });
 
 test("ficha: cuatro acciones, observaciones del juez visibles con «vuelta N de 4» y «sin revisión visual» destacado", () => {

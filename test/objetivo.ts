@@ -612,6 +612,13 @@ export async function objetivoTests(ok: Ok, eq: Eq, tmp: string, _root: string) 
       const m = jmundo([seguir(CODIGO("return 7;", {}, "A")), seguir(CODIGO("return 7;", {}, "B")), seguir(CODIGO("return 8;", {}, "C")), cumplido()], () => OK);
       const g = await m.go();
       eq("la aprobación está atada a la huella: el mismo código no se vuelve a revisar; cambiar un carácter vuelve a revisión", [g.estado, m.recs.length, m.jprompts.length, /return 8;/.test(m.jprompts[1]), m.approved.size], ["cumplido", 3, 2, true, 2]);
+      // 0.37.16: la misma comprobación con flujos realmente distintos (A y B de arriba solo se distinguen por el título y la guarda de «repetido» no corre el segundo): lo que se mide es la aprobación por huella
+      {
+        const con = (pre: string, code: string, title: string) => F([{ id: "p" + pre, kind: "logic", title: "Preparar " + pre, op: "set", value: pre, saveAs: "p" + pre }, { id: "s1", kind: "code", title, lang: "js", code, saveAs: "n" }], "Con código " + pre);
+        const m3 = jmundo([seguir(con("a", "return 7;", "A")), seguir(con("b", "return 7;", "B")), seguir(con("c", "return 8;", "C")), cumplido()], () => OK);
+        const g3 = await m3.go();
+        eq("aprobación por huella con flujos distintos: el mismo código no se vuelve a revisar; cambiar un carácter vuelve a revisión", [g3.estado, m3.recs.length, m3.jprompts.length, /return 8;/.test(m3.jprompts[1]), m3.approved.size], ["cumplido", 3, 2, true, 2]);
+      }
     }
     {
       const m = jmundo([seguir(CODIGO("return 1;")), seguir(CODIGO("return 2;")), seguir(CODIGO("return 3;")), cumplido()], () => J("rechazar", { motivo: "no me convence" }));
@@ -623,7 +630,7 @@ export async function objetivoTests(ok: Ok, eq: Eq, tmp: string, _root: string) 
     }
     {
       const id = idHerramienta(JS);
-      const m: ReturnType<typeof mundo> = jmundo([seguir(CODIGO(JS, {}, "A")), () => { m.revoked.add(id); m.approved.clear(); return seguir(CODIGO(JS, {}, "B")); }, cumplido()], () => OK);
+      const m: ReturnType<typeof mundo> = jmundo([seguir(CODIGO(JS, {}, "A")), () => { m.revoked.add(id); m.approved.clear(); return seguir(F([{ id: "s0", kind: "logic", title: "Preparar", op: "set", value: "x", saveAs: "z" }, { id: "s1", kind: "code", title: "B", lang: "js", code: JS, saveAs: "n" }], "Con código B")); }, cumplido()], () => OK);
       const g = await m.go();
       eq("revocada una herramienta aprobada por el juez: esa huella NO vuelve al juez, va directo a la persona", [esperaCodigo(g), m.jprompts.length, g.herramientas?.[0].revocada, g.revisiones?.map(r => [r.quien, r.veredicto])], [["esperando", "codigo"], 1, true, [["juez", "aprobar"], ["juez", "omitido"]]]);
     }

@@ -11,7 +11,7 @@ import { ocrMode, ocrImage, ocrPdf, fillPdfWithOcr, closeOcr, OCR_LANGS } from "
 import { runPdf, type ModuleEnv } from "../src/runner/modules";
 import { runKb, type KbEnv, type KbDoc, type IngestResult } from "../src/runner/kb";
 import { Databases } from "../src/runner/db";
-import { validateFlow, buildContract } from "../src/agent/contract";
+import { validateFlow, buildContract, MODULE_CATALOG, catalogoTarjeta } from "../src/agent/contract";
 import { loadSkills } from "../src/agent/skills";
 import { CARDS } from "../src/catalog";
 
@@ -35,7 +35,7 @@ export async function ocrTests(ok: Ok, eq: Eq, tmp: string, root: string) {
   const vf = (step: Record<string, unknown>) => validateFlow({ schema: "pradera.flow/1", id: "x", name: "X", version: 1, steps: [{ id: "t", kind: "trigger", title: "t", trigger: "manual" }, { id: "s", title: "s", ...step }] });
   eq("contrato: ocr válido pasa; valor raro se rechaza con el campo en el mensaje", [vf({ kind: "pdf", op: "extract", path: "a.pdf", ocr: "never" }), vf({ kind: "kb", op: "read", path: "a.png", ocr: "always" }), /"ocr" de s debe ser auto, never o always/.test(vf({ kind: "pdf", op: "extract", path: "a.pdf", ocr: "tal vez" }) ?? ""), /"ocr" de s/.test(vf({ kind: "kb", op: "ingest", path: "~/d", ocr: "x" }) ?? "")], [null, null, true, true]);
   const contract = buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] });
-  ok("contrato del agente explica el OCR", /ocr\?:"auto"\|"never"\|"always"/.test(contract) && /OCR/.test(contract));
+  ok("contrato del agente explica el OCR", /ocr\?:"auto"\|"never"\|"always"/.test(MODULE_CATALOG) && /OCR/.test(MODULE_CATALOG) && /never/.test(catalogoTarjeta("pdf")));
   const skills = await loadSkills(path.join(root, "skills"), path.join(tmp, "no-existe-skills"));
   eq("skills: conocimiento y documentos hablan del OCR", ["conocimiento", "documentos"].map(id => /OCR/.test(skills.find(s => s.id === id)?.body ?? "")), [true, true]);
 

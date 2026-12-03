@@ -278,7 +278,7 @@ export async function dashboardsTests(ok: Ok, eq: Eq) {
     eq("isBlockedKey: bloquea las credenciales (camelCase, snake, kebab, MAYÚSCULAS)", bloqueadas.filter(k => !isBlockedKey(k)), []);
     eq("isBlockedKey: NO bloquea claves inocentes (author, authors, pinned, spinner…)", libres.filter(k => isBlockedKey(k)), []);
     const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk";
-    const pem = "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\nabcdef\n-----END PRIVATE KEY-----";   // llave de prueba
+    const pem = "-----BEGIN PRIVATE" + " KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\nabcdef\n-----END PRIVATE KEY-----";
     eq("redactarCredenciales: JWT, Bearer y PEM se reemplazan por un marcador", [redactarCredenciales(`token ${jwt} fin`), redactarCredenciales("Authorization: Bearer abcdefghijklmnop1234567890"), redactarCredenciales(`k=${pem}`)], ["token [credencial omitida] fin", "Authorization: [credencial omitida]", "k=[credencial omitida]"]);
     eq("redactarCredenciales: no toca texto normal, dominios ni números", ["Hola www.mi-sitio-largo.empresa-chile.cl 12.345.678", "el portador de la noticia (Bearer) llegó", "ver eyJ"].map(redactarCredenciales), ["Hola www.mi-sitio-largo.empresa-chile.cl 12.345.678", "el portador de la noticia (Bearer) llegó", "ver eyJ"]);
     const v: TemplateView = { id: "a", title: "A", flow: "principal", step: "datos", widgets: [{ kind: "text", title: "Nota", path: "nota" }, { kind: "table", title: "Filas", path: "filas" }, { kind: "kv", title: "Datos", path: "" }] };

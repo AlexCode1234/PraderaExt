@@ -6,7 +6,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { conEditor } from "./editor";
-import { armarItems, filtrar, FILTROS, type Filtro } from "../webview/plantillas";
+import { armarItems, filtrar, FILTROS, modoDe, type Filtro } from "../webview/plantillas";
 import type { FlowTemplate } from "../src/types";
 
 type Ok = (name: string, cond: unknown, extra?: string) => void;
@@ -120,7 +120,7 @@ export async function plantillasCajonTests(ok: Ok, eq: Eq, _tmp: string, root: s
     // etiquetas «Dirigida por IA» / «Formato fijo» (0.23.3)
     await mandar(treinta5); await abrir();
     const etiquetas = await ev<{ dir: number; fija: number; total: number }>(`({ dir: document.querySelectorAll("#tLista .tr-modo.m-dirigida").length, fija: document.querySelectorAll("#tLista .tr-modo.m-fija").length, total: document.querySelectorAll("#tLista details.tcard").length })`);
-    ok(`cada plantilla de video muestra su etiqueta (${etiquetas.dir} «Dirigida por IA», ${etiquetas.fija} «Formato fijo»)`, etiquetas.dir >= 3 && etiquetas.fija >= 8, JSON.stringify(etiquetas));
+    ok(`cada plantilla de video muestra su etiqueta (${etiquetas.dir} «Dirigida por IA», ${etiquetas.fija} «Formato fijo»)`, etiquetas.dir >= 1 && etiquetas.fija >= 1 && etiquetas.dir === treinta5.filter(t => modoDe(t) === "dirigida").length && etiquetas.fija === treinta5.filter(t => modoDe(t) === "fija").length, JSON.stringify(etiquetas));
     ok("hay una línea que explica la diferencia y el filtro por etiqueta", await ev<boolean>(`/Dirigida por IA.*Formato fijo/.test(document.querySelector("#drawer .tmodo").textContent) && !!document.querySelector("[data-filtro='dirigida']") && !!document.querySelector("[data-filtro='fija']")`));
     await click("[data-filtro='dirigida']");
     ok("filtrar «Dirigida por IA» deja solo esas", await ev<boolean>(`(() => { const t = [...document.querySelectorAll("#tLista details.tcard")]; return t.length >= 3 && t.every(d => !!d.querySelector(".tr-modo.m-dirigida")); })()`));
@@ -143,7 +143,7 @@ export async function plantillasCajonTests(ok: Ok, eq: Eq, _tmp: string, root: s
     await ev(`document.querySelector("#panel .back")?.click()`); await sleep(150);
     // viewport bajo (la causa de layout): el cuerpo del cajón no se aplasta a 0
     await mandar(treinta5); await c.page.setViewport({ width: 900, height: 420 }); await sleep(250); await abrir(); v = await visible();
-    ok(`viewport de 420 px de alto: el cuerpo del cajón conserva altura útil (${v.alto} px) y se ven encabezados`, v.alto >= 120 && v.encabezados >= 1, JSON.stringify(v));
+    ok(`viewport de 420 px de alto: el cuerpo del cajón conserva altura útil (${v.alto} px) y se ven encabezados`, v.alto >= 120 && v.encabezados >= 1, JSON.stringify({ ...v, scroll: await ev(`document.querySelector("#drawer .dbody").scrollTop`), alturaLista: await ev(`document.querySelector("#tLista").getBoundingClientRect().height`), hijos: await ev(`document.querySelector("#tLista").children.length`), cuerpo: await ev(`JSON.stringify(document.querySelector("#drawer .dbody").getBoundingClientRect())`) }));
     await c.page.setViewport({ width: 1400, height: 900 });
     void nombres;
   });

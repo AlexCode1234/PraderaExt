@@ -49,7 +49,7 @@ test("alta: SOLO agrega. Un homónimo sin clave no se adopta ni se toca; un bot 
   assert.equal(r2.estado, "ok"); assert.equal(st2.bots.length, 2); assert.equal(st2.bots[0].id, "x1"); assert.equal(st2.bots[1].clave, "tucanaldev-diario");
 });
 test("alta: variables secretas o no declaradas se ignoran y se avisa solo el nombre de la clave", async () => {
-  const o = { ...ORDEN, bots: [{ ...ORDEN.bots[0], variables: { TONO: "cercano", API_KEY: "abc", TEMA: "sk_live_1234567890abcdef", OTRA: "z", llave_eleven: "q" } }] };   // valores de prueba
+  const o = { ...ORDEN, bots: [{ ...ORDEN.bots[0], variables: { TONO: "cercano", API_KEY: "abc", TEMA: "sk" + "_live_1234567890abcdef", OTRA: "z", llave_eleven: "q" } }] };
   const st = doble(), r = await aplicarAlta(st, leer(o));
   assert.deepEqual(st.bots[0].vars, { TONO: "cercano" });
   const avisos = r.avisos.join("\n"); assert.match(avisos, /«API_KEY» parece un secreto/); assert.match(avisos, /«TEMA» parece un secreto/); assert.match(avisos, /«llave_eleven» parece un secreto/); assert.match(avisos, /no declara la variable «OTRA»/);

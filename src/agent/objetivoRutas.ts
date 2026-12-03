@@ -5,7 +5,7 @@
  *  - navegador: qué perfiles y dominios usa un flujo, y si la persona los permitió;
  *  - avance visible y paso de un objetivo cumplido a plantilla reutilizable.
  */
-import type { AlCumplir, Bot, FlowTemplate, Goal, GoalCamino, GoalDecision, GoalModeloRef, GoalModoFlujo, GoalPlantillaModo, GoalPersona, GoalPoliticas, RegistroCumplido } from "../types";
+import type { AlCumplir, Bot, FlowTemplate, Goal, GoalCamino, GoalNecesidad, GoalDecision, GoalModeloRef, GoalModoFlujo, GoalPlantillaModo, GoalPersona, GoalPoliticas, RegistroCumplido } from "../types";
 import { flowsOf } from "../types";
 import { dominiosDe, selectores } from "../runner/navegadorReglas";
 import { hostCalza } from "../variablesGlobales";
@@ -15,6 +15,14 @@ const MAX_LISTA_CAMINOS = 30, MAX_DECISIONES = 30, MAX_CAMBIOS = 20;
 export const PREFIJO_BORRADOR = "objetivo-";
 /** Plantilla de trabajo de un objetivo: no es una plantilla reutilizable hasta que la persona (o «al cumplir») la convierte en una. */
 export const esBorradorObjetivo = (id: unknown) => String(id ?? "").startsWith(PREFIJO_BORRADOR);
+
+/** El «para qué» de un pedido de cuenta/conexión sin espacios de más ni puntuación final: así el texto no sale con «..» ni «.)». */
+export const limpiarPara = (t: string | undefined) => (t ?? "").replace(/\s+/g, " ").trim().replace(/[\s.;,:]+$/, "");
+/** El motivo de una espera de cuenta/conexión, escrito UNA vez. */
+export function textoCuenta(n: Pick<GoalNecesidad, "tipo" | "servicio" | "para">, quien = "La IA necesita"): string {
+  const para = limpiarPara(n.para);
+  return `${quien} ${n.tipo === "conexion" ? "una conexión" : "una cuenta"} de ${n.servicio ?? "un servicio"}${para ? " (" + para + ")" : ""}.`;
+}
 
 const txt = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const refs = (v: unknown): GoalModeloRef[] => {

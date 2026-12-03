@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { estadoDeRed, NOMBRES_REDES_VIDEO, type PublicacionVista } from "../src/publicaciones";
 import { canalListo, canalesListos, nombreDeCanal, aConexionRed } from "../src/canalListo";
 import { agruparPublicaciones, enlacePublicacion, filtrarFichas, estadoFicha, canalesPublicados, fallasDelJuez } from "../webview/fichaPublicacion";
-import { fichaHtml, canalesDeFicha, planPublicarTodos, filaHtml, TANDA_LISTA } from "../webview/publicaciones";
+import { fichaHtml, canalesDeFicha, planPublicarTodos, opcionesDePublicar, pasosElegidos, filaHtml, TANDA_LISTA } from "../webview/publicaciones";
 
 const hash = "c".repeat(64);
 function registro(id:string, campos:Partial<PublicacionVista> = {}): PublicacionVista {
@@ -83,13 +83,15 @@ test("cada ficha muestra un logo por canal con su estado y deja publicar a mano 
   assert.deepEqual(logos(html).map(x=>x[0]),["linkedin","instagram","tiktok","youtube","threads","facebook"]);
   assert.deepEqual(logos(html)[0],["linkedin","LinkedIn: Publicada"]);
   assert.equal((html.match(/<svg class="pub-logo pub-logo-/g)??[]).length,6);
-  assert.doesNotMatch(html,/data-pub-en="[^"]*" data-red="linkedin"/);          // ya publicada: se ve el enlace, no el botón
+  assert.doesNotMatch(html,/data-pub-en="[^"]*" data-red="linkedin"(?! data-duplicar)/);          // ya publicada: se ve el enlace, no el botón de publicar…
+  assert.match(panel(html,"linkedin"),/data-pub-en="[^"]*" data-red="linkedin" data-duplicar[^>]*>Publicar de nuevo en LinkedIn…[^]*?Crea un duplicado/);   // …0.37.13: solo «Publicar de nuevo», avisando el duplicado
   assert.match(panel(html,"linkedin"),/href="https:\/\/example.test\/li"[^]*?Ver publicación/);
   assert.match(panel(html,"instagram"),/data-pub-approve="ig"[^>]*>Aprobar y publicar en Instagram/);   // en revisión: se aprueba ahí mismo
   assert.doesNotMatch(panel(html,"instagram"),/data-pub-en=/);
   assert.match(panel(html,"tiktok"),/data-pub-en="ig" data-red="tiktok"/);         // sin dato de conexión: el bloqueo legado deja reintentar…
-  assert.match(panel(html,"tiktok"),/data-pub-conexiones[^]*?Configurar conexión/);  // …y llevar a configurarla
-  assert.match(panel(html,"youtube"),/<button class="btn" disabled aria-describedby="pubRed-li-youtube">Publicar en YouTube/);      // apagada
+  assert.match(panel(html,"tiktok"),/data-pub-conexiones="tiktok">Conectar TikTok/);  // …y llevar a conectarla (0.37.13: es una pregunta, no un fallo)
+  assert.match(panel(html,"youtube"),/data-pub-destino="youtube" data-encender="1"[^>]*>Encender YouTube para este bot/);      // 0.37.13: apagada → se enciende ahí mismo (nunca un botón apagado sin salida)
+  assert.doesNotMatch(panel(html,"youtube"),/<button[^>]*disabled/);
   assert.match(html,/YouTube está apagada para este bot/);
   assert.match(panel(html,"threads"),/data-pub-en="ig" data-red="threads"/);
   assert.match(panel(html,"facebook"),/class="btn pri" data-pub-en="ig" data-red="facebook" aria-label="Publicar en Facebook">Publicar en Facebook</);
@@ -103,7 +105,7 @@ test("los logos usan la marca de lo eliminado y no ofrecen publicar mientras la 
   assert.match(sinMarca,/data-pub-en="a" data-red="facebook"/);
   const conMarca = fichaHtml(agruparPublicaciones([registro("a",{red:"Instagram",estado:"rechazada"})])[0],{marcas:[{botId:"can",red:"Facebook",hashes:[hash]}]});
   assert.match(conMarca,/Publicada \(registro eliminado\)/);
-  assert.doesNotMatch(conMarca,/data-pub-en="a" data-red="facebook"/);
+  assert.doesNotMatch(conMarca,/data-pub-en="a" data-red="facebook"(?! data-duplicar)/);   // 0.37.13: solo «Publicar de nuevo» (avisa el duplicado)
   assert.match(conMarca,/data-pub-en="a" data-red="threads"/);
   const otroBot = fichaHtml(agruparPublicaciones([li])[0],{marcas:[{botId:"otro",red:"facebook",hashes:[hash]}]});
   assert.match(otroBot,/data-pub-en="li" data-red="facebook"/);
@@ -121,17 +123,17 @@ test("eliminar: botón por registro y por pieza; sin él donde el envío es inci
   assert.match(html,/data-pub-del="li"/);
   assert.match(html,/data-pub-del="ig"/);
   assert.match(html,/data-pub-del-ficha="(?:li ig|ig li)"/);
-  assert.match(html,/aria-label="Eliminar la pieza «Qué pasa si el líder no responde» con todos sus registros"/);
+  assert.match(html,/aria-label="Eliminar la pieza «Qué pasa si el líder no responde» de Publicaciones"/);
   const error = registro("er",{red:"Threads",estado:"error",motivo:"No sé si salió"});
   const bloqueada = fichaHtml(agruparPublicaciones([li,error])[0]);
   assert.match(bloqueada,/data-pub-del="li"/);
-  assert.doesNotMatch(bloqueada,/data-pub-del="er"/);
-  assert.doesNotMatch(bloqueada,/data-pub-del-ficha/);
-  assert.match(bloqueada,/No se puede eliminar la pieza todavía: No sé si esta publicación llegó a salir/);
+  assert.match(bloqueada,/data-pub-del="er"/);                  // 0.37.10: el resultado incierto también se elimina
+  assert.match(bloqueada,/data-pub-del-ficha="(?:li er|er li)"/);
+  assert.doesNotMatch(bloqueada,/No se puede eliminar/);
   assert.match(panel(bloqueada,"threads"),/data-pub-not-sent="er"/);   // el camino para poder eliminarla sigue ahí, en su canal
   assert.doesNotMatch(panel(bloqueada,"threads"),/data-pub-en=/);     // incierto: no se reenvía hasta resolverlo
   const incompleta = fichaHtml(agruparPublicaciones([registro("in",{red:"YouTube",estado:"incompleta",retomable:true})])[0]);
-  assert.doesNotMatch(incompleta,/data-pub-del=/);
+  assert.match(incompleta,/data-pub-del="in"/);
   const pendiente = fichaHtml(agruparPublicaciones([registro("pe",{red:"LinkedIn",estado:"pendiente",retomable:true})])[0]);
   assert.match(pendiente,/data-pub-del="pe"/);
 });
@@ -165,13 +167,14 @@ test("estado en vivo: un «sin-conexion» viejo con la cuenta lista hoy = canal 
   const f = agruparPublicaciones([ig,viejo])[0];
   const lista = { estado:"lista" as const, cuenta:"TuCanal · @tucanal" };
   const html = fichaHtml(f,{conexiones:{tiktok:lista}});
-  assert.deepEqual(logos(html).find(x=>x[0]==="tiktok"),["tiktok","TikTok: Listo para publicar"]);
+  assert.deepEqual(logos(html).find(x=>x[0]==="tiktok"),["tiktok","TikTok: Listo para publicar. Cuenta: TuCanal · @tucanal"]);   // 0.37.13: la cuenta de destino también en el nombre accesible
   assert.match(panel(html,"tiktok"),/data-pub-en="ig" data-red="tiktok"/);
   assert.doesNotMatch(panel(html,"tiktok"),/Falta conexión|Configurar conexión/);
   assert.match(panel(html,"tiktok"),/Sale por TuCanal · @tucanal/);
   // si HOY de verdad falta, se dice (con el motivo de hoy) y se ofrece configurarla
   const falta = fichaHtml(f,{conexiones:{tiktok:{estado:"falta",motivo:"La cuenta «HT» de TikTok no está lista: autorízala en Conexiones."}}});
-  assert.match(panel(falta,"tiktok"),/no está lista: autorízala en Conexiones[^]*?Configurar conexión/);
+  assert.match(panel(falta,"tiktok"),/no está lista: autorízala en Conexiones[^]*?Conectar TikTok/);
+  assert.match(panel(falta,"tiktok"),/class="pub-pregunta"[^]*Falta conectar la cuenta de TikTok/);   // 0.37.13: es una pregunta (conectar), no un fallo rojo
   // la regla de cuentas listas, desde la marca del bot (Instagram directo necesita el S3 de la marca)
   const cuentas = [{id:"ig1",service:"instagram",name:"HT",ready:true,fields:{username:"homura"}},{id:"tt1",service:"tiktok",name:"HT tk",ready:false}];
   assert.equal(aConexionRed(canalListo("instagram",{marca:{nombre:"TuCanal",cuentas:{instagram:"ig1",s3:"s3a"}},cuentas})).estado,"lista");
@@ -221,20 +224,38 @@ test("«Aceptar y publicar en todos» solo incluye los canales listos y no publi
     conexiones:{tiktok:{estado:"lista" as const},youtube:{estado:"falta" as const,motivo:"Falta autorizar el canal de YouTube."},threads:{estado:"lista" as const}}};
   const ctx = {...c,redesBot:[...c.redesBot]};
   const {pasos,fuera} = planPublicarTodos(canalesDeFicha(f,ctx));
-  assert.deepEqual(pasos.map(p=>[p.red,p.via]),[["instagram","aprobar"],["tiktok","directo"]]);   // primero la aprobación (retoma el bot)
+  assert.deepEqual(pasos.map(p=>[p.red,p.via]),[["instagram","aprobar"],["tiktok","directo"]]);   // primero la aprobación (retoma el bot); el PLAN no cambia en 0.37.13
   assert.equal(pasos[0].id,"ig");
   assert.ok(f.registros.some(r=>r.id===pasos[1].id && r.medios.some(m=>m.hash===hash)));   // el envío manual lleva el video de la pieza
   assert.ok(!pasos.some(p=>p.red==="linkedin"));                 // ya publicada
   assert.deepEqual(fuera.map(x=>x.red).sort(),["facebook","threads","youtube"]);   // apagada, incierta, falta conexión hoy
   const html = fichaHtml(f,ctx);
-  assert.match(html,/data-pub-todos="li"[^>]*>Aceptar y publicar en todos los canales \(2\)/);
-  assert.match(html,/Sale en Instagram, TikTok\. No sale en/);
+  // 0.37.15: YouTube (falta conexión hoy y NUNCA tuvo envío) sigue en el plan como pregunta («pide conectar») pero parte DESMARCADA: no cuenta en «Publicar en N canales» hasta que se marca
+  assert.match(html,/data-pub-todos="li"[^>]*>Publicar en 2 canales</);
+  assert.match(html,/data-pub-todos="li"[^>]*title="Publica en: Instagram, TikTok"/);
+  assert.match(html,/data-pub-sel-canal="instagram" checked/); assert.match(html,/data-pub-sel-canal="tiktok" checked/);
+  assert.match(html,/data-pub-sel-canal="youtube"(?![^>]*checked)(?![^>]*disabled)[^>]*>[^]*YouTube · falta conectar/); assert.match(html,/data-pub-conexiones="youtube">Conectar YouTube</);
+  assert.match(fichaHtml(f,{...ctx,encendidas:["youtube"]}),/data-pub-todos="li"[^>]*>Publicar en 3 canales</); assert.match(fichaHtml(f,{...ctx,encendidas:["youtube"]}),/data-pub-sel-canal="youtube" checked[^>]*>[^]*YouTube · falta conectar/);
+  assert.match(html,/pub-rchip-resto" title="[^"]*LinkedIn: ya publicada[^"]*"/);   // lo que no puede salir: en UNA marca «+N no salen» con el detalle (barra compacta)
+  assert.doesNotMatch(html,/data-pub-sel-canal="linkedin"/);
+  // desmarcar TikTok: sale solo Instagram, y TikTok queda como «se salta» (no se rechaza nada)
+  const una = fichaHtml(f,{...ctx,desmarcadas:["tiktok","youtube"]});
+  assert.match(una,/data-pub-todos="li"[^>]*>Publicar en 1 canal</); assert.match(una,/TikTok · se salta/); assert.match(una,/Se salta en este envío: TikTok/);
+  assert.deepEqual(pasosElegidos(opcionesDePublicar(canalesDeFicha(f,ctx)),["tiktok"]).map(p=>p.red),["instagram"]);
+  // con cero marcadas el botón se apaga y lo dice
+  const cero = fichaHtml(f,{...ctx,desmarcadas:["instagram","tiktok","youtube"]});
+  assert.match(cero,/<button class="btn pri" disabled aria-describedby="pubTodos-li">Elige al menos un canal<\/button>/);
+  // 0.37.13: TikTok sin privacidad elegida YA NO se apaga: sale marcada («pide privacidad») y pregunta al enviar, sin frenar a las demás
+  const sinPriv = fichaHtml(f,{...ctx,tiktokListo:false});
+  assert.match(sinPriv,/data-pub-sel-canal="tiktok" checked[^>]*>[^]*TikTok · pide privacidad/); assert.doesNotMatch(sinPriv,/data-pub-sel-canal="tiktok"[^>]*disabled/); assert.match(sinPriv,/>Publicar en 2 canales</);
+  assert.match(sinPriv,/TikTok te pregunta algo antes: las demás no esperan/);
+  assert.match(html,/Sale en Instagram, TikTok\. Sin marcar: YouTube \(no tiene cuenta conectada; conéctala o márcala para intentarlo\)\. No sale en/);
   assert.match(html,/data-pub-reject-ficha="ig">Rechazar/);
   // sin canales listos: el botón queda deshabilitado con el motivo (nada de botones muertos)
   const solo = fichaHtml(agruparPublicaciones([li])[0],{redesBot:["linkedin"]});
   assert.match(solo,/Histórico · publicada en LinkedIn/);
   const nada = fichaHtml(agruparPublicaciones([registro("p",{red:"LinkedIn",estado:"pendiente",retomable:false})])[0],{redesBot:["linkedin"]});
-  assert.match(nada,/<button class="btn pri" disabled aria-describedby="pubTodos-p">Aceptar y publicar en todos los canales<\/button>/);
+  assert.match(nada,/<button class="btn pri" disabled aria-describedby="pubTodos-p">Elige al menos un canal<\/button>/);
   assert.match(nada,/No hay canales listos sin publicar/);
 });
 
@@ -351,7 +372,10 @@ test("vivoDeCanal: enviando, publicada (con enlace) y no salió (con motivo) por
   const f = fichaDe(registro("Threads", { estado: "pendiente", retomable: true }), registro("YouTube", { estado: "publicando" }), registro("Instagram", { estado: "pendiente", motivo: "Falta autorizar la cuenta seleccionada." }));
   const k = Object.fromEntries(canalesDeFicha(f, {}).map(c => [c.red, c]));
   assert.equal(vivoDeCanal(k.youtube)?.fase, "enviando");
-  assert.deepEqual(vivoDeCanal(k.instagram), { fase: "fallo", motivo: "Falta autorizar la cuenta seleccionada." });
+  // 0.37.13: «Falta autorizar la cuenta» es una PREGUNTA (conectar), no un fallo; un rechazo de la red sí es fallo
+  assert.deepEqual(vivoDeCanal(k.instagram), { fase: "pregunta", pregunta: "conectar", motivo: "Falta autorizar la cuenta seleccionada." });
+  const rechazo = Object.fromEntries(canalesDeFicha(fichaDe(registro("Instagram", { estado: "pendiente", motivo: "Instagram rechazó el video: formato no admitido" })), {}).map(c => [c.red, c]));
+  assert.deepEqual(vivoDeCanal(rechazo.instagram), { fase: "fallo", motivo: "Instagram rechazó el video: formato no admitido" });
   assert.equal(vivoDeCanal(k.threads), undefined);
   // el aviso en memoria: enviando hasta que el registro cambia; el resultado del host marca lo que no salió
   assert.equal(vivoDeCanal(k.threads, { fase: "enviando", pasos: [{ id: "x", red: "threads", via: "aprobar" }], fuera: [] })?.fase, "enviando");
@@ -362,11 +386,19 @@ test("vivoDeCanal: enviando, publicada (con enlace) y no salió (con motivo) por
   assert.match(vivoDeCanal(pub)?.enlace ?? "", /youtu\.be\/abc/);
 });
 test("la ficha pinta «Enviando…», «Publicada» + «ver» y «No salió» en cada canal, y el aviso accesible", () => {
-  const f = fichaDe(registro("YouTube", { estado: "publicada", resultado: JSON.stringify({ url: "https://youtu.be/abc" }) }), registro("Threads", { estado: "pendiente", retomable: true }), registro("Instagram", { estado: "pendiente", retomable: true, motivo: "Falta autorizar la cuenta seleccionada." }));
+  const f = fichaDe(registro("YouTube", { estado: "publicada", resultado: JSON.stringify({ url: "https://youtu.be/abc" }) }), registro("Threads", { estado: "pendiente", retomable: true }), registro("Instagram", { estado: "pendiente", retomable: true, motivo: "Falta autorizar la cuenta seleccionada." }), registro("TikTok", { estado: "pendiente", retomable: true, motivo: "Falta autorizar la cuenta seleccionada." }));
+  // 0.37.13: la falta de autorización es una pregunta; para el fallo real se usa un rechazo de la red
+  f.registros.find(p => p.red === "Instagram")!.motivo = "Instagram rechazó el video: formato no admitido";
   const html = fichaHtml(f, { envio: { fase: "enviando", pasos: [{ id: "x", red: "threads", via: "aprobar" }], fuera: [] } });
   assert.match(html, /pub-canal-v-publicada[^]*?Publicada/); assert.match(html, /class="pub-canal-ver" href="https:\/\/youtu\.be\/abc"/);
   assert.match(html, /pub-canal-v-enviando[^]*?pub-anillo[^]*?Enviando…/); assert.match(html, /aria-busy="true"/);
-  assert.match(html, /pub-canal-v-fallo[^]*?No salió/); assert.match(html, /No salió en Instagram:<\/b> Falta autorizar la cuenta seleccionada/);
+  assert.match(html, /pub-canal-v-fallo[^]*?No salió/); // 0.37.12: el detalle del fallo vive UNA vez, en el canal (no en una lista bajo los logos), y sin doble prefijo
+  assert.match(html, /<p class="pub-red-motivo pub-canal-fallo" role="alert"><b>No salió:<\/b> Instagram rechazó el video: formato no admitido\./); assert.doesNotMatch(html, /pub-canal-fallos/);
+  assert.equal((html.match(/<p[^>]*>[^<]*Instagram rechazó el video/g) ?? []).length, 1, "el motivo sale una sola vez en párrafos");
+  assert.match(html, /pub-canal-v-pregunta[^]*?Conectar/); assert.match(html, /pb-red-ficha pb-red-pregunta[^]*?TikTok · conectar/);   // TikTok: pregunta (sin rojo)
+  assert.doesNotMatch(html.match(/<section class="pub-canal-panel[^"]*"[^>]*data-pub-panel="tiktok"[^]*?<\/section>/)![0], /pub-canal-fallo|No salió/);
+  // la cabecera dice lo mismo que los canales: Threads enviando, Instagram no salió (una sola fuente por red)
+  assert.match(html, /pb-red-ficha pb-red-curso[^]*?Threads · enviando/); assert.match(html, /pb-red-ficha pb-red-error[^]*?Instagram · no salió/); assert.match(html, />Enviando…<\/span><span class="pb-red-ficha/, "la etiqueta de la pieza no contradice a los canales");
   assert.match(html, /role="status" aria-live="polite">Enviando a Threads…/);
 });
 test("estado corto: la etiqueta larga de la lista se vuelve una frase corta y una ficha por red", () => {
@@ -381,7 +413,7 @@ test("estado corto: la etiqueta larga de la lista se vuelve una frase corta y un
   const hecha = estadoPorRed(fichaDe(registro("YouTube", { estado: "publicada" }), registro("TikTok", { estado: "error" })));
   assert.deepEqual(hecha.map(x => [x.red, x.fase]), [["tiktok", "error"], ["youtube", "ok"]]);   // el orden es el de NOMBRES_REDES_VIDEO
 });
-test("TikTok sin privacidad: la ficha ofrece elegirla ahí mismo; con otra causa o ya elegida no aparece", () => {
+test("TikTok sin privacidad: la ficha ofrece elegirla ahí mismo; sale en cualquier estado publicable (0.37.10)", () => {
   const sin = registro("TikTok", { estado: "sin-conexion", motivo: "Falta elegir la privacidad de TikTok." });
   const html = fichaHtml(fichaDe(registro("Instagram", { estado: "pendiente", retomable: true }), sin), { conexiones: { tiktok: { estado: "falta", motivo: "Falta la privacidad de TikTok en la tarjeta: elige una de las opciones que devuelve TikTok." } as never } });
   const p = panel(html, "tiktok");
@@ -389,11 +421,11 @@ test("TikTok sin privacidad: la ficha ofrece elegirla ahí mismo; con otra causa
   assert.match(p, /pub-tt-priv/); assert.match(p, /Consultando a TikTok/); assert.doesNotMatch(p, /value="PUBLIC_TO_EVERYONE"/);
   opcionesTt.set("can", { estado: "ok", opciones: ["SELF_ONLY"] });
   const con = panel(fichaHtml(fichaDe(registro("Instagram", { estado: "pendiente", retomable: true }), sin), { conexiones: { tiktok: { estado: "falta", motivo: "Falta la privacidad de TikTok en la tarjeta." } as never } } as never), "tiktok");
-  assert.match(con, /data-pub-tt-guardar="can"/); assert.match(con, /value="SELF_ONLY"/); assert.doesNotMatch(con, /value="PUBLIC_TO_EVERYONE"/);
+  assert.match(con, /class="pub-tt-sel"/); assert.match(con, /value="SELF_ONLY"/); assert.doesNotMatch(con, /value="PUBLIC_TO_EVERYONE"/);
   opcionesTt.set("can", { estado: "error", error: "No pude consultar a TikTok" });
   assert.match(panel(fichaHtml(fichaDe(registro("Instagram", { estado: "pendiente", retomable: true }), sin), { conexiones: { tiktok: { estado: "falta", motivo: "Falta la privacidad de TikTok en la tarjeta." } as never } } as never), "tiktok"), /No pude consultar a TikTok/);
   opcionesTt.delete("can");
-  assert.doesNotMatch(panel(fichaHtml(fichaDe(registro("TikTok", { estado: "sin-conexion", motivo: "Falta autorizar la cuenta seleccionada." }))), "tiktok"), /pub-tt-priv/);
+  assert.match(panel(fichaHtml(fichaDe(registro("TikTok", { estado: "sin-conexion", motivo: "Falta autorizar la cuenta seleccionada." }))), "tiktok"), /pub-tt-priv/);      // 0.37.10: el selector sale en cualquier estado publicable, no solo si el motivo habla de privacidad
 });
 
 // ---------------------------------------------------------------- 0.37.7 (revisión del autor sobre su VS Code real)
@@ -442,7 +474,7 @@ test("0.37.7 · barra: los botones del juez no aparecen apagados y mudos; «Devo
   const lunita = fichaHtml(agruparPublicaciones([registro("lu", { red: "LinkedIn", estado: "pendiente", retomable: true, bot: "lunita", botId: "lu" })])[0]);
   const b1 = botones(lunita).map(x => x[0]);
   assert.ok(b1.includes("Pedir un cambio")); assert.ok(!b1.some(t => /Devolver al juez|Enviar ajustes/.test(t)));
-  assert.match(lunita, /<p id="pubJuezNo-lu" class="pub-barra-aviso" role="status">Esta pieza no pasó por el juez: si quieres algo distinto, pídelo con «Pedir un cambio»\.<\/p>/);
+  assert.match(lunita, /<p id="pubJuezNo-lu" class="pub-barra-aviso pub-sr" role="status">Esta pieza no pasó por el juez: si quieres algo distinto, pídelo con «Pedir un cambio»\.<\/p>/);
   assert.ok(!botones(lunita).some(([t, off]) => off && /Devolver|ajustes/i.test(t)));
   // 2) con dictamen (ajustes con fallas): ambos botones activos
   const aj = registro("aj", { red: "Producción", estado: "ajustes", motivo: "Escena 3 (visual): cortada. Corrección pedida: reencuadrar." });
@@ -453,7 +485,7 @@ test("0.37.7 · barra: los botones del juez no aparecen apagados y mudos; «Devo
   const pend = registro("pe", { red: "LinkedIn", estado: "pendiente", retomable: true });
   const h3 = fichaHtml(agruparPublicaciones([limpia, pend])[0]);
   assert.ok(botones(h3).some(([t, off]) => t === "Devolver al juez" && !off)); assert.ok(!botones(h3).some(([t]) => /Enviar ajustes/.test(t)));
-  assert.match(h3, /class="pub-barra-aviso"[^>]*>Sin observaciones del juez\.<\/p>/);
+  assert.match(h3, /class="pub-barra-aviso( pub-sr)?"[^>]*>Sin observaciones del juez\.<\/p>/);
   // 4) corrección en curso: apagado, pero con el motivo a la vista (no solo para lectores de pantalla)
   const curso = fichaHtml(agruparPublicaciones([registro("cu", { red: "Producción", estado: "ajustes", motivo: "x", ciclo: { usadas: 5, max: 4, estado: "corrigiendo", siguiente: 6, enCola: false, corriendo: true, fallas: [], vueltas: [], bloqueo: "Hay una corrección en curso" } as never })])[0]);
   assert.match(curso, /<button class="btn" disabled aria-describedby="pubJuezNo-cu">Devolver al juez<\/button>/); assert.match(curso, /class="pub-barra-aviso"[^>]*>[^<]*Devolver al juez: Hay una corrección en curso\./);
@@ -461,13 +493,13 @@ test("0.37.7 · barra: los botones del juez no aparecen apagados y mudos; «Devo
 test("0.37.7 · barra: el plan de «publicar en todos» va en fichas cortas por red (motivo al pasar el cursor), no en una frase larga; «Eliminar registro» baja a un menú «⋯» explicado", () => {
   const ig = registro("ig", { red: "Instagram", estado: "pendiente", retomable: true }), li = registro("li", { red: "LinkedIn", estado: "error", motivo: "No sé si salió", medios: [] });
   const html = fichaHtml(agruparPublicaciones([ig, li])[0], { conexiones: { instagram: { estado: "lista" } } });
-  assert.match(html, /<ul class="pub-resumen"[^>]*>[^]*pub-rchip pub-rchip-ok" tabindex="0" title="Sale en Instagram al confirmar\."[^>]*>[^]*Instagram · sale/);
+  assert.match(html, /<ul class="pub-resumen"[^>]*>[^]*pub-rchip pub-rchip-ok" title="Sale en Instagram al publicar\."[^>]*>[^]*Instagram · sale/);
   assert.doesNotMatch(html.replace(/<p id="pubTodos-[^>]*class="pub-sr">[^<]*<\/p>/, ""), /No sale en LinkedIn \(/, "la frase larga solo queda para lectores de pantalla");
   assert.match(html, /class="pub-sr">Sale en Instagram[^<]*\. No sale en LinkedIn \(El envío quedó con resultado incierto/);
-  assert.match(html, /pub-rchip pub-rchip-no" tabindex="0" title="El envío quedó con resultado incierto[^"]*"[^>]*>[^]*LinkedIn · no sale/);
+  assert.match(html, /pub-rchip pub-rchip-resto" title="LinkedIn: no sale"[^>]*>[^]*\+1 no sale[^]*No salen en este envío: LinkedIn: no sale/);   // 0.37.13: barra compacta (el motivo completo sigue en el canal y en el texto para lectores)
   assert.doesNotMatch(html, />Eliminar registro</);
   const mas = html.match(/<details class="pub-mas">[^]*?<\/details>/)![0];
-  assert.match(mas, /Quita esta revisión de la bandeja\. No borra el video ni lo ya publicado; pide confirmación\./); assert.match(mas, /data-pub-del="[^"]+"/);
+  assert.match(mas, /Elimina este registro de Publicaciones y sus copias locales\. No borra lo ya publicado en las redes; pide confirmación\./); assert.match(mas, /data-pub-del="[^"]+"/);
   // una pieza sin nada para salir lo dice en una línea corta, sin botón mudo
   const nada = fichaHtml(agruparPublicaciones([registro("p", { red: "LinkedIn", estado: "pendiente", retomable: false })])[0], { redesBot: ["linkedin"] });
   assert.match(nada, /Ningún canal está listo para salir junto: abre cada canal para ver qué le falta\./);
@@ -479,4 +511,111 @@ test("0.37.7 · visor: con varios medios se recorren (flechas, «1 de N»); con 
   assert.match(varios, /data-pub-medios="3"/); assert.match(varios, /Imagen 3 de 3/); assert.match(varios, /data-pub-medio-nav="1"/); assert.equal((varios.match(/<figure hidden/g) ?? []).length, 2);
   const uno = fichaHtml(agruparPublicaciones([registro("li", { red: "LinkedIn", estado: "pendiente", retomable: true })])[0]);
   assert.doesNotMatch(uno, /data-pub-medios|pub-medios-nav|<figure hidden/);
+});
+
+// ---------------------------------------------------------------- 0.37.10 · Eliminar: toda pieza, en cualquier estado, individual y en lote
+import { alcanceLote, loteHtml, idsParaEliminar, bloqueoEliminar } from "../webview/publicaciones";
+test("0.37.10 · la ficha de UNA pieza ofrece «Eliminar» en la barra de abajo en cualquier estado (menos mientras se envía)", () => {
+  for (const estado of ["pendiente", "rechazada", "publicada", "error", "incompleta", "preparada", "sin-conexion", "ajustes"] as const) {
+    const f = fichaDe(registro("TikTok", { estado, ...(estado === "pendiente" || estado === "incompleta" ? { retomable: true } : {}) }));
+    const html = fichaHtml(f), barra = html.slice(html.indexOf('aria-label="Decisión sobre la pieza"'));
+    assert.match(barra, /data-pub-del-ficha="[^"]+"[^>]*>Eliminar<\/button>/, estado);
+    assert.equal(bloqueoEliminar(f), "", estado);
+  }
+  const envio = fichaDe(registro("TikTok", { estado: "publicando" }));
+  assert.match(bloqueoEliminar(envio), /se está enviando/i);
+  assert.doesNotMatch(fichaHtml(envio).slice(fichaHtml(envio).indexOf('aria-label="Decisión sobre la pieza"')), /data-pub-del-ficha/);   // en curso: no hay botón; lo dice una nota, nunca un botón apagado mudo
+  // 0.37.12: el aviso NO se pinta solo; el botón apagado lleva el motivo y el aviso (vacío) se llena al intentar eliminar y caduca
+  assert.match(fichaHtml(envio), /data-pub-del-bloqueo="Se está enviando/); assert.match(fichaHtml(envio), /data-pub-del-aviso data-conservar><\/p>/); assert.doesNotMatch(fichaHtml(envio), />No se puede eliminar todavía/);
+});
+test("0.37.10 · el lote ofrece «Eliminar N seleccionadas» siempre activo; «Rechazar» apagado ya no existe", () => {
+  const mk = (id: string, estado: PublicacionVista["estado"]) => agruparPublicaciones([registro(id, { estado, runId: "r-" + id, ...(estado === "pendiente" ? { retomable: true } : {}) })])[0];
+  const sel = [mk("a", "error"), mk("b", "publicada"), mk("c", "rechazada"), mk("d", "incompleta")];
+  const al = alcanceLote(sel);
+  assert.equal(al.eliminar.length, 4);
+  const html = loteHtml(al);
+  assert.match(html, /data-lote-eliminar[^>]*>Eliminar 4 seleccionadas<\/button>/);
+  assert.doesNotMatch(html, /<button class="btn danger" disabled>Rechazar<\/button>/);
+  assert.match(html, /data-lote-limpiar/);            // «Quitar selección» sigue
+  const una = loteHtml(alcanceLote([mk("a", "error")]));
+  assert.match(una, />Eliminar la pieza seleccionada</);
+  const mezcla = loteHtml(alcanceLote([mk("a", "error"), agruparPublicaciones([registro("TikTok", { estado: "publicando", runId: "x" })])[0]]));
+  assert.match(mezcla, />Eliminar la pieza seleccionada</); assert.match(mezcla, /1 se están enviando ahora/);
+  assert.deepEqual(idsParaEliminar(fichaDe(registro("TikTok"), registro("YouTube"))).sort(), ["TikTok", "YouTube"]);
+});
+
+// ---------------------------------------------------------------- 0.37.13 · preguntas del flujo, cuenta de destino, apagar destino y publicar de nuevo (entrada → salida)
+import { preguntaDeMotivo, esRegistroPregunta, textoPublicarEn } from "../src/publicaciones";
+import { envioHtml, preguntaDeCanal, destinoDeCanal, textoDestino, cuentaDeRed } from "../webview/publicaciones";
+import { pideAutorizacion } from "../webview/fichaPublicacion";
+test("0.37.13 · preguntaDeMotivo: privacidad de TikTok, 401/403 y cuenta sin conectar son PREGUNTAS; un rechazo de la red o un corte siguen siendo fallos", () => {
+  assert.equal(preguntaDeMotivo("Elige explícitamente una opción de privacidad devuelta por TikTok."), "privacidad");
+  assert.equal(preguntaDeMotivo("No se publicó en TikTok: Falta elegir la privacidad de TikTok."), "privacidad");
+  assert.equal(preguntaDeMotivo("No se publicó en Instagram: HTTP 401 Unauthorized"), "reconectar");
+  assert.equal(preguntaDeMotivo("algo", true), "reconectar");
+  assert.equal(preguntaDeMotivo("Falta autorizar la cuenta seleccionada."), "conectar");
+  assert.equal(preguntaDeMotivo("La marca «X» no tiene una cuenta de Threads. Asígnala en Marcas."), "conectar");
+  for (const m of ["Instagram rechazó el video: formato no admitido", "ECONNRESET", "HTTP 500 Internal Server Error", "", undefined]) assert.equal(preguntaDeMotivo(m), undefined, String(m));
+});
+test("0.37.13 · un envío que seguro no salió por una pregunta pide tu respuesta (Por autorizar), no es «Con error»; el incierto sigue siendo error", () => {
+  const preg = registro("ig", { red: "Instagram", estado: "error", sinSalida: true, reconectar: true, motivo: "No salió: HTTP 401" } as never);
+  assert.equal(esRegistroPregunta(preg as never), true);
+  const f = agruparPublicaciones([preg])[0];
+  assert.equal(estadoFicha(f), "revision"); assert.equal(pideAutorizacion(f), true);
+  assert.deepEqual(estadoPorRed(f).map(x => [x.red, x.fase, x.texto]), [["instagram", "pregunta", "reconectar"]]);
+  assert.match(filaHtml(f, ""), /pub-st-preg/); assert.doesNotMatch(filaHtml(f, ""), /pub-st-mal/);
+  const incierto = agruparPublicaciones([registro("th", { red: "Threads", estado: "error", motivo: "No sé si salió" })])[0];
+  assert.equal(estadoFicha(incierto), "error");
+});
+test("0.37.13 · preguntaDeCanal / opcionesDePublicar: TikTok sin privacidad y la cuenta por reconectar SALEN en el plan marcadas como pregunta; ya respondida, no pregunta", () => {
+  const f = agruparPublicaciones([registro("tt", { red: "TikTok", estado: "pendiente", retomable: true }), registro("ig", { red: "Instagram", estado: "error", sinSalida: true, reconectar: true, motivo: "HTTP 401" } as never)])[0];
+  const canales = canalesDeFicha(f, { redesBot: ["tiktok", "instagram"] }), k = Object.fromEntries(canales.map(c => [c.red, c]));
+  assert.equal(preguntaDeCanal(k.instagram), "reconectar"); assert.equal(preguntaDeCanal(k.tiktok, undefined, false), undefined, "TikTok libre/pendiente no pregunta hasta que se envía");
+  const ops = opcionesDePublicar(canales, new Map(canales.map(c => [c.red, vivoDeCanal(c, undefined, false)] as const)), false);
+  const por = Object.fromEntries(ops.map(o => [o.red, o]));
+  assert.deepEqual([por.tiktok.puede, por.tiktok.pregunta, por.tiktok.paso?.via], [true, "privacidad", "aprobar"]);
+  assert.deepEqual([por.instagram.puede, por.instagram.pregunta, por.instagram.paso?.via], [true, "reconectar", "directo"]);
+  const ya = opcionesDePublicar(canales, new Map(), true).find(o => o.red === "tiktok")!;
+  assert.deepEqual([ya.puede, ya.pregunta], [true, undefined]);
+  // apartada en el envío: no se vuelve a ofrecer desde la barra (sin doble envío)
+  const esperan = [{ paso: por.tiktok.paso!, tipo: "privacidad" as const }];
+  assert.deepEqual(opcionesDePublicar(canales, new Map(), false, esperan).find(o => o.red === "tiktok")!.puede, false);
+});
+test("0.37.13 · banda: con redes esperando respuesta dice «Falta tu respuesta», sin rojo; con un fallo real, «No todo salió»; muestra la cuenta de lo publicado", () => {
+  const paso = { id: "t", red: "tiktok" as const, via: "aprobar" as const };
+  const preg = envioHtml({ fase: "listo", pasos: [], fuera: [], esperan: [{ paso, tipo: "privacidad" }], resultado: { mensaje: "", nivel: "info", resultados: [{ red: "youtube", estado: "publicado" }] } }, {}, { youtube: { cuenta: "Canal X", marca: "Marca Y" } });
+  assert.match(preg, /pub-envio-preg/); assert.match(preg, /Falta tu respuesta en TikTok/); assert.match(preg, /data-ver-canal="tiktok">responder/); assert.match(preg, /Publicada en YouTube <small class="pub-envio-cuenta">\(Canal X · marca Marca Y\)/);
+  assert.doesNotMatch(preg, /pub-envio-mal|No todo salió/);
+  const mal = envioHtml({ fase: "listo", pasos: [], fuera: [], resultado: { mensaje: "", nivel: "warn", resultados: [{ red: "instagram", estado: "fallido", motivo: "rechazó el video" }] } });
+  assert.match(mal, /pub-envio-mal/); assert.match(mal, /No todo salió/);
+  assert.equal(envioHtml({ fase: "listo", pasos: [], fuera: [], esperan: [{ paso, tipo: "privacidad" }], oculta: true }), "", "«Entendido» cierra la banda; la pregunta sigue en el canal");
+});
+test("0.37.13 · cuenta y marca de destino: de lo publicado, del registro o de la conexión de hoy; la marca no se repite si se llama igual", () => {
+  const li = registro("li", { red: "LinkedIn", estado: "publicada", cuentaNombre: "Perfil A", marcaNombre: "Marca B" } as never);
+  const f = agruparPublicaciones([li, registro("ig", { red: "Instagram", estado: "pendiente", retomable: true, marcaNombre: "Marca B" } as never)])[0];
+  const k = Object.fromEntries(canalesDeFicha(f, { conexiones: { instagram: { estado: "lista", cuenta: "IG hoy" } } }).map(c => [c.red, c]));
+  assert.deepEqual(destinoDeCanal(k.linkedin), { cuenta: "Perfil A", marca: "Marca B" });
+  assert.deepEqual(destinoDeCanal(k.instagram), { cuenta: "IG hoy", marca: "Marca B" });
+  assert.equal(textoDestino({ cuenta: "TuCanal", marca: "tucanal" }), "TuCanal"); assert.equal(textoDestino({ cuenta: "A", marca: "B" }), "A · marca B"); assert.equal(textoDestino(undefined), "");
+  assert.equal(cuentaDeRed(f, "linkedin"), "Perfil A");
+  assert.match(fichaHtml(f), /class="pub-canal-dest"[^>]*>Perfil A · marca Marca B</);
+});
+test("0.37.13 · apagar destino desde la ficha, «Encender» cuando está apagado (para todos: dice dónde) y «Publicar de nuevo» avisa el duplicado en el cuadro del IDE", () => {
+  const f = agruparPublicaciones([registro("li", { red: "LinkedIn", estado: "pendiente", retomable: true })])[0];
+  const panelDe = (html: string, red: string) => html.match(new RegExp(`<section class="pub-canal-panel[^"]*"[^>]*data-pub-panel="${red}"[^]*?</section>`))![0];
+  assert.match(panelDe(fichaHtml(f), "instagram"), /data-pub-destino="instagram" data-encender="0"[^>]*>Apagar Instagram para este bot/);
+  assert.match(panelDe(fichaHtml(f, { apagadas: { instagram: false } }), "instagram"), /data-pub-destino="instagram" data-encender="1"[^>]*>Encender Instagram para este bot/);
+  const global = panelDe(fichaHtml(f, { apagadas: { instagram: false }, apagadasGlobales: ["instagram"] }), "instagram");
+  assert.match(global, /apagada para TODOS los bots en los ajustes de Pradera/); assert.doesNotMatch(global, /data-encender="1"/);
+  const t = textoPublicarEn({ red: "youtube", pieza: "P", bot: "B", duplicado: true });
+  assert.match(t.mensaje, /OTRA VEZ en YouTube: queda duplicada/); assert.match(t.detalle, /SEGUNDA publicación \(la primera no se toca\)/);
+  assert.doesNotMatch(textoPublicarEn({ red: "youtube", pieza: "P", bot: "B" }).detalle, /SEGUNDA/);
+});
+test("0.37.13 · lote: la pregunta de TikTok se dice UNA vez con sus opciones; el alcance sabe qué red de cada pieza pregunta", () => {
+  const f = agruparPublicaciones([registro("tt", { red: "TikTok", estado: "pendiente", retomable: true })])[0];
+  const a = alcanceLote([f], () => ({ redesBot: ["tiktok"], tiktokListo: false }));
+  assert.deepEqual(a.publicar[0].preguntas, { tiktok: "privacidad" });
+  const html = loteHtml(a, { piezas: 1, bots: 1, estado: "ok", opciones: ["PUBLIC_TO_EVERYONE", "SELF_ONLY"] });
+  assert.match(html, /¿Quién puede ver los videos en TikTok\?/); assert.equal((html.match(/data-lote-tt="/g) ?? []).length, 2);
+  assert.match(loteHtml(a, { piezas: 1, bots: 1, estado: "ok", opciones: ["SELF_ONLY"], elegida: "SELF_ONLY" }), /class="btn pri" data-lote-tt="SELF_ONLY" aria-pressed="true"/);
 });

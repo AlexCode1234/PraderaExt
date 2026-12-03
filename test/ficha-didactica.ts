@@ -83,3 +83,30 @@ test("escapa HTML de la entrada y exige los campos", () => {
   assert.throws(() => componerFicha({...duna, resultadoVisual:""}), /resultadoVisual/);
   assert.ok(componerFicha(JSON.stringify({...duna, muestraVisual:"MATCH (persona)-[:LEYO]->(libro {titulo: 'Duna'})↵RETURN persona"})).includes("\nRETURN persona"));
 });
+
+// ---- 0.37.11: la comprobación de la lámina es una observación que vuelve al paso que la arma, no un freno
+import { ObservacionLamina } from "../src/runner/fichaDidactica";
+import { conVueltasDeLamina, indicacionLamina, MAX_VUELTAS_LAMINA } from "../src/runner/laminaVuelta";
+const sqlMuestra = {temaVisual:"Unir tablas", preguntaVisual:"¿Quién compró?", origenVisual:"people + json", relacionVisual:"JOIN", destinoVisual:"orders",
+  muestraVisual:"SELECT * FROM orders JOIN customers ON orders.cid = customers.id", resultadoVisual:"Una fila por pedido"};
+test("lámina: lo que la comprobación observa es una ObservacionLamina y con sinComprobar dibuja igual (el caso real «people + json»)", () => {
+  assert.throws(() => componerFicha(sqlMuestra), (e: unknown) => e instanceof ObservacionLamina && /«origenVisual» \(«people \+ json»\) no aparece en el código de la muestra/.test((e as Error).message));
+  assert.match(componerFicha(sqlMuestra, {sinComprobar:true}), /<main/);
+  assert.throws(() => componerFicha({...sqlMuestra, relacionVisual:""}, {sinComprobar:true}), /relacionVisual/);      // una falta real sigue siendo falla
+});
+test("lámina: la observación vuelve al paso que la arma hasta resolverse (dos vueltas) y la corrida no se detiene", async () => {
+  const obs = "La lámina: «origenVisual» («people + json») no aparece en el código de la muestra"; let fallas = 2; const rehechas: Array<[string, number]> = [], log: string[] = [];
+  const r = await conVueltasDeLamina({ esObservacion: e => e instanceof ObservacionLamina, aviso: l => log.push(l),
+    intentar: async sin => { if (!sin && fallas-- > 0) throw new ObservacionLamina(obs); return "lamina.png"; }, rehacer: async (o, v) => { rehechas.push([o, v]); } });
+  assert.deepEqual(r, { resultado: "lamina.png", vueltas: 2 }); assert.deepEqual(rehechas, [[obs, 1], [obs, 2]]); assert.equal(log.length, 2);
+});
+test("lámina: si persiste tras 4 vueltas la pieza llega a revisión con la observación visible (la lámina se dibuja igual)", async () => {
+  const obs = "no aparece en el código"; let rehechas = 0, sinComprobar = 0;
+  const r = await conVueltasDeLamina({ esObservacion: e => e instanceof ObservacionLamina, intentar: async sin => { if (sin) { sinComprobar++; return "igual.png"; } throw new ObservacionLamina(obs); }, rehacer: async () => { rehechas++; } });
+  assert.equal(rehechas, MAX_VUELTAS_LAMINA); assert.equal(MAX_VUELTAS_LAMINA, 4); assert.equal(sinComprobar, 1);
+  assert.deepEqual(r, { resultado: "igual.png", observacion: obs, vueltas: 4 });
+});
+test("lámina: una falla real (no una observación) sigue siendo falla, y la indicación nombra la vuelta y lo observado", async () => {
+  await assert.rejects(() => conVueltasDeLamina({ esObservacion: e => e instanceof ObservacionLamina, intentar: async () => { throw new Error("Chrome no abre"); }, rehacer: async () => {} }), /Chrome no abre/);
+  const t = indicacionLamina("X no aparece", 2); assert.match(t, /vuelta 2 de 4/); assert.match(t, /X no aparece/); assert.match(t, /origenVisual/);
+});

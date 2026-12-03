@@ -2,7 +2,7 @@ import {test} from "node:test";
 import {strict as a} from "node:assert";
 import {createHash} from "node:crypto";
 import {RevisionesPublicacion,RevisionPendiente,nombreCopiaPublicacion,archivoRevisiones,type ArchivoRevisiones} from "../src/runner/publicaciones";
-import {estadoDeRed,yaPublicadaEn,marcaEliminadaEn,esIdPublicacion,textoPublicarEn,puedeEliminar,textoEliminar,NOMBRES_REDES_VIDEO,modoPublicacion,esPublicacion,revisionAntesDePublicar,redDeTarjeta,redesDePlantilla,destinosBot,destinoApagado,destinosEfectivos,type BorradorPublicacion,type Publicacion} from "../src/publicaciones";
+import {estadoDeRed,yaPublicadaEn,marcaEliminadaEn,esIdPublicacion,textoPublicarEn,puedeEliminar,textoEliminar,NOMBRES_REDES_VIDEO,modoPublicacion,esPublicacion,revisionAntesDePublicar,redDeTarjeta,redesDePlantilla,destinosBot,destinoApagado,destinosEfectivos,apagarDestinosDeFabrica,destinosDeBotNuevo,sinRedesActivas,sinRedesApagadas,type BorradorPublicacion,type Publicacion} from "../src/publicaciones";
 import {piezaHtml,sincronizarAudioRevision} from "../webview/publicaciones";
 import {FlowRunner} from "../src/runner/engine";
 import {fallasDeAjustes} from "../src/runner/notasJuez";
@@ -302,23 +302,22 @@ const reg=(id:string,estado:Publicacion["estado"],x:Partial<Publicacion>={}):Pub
   medios:[{campo:"video",archivo:`C:/revisiones/${id}/0.mp4`,tipo:"video",hash:"v".repeat(64)}],...x});
 async function publicadaEn(m:ReturnType<typeof mundo>,x:Partial<BorradorPublicacion>={}){const p=await aprobar(m,borrador(x));await m.r.terminar(p.id,undefined,'{"url":"https://example.test/post"}');return p.id;}
 
-test("eliminar: los estados terminales y pendiente se pueden eliminar; error, incompleta, publicando y aprobada se bloquean con un mensaje claro",async()=>{
-  for(const e of ["pendiente","rechazada","publicada","preparada","ajustes","corregida","sin-conexion"] as const){
+test("eliminar: toda pieza se puede eliminar (también error e incompleta, 0.37.10); solo publicando y aprobada esperan, con un mensaje claro",async()=>{
+  for(const e of ["pendiente","rechazada","publicada","preparada","ajustes","corregida","sin-conexion","error","incompleta"] as const){
     const m=mundo([reg("a",e),reg("b","rechazada")]);await m.r.cargar();
     await m.r.eliminar("a");
     a.deepEqual(m.r.lista().map(p=>p.id),["b"],e);
     a.deepEqual((m.guardado as Publicacion[]).filter(p=>!p.eliminada).map(p=>p.id),["b"],e);
   }
-  for(const [e,msg] of [["error",/Revisé la red: sí se publicó/],["incompleta",/quedó a medias/],["publicando",/se está enviando/i],["aprobada",/aprobación/]] as const){
+  for(const [e,msg] of [["publicando",/se está enviando/i],["aprobada",/aprobación/]] as const){
     a.equal(puedeEliminar({estado:e}).ok,false);a.match((puedeEliminar({estado:e}) as {motivo:string}).motivo,msg);
   }
-  for(const e of ["error","incompleta"] as const){
+  for(const e of ["error","incompleta"] as const){      // 0.37.10: se eliminan igual y no dejan marca (no se sabe si salió: lo que esté en la red no se borra)
     const m=mundo([reg("a",e)]);await m.r.cargar();
-    await a.rejects(m.r.eliminar("a"),e==="error"?/Revisé la red: no se publicó/:/quedó a medias/);
-    a.equal(m.r.lista().length,1);a.equal(m.borrados.length,0);
+    await m.r.eliminar("a");a.equal(m.r.lista().length,0);a.equal((m.guardado as Publicacion[]).filter(p=>p.eliminada).length,0);
   }
-  // publicando e incierto: al recargar el IDE queda en error y sigue bloqueado
-  const p=mundo([reg("a","publicando")]);await p.r.cargar();a.equal(p.r.lista()[0].estado,"error");await a.rejects(p.r.eliminar("a"),/Revisé la red: no se publicó/);
+  // publicando e incierto: al recargar el IDE queda en error y ahora se puede eliminar
+  const p=mundo([reg("a","publicando")]);await p.r.cargar();a.equal(p.r.lista()[0].estado,"error");await p.r.eliminar("a");a.equal(p.r.lista().length,0);
   const n=mundo([reg("a","error")]);await n.r.cargar();
   await n.r.confirmarNoPublicado("a");await n.r.eliminar("a");a.equal(n.r.lista().length,0);
   await a.rejects(n.r.eliminar("a"),/No encontré/);
@@ -656,4 +655,31 @@ test("LinkedIn en bot sin marca: la ficha (canalesDeBot) y el envío (publicarVi
   await a.rejects(w.r.publicarVideoElegido(w.bot,s,w.ctx,{message:"hola",video:"C:/media/video.mp4",videoTitle:"T"},[{campo:"video",archivo:"C:/media/video.mp4",tipo:"video"}]),RevisionPendiente);
   const pieza=m.r.lista().at(-1)!;
   a.match(pieza.destinos!.find(d=>d.id==="linkedin")!.destino,/falta conexión/,"el envío dice lo mismo que la ficha: LinkedIn sin conexión");
+});
+
+test("0.37.15 Instagram parte apagado de fábrica: por id, sin pisar la decisión de la persona, sin apagar un bot de LinkedIn entero",()=>{
+  const bots=[{id:"a1",name:"Homura",destinos:undefined},{id:"b2",name:"Otra"},{id:"c3",name:"Elegido",destinos:{instagram:false,tiktok:false}},{id:"d4",name:"Lunita",destinos:{linkedin:false}}] as any[];
+  const r=apagarDestinosDeFabrica(bots);
+  a.deepEqual(r.ids,["a1","b2","d4"],"cambia solo los que no tenían decisión sobre Instagram, elegidos por id");
+  a.deepEqual(r.bots[0].destinos,{instagram:false});a.deepEqual(r.bots[3].destinos,{linkedin:false,instagram:false});
+  a.equal(r.bots[2],bots[2],"el que ya tenía Instagram apagado queda idéntico");a.equal(bots[0].destinos,undefined,"la lista original no se muta");
+  a.deepEqual(apagarDestinosDeFabrica(r.bots).ids,[],"segunda pasada: nada que cambiar");
+  a.deepEqual(destinosDeBotNuevo(undefined),{instagram:false});a.deepEqual(destinosDeBotNuevo({tiktok:false}),{tiktok:false,instagram:false});
+  // «sin redes activas» = TODAS las de su plantilla apagadas: un bot de LinkedIn+YouTube con Instagram apagado SÍ publica
+  a.equal(sinRedesActivas({instagram:false},["linkedin","instagram","youtube"]),false);
+  a.equal(sinRedesActivas({instagram:false},["instagram"]),true);
+  a.equal(sinRedesActivas({instagram:false,linkedin:false},["linkedin","instagram"]),true);
+  a.equal(sinRedesActivas(undefined,["linkedin"]),false);a.equal(sinRedesActivas({instagram:false},[]),true,"sin plantilla conocida: el criterio de siempre");
+});
+test("0.37.15 la bandeja no muestra lo pendiente, con error o sin conexión de una red apagada; lo publicado y las demás redes quedan",()=>{
+  const reg=(id:string,botId:string,red:string,estado:string,extra:any={})=>({id,botId,red,estado,medios:[],...extra}) as any;
+  const items=[reg("1","b","Instagram","pendiente",{redElegida:"instagram"}),reg("2","b","Instagram","error",{redElegida:"instagram"}),reg("3","b","Instagram","sin-conexion"),reg("4","b","Instagram","publicada",{redElegida:"instagram"}),
+    reg("5","b","TikTok","pendiente",{redElegida:"tiktok"}),reg("6","otro","Instagram","pendiente",{redElegida:"instagram"}),
+    reg("7","b","Elegir red","pendiente",{destinos:[{id:"instagram"},{id:"tiktok"}]}),reg("8","b","Elegir red","pendiente",{destinos:[{id:"instagram"}]})];
+  const r=sinRedesApagadas(items,id=>id==="b"?{instagram:false}:undefined);
+  a.deepEqual(r.map((x:any)=>x.id),["4","5","6","7"],"fuera 1, 2, 3 y 8 (solo Instagram); queda lo publicado, TikTok, otro bot y la revisión con TikTok");
+  a.deepEqual((r.find((x:any)=>x.id==="7") as any).destinos.map((d:any)=>d.id),["tiktok"]);a.equal((r.find((x:any)=>x.id==="7") as any).destino,"TikTok");
+  a.equal((items[6] as any).destinos.length,2,"el registro original no se toca");
+  a.equal(sinRedesApagadas(items,()=>undefined).length,8,"sin apagadas no se quita nada");
+  a.equal(sinRedesApagadas(items,()=>({instagram:true})).length,8,"una red encendida vuelve a verse (se calcula al mostrar)");
 });

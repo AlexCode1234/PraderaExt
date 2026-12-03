@@ -152,18 +152,13 @@ function altoPanel(sc, t, box) {
 /* listas: el panel no aparece vacío; entra con su primer elemento (si el primer golpe llega tarde, solo se ve el titular hasta entonces) */
 function alfaPanel(sc, t) { var v = visualDe(sc); if (!v || !(v.filas || v.tardio) || (sc.visual.p || {}).inicio != null) return 1; var G0 = (sc.G || [])[0]; if (G0 == null || G0 - sc.start < .6) return 1; return E.sat((t - (G0 - .06)) / .2); }
 function foco(sc) { var comp = COMPOS[sc.compo] || COMPOS.arriba, box = boxDe(sc, comp), v = visualDe(sc), u = usoDe(comp, box), f = v && v.foco ? v.foco(sc.visual.p || {}, u) : { x: u.x + u.w / 2, y: u.y + u.h / 2 }; return { x: box.x + f.x, y: box.y + f.y }; }
-/* sub-golpes: en cada palabra secundaria sale un anillo del foco del visual; así el plano nunca se queda quieto mientras la voz sigue explicando */
-/* lista o ventana que entra en su primer golpe: hasta entonces el panel muestra su marco con una etiqueta (nunca un lienzo vacío) y no hay anillos */
+/* sub-golpes (sc.M): solo los usa la cámara para su golpe; ya no se dibuja ningún anillo en pantalla (se veía como un pulso circular pestañeante en casi todos los videos) */
+/* lista o ventana que entra en su primer golpe: hasta entonces el panel muestra su marco con una etiqueta (nunca un lienzo vacío) */
 function etiquetaEspera(sc, t, box, bh) {
   var v = visualDe(sc), G0 = (sc.G || [])[0]; if (!v || !(v.filas || v.tardio) || G0 == null || (sc.visual.p || {}).inicio != null) return; var la = 1 - E.sat((t - (G0 - .04)) / .16); if (la <= 0) return;
   var p = sc.visual.p || {}, txt = String(p.titulo || sc.antetitulo || "").toUpperCase(); g.save(); g.globalAlpha *= la;
   if (v.sinEtiqueta) { g.restore(); return; } /* (comparacion ya muestra sus tarjetas con título) */ E.text(txt, box.w / 2, bh / 2 - 6, 32, C.muted, { mono: true, heavy: true, align: "center", width: box.w - 120 });
   for (var i = 0; i < 3; i++) E.circle(box.w / 2 + (i - 1) * 34, bh / 2 + 40, 7 + 4 * Math.max(0, Math.sin(t * 5 - i * 1.1)), E.rgba(C.acento, .55)); g.restore(); }
-function gestos(sc, t, box, comp) {
-  var M = sc.M || []; if (!M.length) return; var v = visualDe(sc), u = usoDe(comp, box), f = v && v.foco ? v.foco(sc.visual.p || {}, u) : { x: u.x + u.w / 2, y: u.y + u.h / 2 };
-  for (var i = 0; i < M.length; i++) { var dt = t - M[i]; if (dt < 0 || dt > .65) continue; var p = E.ease(dt / .65), a = 1 - p;
-    g.save(); g.globalAlpha = .6 * a; g.strokeStyle = C.acento; g.lineWidth = 4 + 5 * a; g.beginPath(); g.arc(f.x, f.y, 40 + 360 * p, 0, tau); g.stroke(); g.globalAlpha = .3 * a; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 20 + 220 * p, 0, tau); g.stroke(); g.restore(); }
-}
 function dibujarVisual(sc, t, box, cm, uso) {
   var v = visualDe(sc); if (!v) return;
   v.dibujar({ g: g, t: t, u: t - sc.start, box: { x: 0, y: 0, w: box.w, h: box.h }, uso: uso, p: sc.visual.p || {}, G: sc.G && sc.G.length ? sc.G : [sc.start + .5], th: TH, C: C, E: E, sc: sc, cam: cm });
@@ -187,12 +182,12 @@ function escena(i, t, a) {
     g.save(); g.globalAlpha *= .5; g.strokeStyle = E.rgba(C.linea, .5); g.lineWidth = 1; var pxo = -(cm.fx - .5) * (cm.z - 1) * 300;
     for (var gx = -60; gx < box.w + 60; gx += 60) { g.beginPath(); g.moveTo(gx + pxo, 0); g.lineTo(gx + pxo, bh); g.stroke(); } for (var gy = 0; gy < bh; gy += 60) { g.beginPath(); g.moveTo(0, gy); g.lineTo(box.w, gy); g.stroke(); } g.restore();
     ambiente(t, box, 1);
-    g.save(); g.translate(0, 4 * Math.sin(t * 1.15 + sc.start)); aplicarCamara(box, cm); dibujarVisual(sc, t, box, cm, uso); g.restore(); etiquetaEspera(sc, t, box, bh); gestos(sc, t, box, comp);
+    g.save(); g.translate(0, 4 * Math.sin(t * 1.15 + sc.start)); aplicarCamara(box, cm); dibujarVisual(sc, t, box, cm, uso); g.restore(); etiquetaEspera(sc, t, box, bh);
     var vg = g.createLinearGradient(0, 0, 0, bh); vg.addColorStop(0, "rgba(0,0,0,.18)"); vg.addColorStop(.2, "rgba(0,0,0,0)"); vg.addColorStop(.8, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.22)"); g.fillStyle = vg; g.fillRect(0, 0, box.w, bh);
     g.restore();
     g.restore();
-  } else if (panel) { ambiente(t, box, 1); gestos(sc, t, box, comp); /* panel aún oculto: el plano no se queda quieto (partículas y anillos de sub-golpe) */
-  } else { ambiente(t, box, .6); g.save(); aplicarCamara(box, cm); dibujarVisual(sc, t, box, cm, uso); g.restore(); gestos(sc, t, box, comp); }
+  } else if (panel) { ambiente(t, box, 1); /* panel aún oculto: el plano no se queda quieto (partículas de fondo) */
+  } else { ambiente(t, box, .6); g.save(); aplicarCamara(box, cm); dibujarVisual(sc, t, box, cm, uso); g.restore(); }
   g.restore();
   if (sc.rotulo) { g.save(); g.globalAlpha = a * E.ease(local / .5); g.font = E.font(26, 700, "mono"); var rw = Math.min(940, g.measureText(sc.rotulo).width + 40), rx = 540 - rw / 2, ry = 1656; /* franja propia entre los subtítulos (hasta ~1644) y la línea del pie (1722): no pisa titular, panel ni subtítulos */ E.rect(rx, ry, rw, 52, E.rgba(C.bg, .88), C.alerta, 26, 2); E.text(sc.rotulo, rx + rw / 2, ry + 36, 26, C.alerta, { mono: true, heavy: true, align: "center", width: rw - 28 }); g.restore(); }
   g.globalAlpha = a; titular(sc, t, comp, a);

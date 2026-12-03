@@ -5,6 +5,7 @@
   "version": 1,
   "description": "Suelta una imagen sobre el bot. ComfyUI local separa el sujeto con BiRefNet y guarda un PNG transparente.",
   "categoria": "Imágenes",
+  "subcategoria": "Recorte",
   "vars": {
     "RECORTES": {
       "description": "Carpeta para los PNG transparentes",

@@ -75,3 +75,36 @@ export function montarAncho(o: OpcionesAncho): void {
   if (cab) { const agrupar = drawer.ownerDocument.createElement("span"); agrupar.className = "dhead-acc"; agrupar.append(b); if (cerrar) { cab.insertBefore(agrupar, cerrar); agrupar.append(cerrar); } else cab.append(agrupar); }
   win.addEventListener("resize", () => { if (drawer.isConnected) aplicar(actual()); }, { once: true });
 }
+
+// ---------------------------------------------------------------- 0.37.11: ancho de la ficha del bot (el panel flotante a la derecha de la pradera)
+export const FICHA_MIN = 320, FICHA_MAX = 720, FICHA_NORMAL = 420;
+/** Por defecto `min(420px, 92vw)`. */
+export const fichaPorDefecto = (vw: number) => Math.min(FICHA_NORMAL, Math.round(vw * 0.92));
+/** Entre 320 y 720 px, y nunca más de lo que cabe en la ventana (menos el margen). */
+export const fichaLimitar = (px: number, vw: number) => { const max = Math.max(240, Math.min(FICHA_MAX, vw - MARGEN)), min = Math.min(FICHA_MIN, max); return Math.round(Math.min(max, Math.max(min, Number.isFinite(px) ? px : fichaPorDefecto(vw)))); };
+/** Lo guardado por una versión anterior (o roto) → un número válido o nada. */
+export function leerAnchoFicha(st: unknown): number | undefined { const w = st && typeof st === "object" ? (st as { anchoFicha?: unknown }).anchoFicha : undefined; return typeof w === "number" && Number.isFinite(w) && w >= 200 && w <= 4000 ? Math.round(w) : undefined; }
+export const fichaEfectivo = (w: number | undefined, vw: number) => (w ? fichaLimitar(w, vw) : Math.min(fichaPorDefecto(vw), Math.max(240, vw - MARGEN)));
+/** Ancho de la ficha del bot: borde izquierdo arrastrable (o con flechas), recordado en el estado del webview. El borde vive FUERA de la ficha (esta se desplaza) y sigue su posición. Una sola vez al iniciar. */
+export function montarAnchoFicha(panel: HTMLElement, o: { leer(): number | undefined; guardar(w: number | undefined): void }): void {
+  const doc = panel.ownerDocument, win = doc.defaultView!, vw = () => win.innerWidth;
+  const grip = doc.createElement("div");
+  grip.className = "pgrip"; grip.tabIndex = 0; grip.setAttribute("role", "separator"); grip.setAttribute("aria-orientation", "vertical"); grip.setAttribute("aria-label", "Cambiar el ancho de la ficha del bot (arrastra, o usa las flechas izquierda y derecha)"); grip.title = "Arrastra para cambiar el ancho · doble clic: ancho normal";
+  doc.body.appendChild(grip);
+  const actual = () => fichaEfectivo(o.leer(), vw());
+  const sitiar = () => { const r = panel.getBoundingClientRect(), angosto = win.matchMedia?.("(max-width:760px)").matches; grip.hidden = panel.hidden || !!angosto || r.width === 0; if (grip.hidden) return; grip.style.left = Math.round(r.left - 5) + "px"; grip.style.top = Math.round(r.top) + "px"; grip.style.height = Math.round(r.height) + "px"; };
+  const aplicar = (px: number) => { panel.style.setProperty("--pw", px + "px"); grip.setAttribute("aria-valuenow", String(px)); grip.setAttribute("aria-valuemin", String(fichaLimitar(0, vw()))); grip.setAttribute("aria-valuemax", String(fichaLimitar(99999, vw()))); grip.setAttribute("aria-valuetext", `${px} píxeles de ancho`); sitiar(); };
+  aplicar(actual());
+  grip.addEventListener("pointerdown", e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId);
+    const x0 = e.clientX, w0 = actual();
+    const mover = (m: PointerEvent) => { const w = fichaLimitar(w0 + (x0 - m.clientX), vw()); aplicar(w); o.guardar(w); };
+    const fin = () => { grip.removeEventListener("pointermove", mover); grip.removeEventListener("pointerup", fin); grip.removeEventListener("pointercancel", fin); };
+    grip.addEventListener("pointermove", mover); grip.addEventListener("pointerup", fin); grip.addEventListener("pointercancel", fin);
+  });
+  grip.addEventListener("dblclick", () => { o.guardar(undefined); aplicar(actual()); });
+  grip.addEventListener("keydown", e => { const p = e.shiftKey ? PASO_GRANDE : PASO, w = e.key === "ArrowLeft" ? actual() + p : e.key === "ArrowRight" ? actual() - p : e.key === "Home" ? FICHA_MIN : e.key === "End" ? FICHA_MAX : undefined; if (w === undefined) return; e.preventDefault(); const f = fichaLimitar(w, vw()); aplicar(f); o.guardar(f); });
+  new MutationObserver(sitiar).observe(panel, { attributes: true, attributeFilter: ["hidden", "style", "class"] });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(sitiar).observe(panel);
+  win.addEventListener("resize", () => aplicar(actual()));
+}

@@ -193,13 +193,13 @@ export interface Validador { validar(spec: SpecSimulacion, o?: OpcionesValidar):
  * Abre UN navegador para validar (y reusa la página para los reintentos). La página no tiene red (intercepción + modo sin conexión) y solo trae la caja:
  * el código corre en el iframe sandbox → Worker, nunca en esta página.
  */
-export async function abrirValidador(o: { browser?: string; assetsDir?: string } = {}): Promise<Validador> {
+export async function abrirValidador(o: { browser?: string; assetsDir?: string; /** Banderas extra de Chrome (por defecto ninguna). */ args?: string[] } = {}): Promise<Validador> {
   const exe = findBrowser(o.browser);
   if (!exe) throw new Error("Para validar la simulación hace falta Google Chrome o Microsoft Edge instalado.");
   const dir = media(o.assetsDir), src = fs.readFileSync(path.join(dir, "pradera-simulacion.js"), "utf8");
   let three: string | undefined;
   const live: { browser?: Launched; profile?: string } = {};
-  const b = await launchBrowser(exe, live, () => false, undefined, "validar la simulación");
+  const b = await launchBrowser(exe, live, () => false, undefined, "validar la simulación", false, o.args ?? []);
   const page = await b.newPage();
   await page.setRequestInterception(true);
   page.on("request", r => { const u = r.url(); if (u.startsWith("data:") || u.startsWith("blob:") || u.startsWith("about:")) void r.continue().catch(() => undefined); else void r.abort("blockedbyclient").catch(() => undefined); });

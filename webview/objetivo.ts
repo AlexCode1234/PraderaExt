@@ -10,7 +10,7 @@ export interface ConnOpt { id: string; name: string; models?: Array<{ id: string
 import { normGoalModo } from "../src/types";
 import { goalCanResume, goalDraftSeed } from "../src/agent/goalControls";
 import { renderPedir } from "./pedirDatos";
-import { TXT_EN_PROCESO, avanceObjetivo, pasoDesaparecer, caminosActivos, estadoCaminos, normPoliticas, plantillaAModoFlujo } from "../src/agent/objetivoRutas";
+import { limpiarPara, TXT_EN_PROCESO, avanceObjetivo, pasoDesaparecer, caminosActivos, estadoCaminos, normPoliticas, plantillaAModoFlujo } from "../src/agent/objetivoRutas";
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 export interface GoalDraft { text: string; crit: string; modo: GoalModo; max: number; sinTope: boolean; horas: number; usd: number; llam: number; abrir: boolean; abrirTocado: boolean; ans: string; rethink: string; revisor: GoalRevisor; juezConn: string; juezModel: string; menores: boolean; caminos: number; respConn: string; respModel: string; escalarAutomatico: boolean; alCumplir: AlCumplir; avisarA: string; recordarHoras: number; nombre: string; plan: GoalModoFlujo }
@@ -74,10 +74,22 @@ function toolHtml(h: GoalHerramienta): string {
     <div class="gvb">${h.descripcion ? `<p>${esc(h.descripcion)}</p>` : ""}<pre>${esc(h.code.length > 2000 ? h.code.slice(0, 2000) + "\n…" : h.code)}</pre>${h.revocada ? "" : `<button class="btn sm" data-gtool="${esc(h.id)}">Revocar</button>`}</div></details>`;
 }
 
+/**
+ * 0.37.19: la tarjeta «Necesita de ti» de una cuenta o conexión. Nunca es un callejón: además de ir a crearla, la persona puede USAR lo que ya hay en el equipo (una CLI con su perfil,
+ * solo nombres) o RESPONDERLE al bot con texto libre; en los dos casos el objetivo sigue solo, sin crear nada. El motivo sale UNA vez.
+ */
+export function cuentaHtml(g: Goal, ans = ""): string {
+  const n = g.necesidad, para = limpiarPara(n?.para), ops = n?.opciones ?? [];
+  const usar = ops.length ? `<div class="irow"><label class="ilabel">Usar lo que ya tengo en el equipo<select id="gEquipo" aria-label="Lo que ya hay en el equipo">${ops.map((o, i) => `<option value="${i}">${esc(o.perfil ? `${o.cli} · ${o.perfil}` : o.cli)}</option>`).join("")}</select></label><button class="btn sm pri" id="gUsarEquipo">Usar esto y seguir</button></div>` : "";
+  return `<div class="gask"><p><b>Necesita de ti:</b> ${n?.tipo === "conexion" ? "una conexión" : "una cuenta"} de <b>${esc(n?.servicio ?? "un servicio")}</b>${para ? ` (${esc(para)})` : ""}. Créala en Tools y MCP; la llave la escribes tú, la IA no la ve. Al crearla, el objetivo sigue solo.</p>
+    <div class="irow"><button class="btn sm pri" id="gAcct">Ir a Tools y MCP</button><button class="btn sm" id="gContinue">Ya la creé, seguir</button></div>${usar}
+    <div class="irow"><input id="gAns" placeholder="Responder al bot… (ej. usa el perfil sandbox de la CLI de AWS)" value="${esc(ans)}" spellcheck="false" aria-label="Responder al bot sin crear la cuenta"><button class="btn sm" id="gAnswer">Responder</button></div></div>`;
+}
+
 export function objetivoHtml(b: Bot, conns: ConnOpt[] = []): string {
   const g = b.goal, d = draftOf(b), busy = goalBusy(g), act = goalActive(g);
   const n = g ? (g.descartadas ?? 0) + g.vueltas.length : 0;
-  const motivo = g?.motivo ? `<p>${esc(g.motivo)}</p>` : "";
+  const motivo = g?.motivo && !(g.estado === "esperando" && g.esperaTipo === "cuenta") ? `<p>${esc(g.motivo)}</p>` : "";   // 0.37.19: la tarjeta «Necesita de ti» ya dice lo mismo: no se repite arriba
   const ahora = g && g.estado === "trabajando" ? `<p class="gnow"><b>Ahora:</b> ${esc(g.actual ?? `vuelta ${n + 1}`)}${g.proximaEn ? ` · próxima vuelta en <span data-gprox="${esc(g.proximaEn)}">${esc(enTxt(g.proximaEn))}</span>` : ""}</p>` : "";
   const av = g ? avanceObjetivo(g) : undefined, barra = g?.estado === "trabajando" && av && av.total > 0 ? `<progress class="gbar" max="${av.total}" value="${av.hechos}" aria-label="Avance del objetivo: ${esc(av.texto)}"></progress>` : "";
   const head = g && g.estado !== "inactivo" ? `<div class="gstate ${pillOf(g.estado)}"><span class="pill ${pillOf(g.estado)}">${esc(ESTADO_TXT[g.estado])}${g.estado === "trabajando" ? ` · ${esc(avanceObjetivo(g).texto)}` : ""}</span>${barra}${ahora}${motivo}</div>` : "";
@@ -87,7 +99,7 @@ export function objetivoHtml(b: Bot, conns: ConnOpt[] = []): string {
     : g?.estado === "esperando" && g.esperaTipo === "codigo"
       ? `<div class="gask"><p>Hay código esperando tu revisión (nada se ejecuta sin tu aprobación). Verás el código completo, lo que dice su autor${g.revisionCodigo === "juez" ? " y lo que opinó el juez" : ""}. Apruébalo o recházalo (con motivo): el objetivo sigue solo.</p><div class="irow"><button class="btn sm pri" id="gCode">Revisar código</button><button class="btn sm" id="gResume">Ya lo decidí, seguir</button></div></div>`
       : g?.estado === "esperando" && g.esperaTipo === "cuenta"
-        ? `<div class="gask"><p><b>Necesita de ti:</b> ${g.necesidad?.tipo === "conexion" ? "una conexión" : "una cuenta"} de <b>${esc(g.necesidad?.servicio ?? "un servicio")}</b>${g.necesidad?.para ? " para " + esc(g.necesidad.para) : ""}. Créala en Tools y MCP; la llave la escribes tú, la IA no la ve. Al crearla, el objetivo sigue solo.</p><div class="irow"><button class="btn sm pri" id="gAcct">Ir a Tools y MCP</button><button class="btn sm" id="gContinue">Ya la creé, seguir</button></div></div>`
+        ? cuentaHtml(g, d.ans)
         : g?.estado === "esperando" && g.esperaTipo === "navegador"
           ? g.persona?.tipo === "pestana"
             ? `<div class="gask"><p>Comparte la lectura de <b>${esc(g.persona.host ?? "la página")}</b> con ${esc(b.name)}. Puedes usar tu pestaña con la sesión iniciada.</p><button class="btn sm pri" id="gLoginNav">Compartir desde mi navegador</button></div>`
@@ -261,6 +273,7 @@ export function bindObjetivo(root: HTMLElement, b: Bot, post: (m: FromWebview) =
   bt("#gCode", () => post({ type: "goal:approveCode", id: b.id }));
   bt("#gResume", () => post({ type: "goal:resume", id: b.id }));
   bt("#gAcct", () => openTools?.());
+  bt("#gUsarEquipo", () => { const i = Number($i<HTMLSelectElement>("#gEquipo")?.value), o = b.goal?.necesidad?.opciones?.[i]; if (o) post({ type: "goal:answer", id: b.id, text: o.texto }); });
   bt("#gLogin", () => post({ type: "conn:login", id: b.engine }));
   bt("#gBack", () => post({ type: "goal:backTemplate", id: b.id }));
   bt("#gRethinkGo", () => { if (d.rethink.trim()) { post({ type: "goal:rethink", id: b.id, text: d.rethink.trim() }); d.rethink = ""; } });

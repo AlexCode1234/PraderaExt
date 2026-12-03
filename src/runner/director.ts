@@ -320,7 +320,7 @@ const hsl = (h: number, s: number, l: number): string => {
 /**
  * Una dirección y un guion seguros derivados del tema (sin IA): paleta, tipografía, ritmo, transición, fondo, estilo de casa y ESTRUCTURA salen de la
  * semilla, así temas distintos se ven distintos. Cumple las reglas de dirección: gancho de contraste, golpes de 2 a 3,5 s, 3 formatos o más, fondo no
- * liso, cámara y cierre con llamado. El respaldo conserva frases completas de la fuente; no pretende sustituir la escritura editorial por IA.
+ * liso, cámara y cierre con llamado. Hay tres estructuras (lámina; terminal + tira de film; pantalla dividida) que salen del tema y del objetivo. El respaldo conserva frases completas de la fuente; no pretende sustituir la escritura editorial por IA.
  */
 export function direccionSegura(e: DirectorEntrada, cat: Catalogo = catalogo()): PlanDireccion {
   const base = String(e.tema ?? (typeof e.datos === "string" ? e.datos : JSON.stringify(e.datos ?? "")) ?? "").trim() || "Video", sem = semillaNum(e.semilla ?? base), fam = tipografiasDisponibles(cat.fuentes);
@@ -341,17 +341,33 @@ export function direccionSegura(e: DirectorEntrada, cat: Catalogo = catalogo()):
   }
   if (!partes.length) partes.push("El texto del post no incluye detalles suficientes para explicar este tema.");
   const camaras = ["acercar", "paralaje", "izquierda", "alejar", "paneo-inercia", "derecha"], cam = (i: number) => camaras[(sem + i) % camaras.length];
-  const conVoz = (formato: string, datos: Record<string, unknown>, voz: string, i: number) => {
-    const dur = Math.max(3, voz.split(/\s+/).length * 0.42 + 0.8);
+  const conVoz = (formato: string, datos: Record<string, unknown>, voz: string, i: number, durMin = 3) => {
+    const dur = Math.max(durMin, voz.split(/\s+/).length * 0.42 + 0.8);
     return { formato, datos, voz, dur, golpes: golpesNarrativos(dur), camara: cam(i), transicion: { tipo: i ? "deslizar" : "fundido", dur: 0.35 } };
   };
+  // ESTRUCTURA (0.37.17): tres armados distintos que salen del tema (semilla) y del objetivo; la voz sigue siendo frases completas de la fuente en TODOS.
+  //   0 lámina (gancho > lámina… > cta) · 1 terminal + tira de film (gancho > terminal > tira-film > cta) · 2 pantalla dividida (gancho > dividida > bloque… > cta)
+  //   El objetivo manda el armado (informar = lámina, vender = dividida, explicar = terminal); sin objetivo lo decide el tema, y una semilla explícita lo rota.
+  const objIdx = ({ informar: 0, vender: 2, explicar: 1 } as Record<string, number>)[String(e.objetivo)];
+  const estructura = objIdx === undefined ? (sem >>> 3) % 3 : (objIdx + (e.semilla === undefined ? 0 : (sem >>> 3))) % 3, rot = (t: string, n: number, alt: string) => rotuloEntero(t, n, alt);
   const escenas: Array<Record<string, unknown>> = [];
   escenas.push(conVoz("gancho", { frase: rotuloEntero(material.titulo, 66, "¿Qué cambia con esta noticia?") }, partes[0], 0));
-  partes.slice(1).forEach((p, i) => escenas.push(conVoz("lamina", {
-    titulo: i ? "Por qué importa" : "Qué cambia",
-    zonas: [{ id: "hecho", titulo: "El dato", texto: rotuloEntero(p, 100, "Escucha el dato completo"), icono: i ? "lupa" : "engranaje" },
-      { id: "contexto", titulo: "En contexto", texto: "Contrasta los detalles disponibles", icono: "chat", acento: "acento2" }],
-  }, p, i + 1)));
+  const resto = partes.slice(1);
+  if (estructura === 0) {
+    resto.forEach((p, i) => escenas.push(conVoz("lamina", {
+      titulo: i ? "Por qué importa" : "Qué cambia",
+      zonas: [{ id: "hecho", titulo: "El dato", texto: rot(p, 100, "Escucha el dato completo"), icono: i ? "lupa" : "engranaje" },
+        { id: "contexto", titulo: "En contexto", texto: "Contrasta los detalles disponibles", icono: "chat", acento: "acento2" }],
+    }, p, i + 1)));
+  } else if (estructura === 1) {
+    resto.forEach((p, i) => escenas.push(i === 0
+      ? conVoz("terminal", { titulo: "~/idea", lineas: [{ texto: `pensar "${rot(material.titulo, 34, "la idea")}"` }, { texto: rot(p, 52, "Escucha el dato completo"), prompt: false, etiqueta: "ok" }] }, p, 1)
+      : conVoz("tira-film", { cuadros: partes.slice(0, 4).map((x, k) => ({ texto: rot(x, 28, `Idea ${k + 1}`), etiqueta: "0" + (k + 1) })), cada: 1.4 }, p, i + 1, 4.2)));
+  } else {
+    resto.forEach((p, i) => escenas.push(i === 0
+      ? conVoz("dividida", { franjas: [{ texto: rot(p, 90, "Escucha el dato completo") }, { formato: "lista", datos: { titulo: "Lo clave", items: [...partes.map((x, k) => rot(x, 40, `Dato ${k + 1}`)), "Contrasta con el contexto"].slice(0, 3) } }] }, p, 1)
+      : conVoz("bloque", { texto: rot(p, 88, "Escucha el dato completo") }, p, i + 1)));
+  }
   escenas.push(conVoz("cta", { texto: "Conoce los detalles y sus límites", accion: e.objetivo === "vender" ? "Descúbrelo" : "Compara el resultado" }, "Compara el resultado con una tarea concreta.", partes.length));
   const estilo = ["neon", "editorial", "suizo", "vidrio", "bloque-grande", "periodico"][(sem >>> 5) % 6];
   const fondos = [{ tipo: "malla" }, { tipo: "patron", patron: (["puntos", "rejilla", "franjas"] as const)[(sem >>> 9) % 3], escala: 1 }, { tipo: "degradado", angulo: (sem >>> 5) % 360 }];
@@ -441,7 +457,7 @@ export async function dirigir(e: DirectorEntrada, ia: LlamarIA, o: { cat?: Catal
   }
   let s: PlanDireccion;
   try { s = direccionSegura(e, cat); } catch (err) { throw new Error(`${(err as Error).message} · lo que rechazó el motor de los planes de la IA: ${(rechazos.join(" || ") || errores.join(" | ") || "sin respuesta").slice(0, 1200)}`); }
-  return cierra(s, [`La IA no entregó un plan válido tras ${intentos} intento(s); usé una dirección segura derivada del tema. Último problema: ${(errores[0] ?? "sin respuesta").slice(0, 160)}`], { segura: true, errores: [...new Set(todos)].slice(0, 12) });
+  return cierra(s, [`La IA no entregó un plan válido tras ${intentos} intento(s); RESPALDO, no es el camino normal: usé una dirección segura sin IA derivada del tema (el director falló; el juez debe devolver esto a quien arregla al Director). Último problema: ${(errores[0] ?? "sin respuesta").slice(0, 160)}`], { segura: true, errores: [...new Set(todos)].slice(0, 12) });
 }
 
 /** Qué rol corrige cada regla de la hoja (mapa fijo del motor; el plan es uno solo y cada rol toca solo su parte). */

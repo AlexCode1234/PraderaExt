@@ -1,7 +1,7 @@
 import { esRedMarca, marcaDeCuenta, problemaNombre, type GrupoCuentas } from "./gruposCuentas";
 import { copiarBotAMarca, type CopiaBot } from "./copiarBot";
-import { copiaPropiaDeBot } from "./plantillaBot";
-import type { RedVideo } from "./publicaciones";
+import { copiaPropiaDeBot, firmaPaso, pasosIguales, origenDeCopia } from "./plantillaBot";
+import { apagarDestinosDeFabrica, destinosDeBotNuevo, type RedVideo } from "./publicaciones";
 import * as vscode from "vscode";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -13,6 +13,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { Bot, FlowTemplate, LastRun, LlmTotal, LlmUsage, RegistroCumplido, RunRecord } from "./types";
 import { agregarCumplido } from "./agent/objetivoRutas";
 import { idLibre, repararIds } from "./botsIds";
+import { posicionLibre, separarEncimados } from "./posicionesBots";
 import { validateFlow } from "./agent/contract";
 import { confirmarSinLlaves } from "./seguridadCompartir";
 import { flowsOf } from "./types";
@@ -71,6 +72,21 @@ export class Store {
     const r = repararIds(this.bots, () => randomUUID().slice(0, 8));
     if (r.cambios.length) await this.saveBots(r.bots);
     return r.cambios;
+  }
+  /** Bots encimados (misma pradera, a menos de ~1,4 de otro) se separan por id; no cambia nada más. Se llama una vez al activar. */
+  async repararPosiciones() {
+    const r = separarEncimados(this.bots);
+    if (r.cambios.length) await this.saveBots(r.bots);
+    return r.cambios;
+  }
+  /** 2026-12-02: Instagram queda fuera. UNA vez, los bots que ya existen parten con ese destino apagado (por id, nunca por nombre); si la persona lo enciende después, no se vuelve a apagar. Devuelve los ids cambiados. */
+  async apagarDestinosDeFabricaUnaVez(): Promise<string[]> {
+    const clave = "migracion.destinosDeFabrica.2026-12-02";
+    if (this.ctx.globalState.get<boolean>(clave, false)) return [];
+    const r = apagarDestinosDeFabrica(this.bots);
+    if (r.ids.length) await this.saveBots(r.bots);
+    await this.ctx.globalState.update(clave, true);
+    return r.ids;
   }
   async migrarPraderas() {
     const before = this.bots, m = migrar(this.ctx.globalState.get<Pradera[]>("praderas", []), before);
@@ -143,10 +159,12 @@ export class Store {
       schema: "pradera.bot/1", id: idLibre(new Set(this.bots.map(b => b.id)), () => randomUUID().slice(0, 8)), name,
       model: { file: `${kind}.glb`, anims: [...MODEL_ANIMS, ...(ANIM_FAUNA[kind] ?? [])] },
       engine: vscode.workspace.getConfiguration("pradera").get<string>("agent.connection", "claude"), vars: {},
-      position: [(Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6],
       pradera: this.praderaActiva.id,                       // un bot nuevo cae en la pradera que se está mirando
       ...partial, kind,
     };
+    bot.destinos = destinosDeBotNuevo(bot.destinos);                       // 2026-12-02: Instagram parte apagado (se enciende a mano en «Destinos activos»)
+    // un bot nuevo (normal o con objetivo) nace en un punto libre de SU pradera, nunca encima de otro
+    bot.position = posicionLibre(this.bots.filter(b => (b.pradera ?? "") === (bot.pradera ?? "")).map(b => b.position ?? [0, 0]), Math.random, partial.position);
     if (!bot.id || this.bots.some(b => b.id === bot.id)) bot.id = idLibre(new Set(this.bots.map(b => b.id)), () => randomUUID().slice(0, 8));   // un `id` que viene en el pedido tampoco puede repetir el de otro bot
     // un bot nuevo en una pradera con marca nace con esa marca (sus cuentas); una marca que ya viene en el pedido manda
     if (partial.grupoCuentas === undefined) { const m = marcaParaBotNuevo(this.praderas, bot.pradera ?? this.praderaActiva.id, this.gruposCuentas); if (m) bot.grupoCuentas = m; }
@@ -235,17 +253,36 @@ export class Store {
     await this.saveBots(this.bots.map(b => (b.template?.id === id ? { ...b, template: undefined } : b)));
   }
   /**
-   * Editar la plantilla de un bot que es de fábrica: el bot pasa a una copia propia (se crea una vez; pedir de nuevo reutiliza la misma). La de fábrica no se toca.
-   * Devuelve la copia y si es nueva.
+   * Editar la plantilla de un bot que es de fábrica: se le entrega la copia propia de trabajo (la de fábrica no se toca). 0.37.11: abrir «Editar» NO guarda nada ni cambia la plantilla del bot:
+   * la copia se crea al GUARDAR un cambio real (`guardarDesdeEditor`). Devuelve la copia y si es nueva (todavía sin guardar).
    */
   async plantillaPropiaDeBot(botId: string): Promise<{ template: FlowTemplate; nueva: boolean }> {
     const bot = this.bot(botId); if (!bot) throw new Error("Bot no encontrado.");
     const base = bot.template ? this.template(bot.template.id) : undefined; if (!base) throw new Error("Este bot no tiene plantilla: elige una antes de editarla.");
     const copia = copiaPropiaDeBot(base, bot), existente = this.template(copia.id);
-    if (!existente) await this.upsertTemplate(copia);
-    const t = existente ?? this.template(copia.id) ?? copia;
-    await this.updateBot({ id: bot.id, template: { id: t.id, version: t.version } });
-    return { template: t, nueva: !existente };
+    return { template: existente ?? copia, nueva: !existente };
+  }
+  /**
+   * Guardar desde el editor. Con `botId` y una copia propia que aún no existe, solo se crea si los pasos o las entradas cambiaron de verdad respecto de su origen;
+   * si no, el bot sigue con la plantilla original. Al crearla, el bot pasa a ella. Devuelve si se guardó.
+   */
+  async guardarDesdeEditor(t: FlowTemplate, botId?: string): Promise<{ guardada: boolean }> {
+    const bot = botId ? this.bot(botId) : undefined, nueva = !this.template(t.id);
+    if (bot && t.origen && nueva) {
+      const iguales = this.templates.filter(x => x.id === t.origen!.id).some(v => pasosIguales(t, v) && JSON.stringify(firmaPaso(v.vars ?? {})) === JSON.stringify(firmaPaso(t.vars ?? {})));
+      if (iguales) return { guardada: false };
+    }
+    await this.upsertTemplate(t);
+    if (bot && t.origen && bot.template?.id !== t.id) await this.updateBot({ id: bot.id, template: { id: t.id, version: t.version } });
+    return { guardada: true };
+  }
+  /** 0.37.11: «Volver a la plantilla original»: el bot deja su copia propia y usa la última versión de la plantilla de la que salió. La copia no se borra. */
+  async volverAPlantillaOriginal(botId: string): Promise<{ mensaje: string }> {
+    const bot = this.bot(botId); if (!bot?.template) throw new Error("Bot sin plantilla.");
+    const t = this.template(bot.template.id), o = t && origenDeCopia(t, bot.id), origen = o && this.template(o.id);
+    if (!t || !o || !origen) throw new Error("La plantilla de este bot no es una copia propia, o la original ya no está instalada.");
+    await this.updateBot({ id: bot.id, template: { id: origen.id, version: origen.version } });
+    return { mensaje: `${bot.name} volvió a la plantilla original «${origen.name}» v${origen.version}. Su copia propia (${t.name}) sigue en Plantillas.` };
   }
   async duplicateTemplate(id: string): Promise<FlowTemplate | undefined> {
     const t = this.template(id); if (!t) return;

@@ -120,8 +120,55 @@ export function destinosEfectivos(delBot: DestinosBot | undefined, globales: unk
   return { ...destinosBot(Object.fromEntries(lista.map(r => [r, false]))), ...destinosBot(delBot) };
 }
 
-const ESTADOS_ELIMINABLES: readonly EstadoPublicacion[] = ["pendiente", "rechazada", "publicada", "preparada", "ajustes", "corregida", "sin-conexion"];
-/** ¿Se puede eliminar este registro? En resultado incierto o envío en curso, antes hay que comprobar la red. */
+/**
+ * 2026-12-02 (decisión del proyecto): la cuenta de Instagram fue bloqueada y Instagram queda fuera. Los bots PARTEN con ese destino apagado (el mismo `destinos` de «Destinos activos»);
+ * se enciende a mano y no se vuelve a apagar solo. No se toca el ajuste global `destinosApagados` (la persona puede tenerlo en otro valor) ni se mira el nombre de ningún bot.
+ */
+export const DESTINOS_APAGADOS_DE_FABRICA: readonly RedVideo[] = ["instagram"];
+/** Apaga los destinos de fábrica en los bots que no tienen decisión propia sobre ellos. Elige por `id`; devuelve la lista nueva y los ids que cambió (sin tocar los demás campos). */
+export function apagarDestinosDeFabrica<T extends { id: string; destinos?: DestinosBot }>(bots: readonly T[]): { bots: T[]; ids: string[] } {
+  const ids: string[] = [];
+  const salida = bots.map(b => {
+    const falta = DESTINOS_APAGADOS_DE_FABRICA.filter(r => b.destinos?.[r] === undefined);
+    if (!falta.length) return b;
+    ids.push(b.id);
+    return { ...b, destinos: { ...b.destinos, ...Object.fromEntries(falta.map(r => [r, false])) } as DestinosBot };
+  });
+  return { bots: salida, ids };
+}
+/** `destinos` con los que nace un bot nuevo: los que traiga, más los de fábrica apagados si no dijo nada de ellos. */
+export const destinosDeBotNuevo = (destinos?: DestinosBot): DestinosBot | undefined => apagarDestinosDeFabrica([{ id: "", destinos }]).bots[0].destinos;
+/** ¿Este bot publica en alguna red de su plantilla? Con redes conocidas, «sin redes activas» = TODAS apagadas (no basta con que una lo esté). Sin plantilla conocida: el criterio de siempre (hay destinos y todos apagados). */
+export function sinRedesActivas(destinos: DestinosBot | undefined, redesPlantilla: readonly RedVideo[]): boolean {
+  if (!destinos || !Object.keys(destinos).length) return false;
+  return redesPlantilla.length ? redesPlantilla.every(r => destinos[r] === false) : Object.values(destinos).every(v => v === false);
+}
+const ESTADOS_QUE_DEJAN_DE_VERSE: readonly EstadoPublicacion[] = ["pendiente", "error", "sin-conexion", "incompleta"];
+/**
+ * Lo que la bandeja NO muestra de una red apagada para ese bot: sus registros pendientes / con error / sin conexión (ni pendiente, ni pregunta, ni error de una red que la persona dejó fuera),
+ * y esa red dentro de los `destinos` de una revisión que la ofrecía. Lo publicado, rechazado o en curso no se toca. Se calcula al mostrar: al encender la red vuelve todo, sin migrar datos.
+ */
+export function sinRedesApagadas<T extends Pick<Publicacion, "botId" | "red" | "estado"> & { redElegida?: RedVideo; destinos?: DestinoVideo[]; cupo?: unknown }>(items: readonly T[], apagadasDe: (botId: string) => DestinosBot | undefined): T[] {
+  const porNombre = Object.fromEntries((Object.keys(NOMBRES_REDES_VIDEO) as RedVideo[]).map(r => [NOMBRES_REDES_VIDEO[r], r])) as Record<string, RedVideo>;
+  const salida: T[] = [];
+  for (const p of items) {
+    const ap = apagadasDe(p.botId);
+    if (!ap || !Object.values(ap).some(v => v === false) || p.cupo) { salida.push(p); continue; }
+    const red = p.redElegida ?? porNombre[p.red];
+    if (red && destinoApagado(ap, red) && ESTADOS_QUE_DEJAN_DE_VERSE.includes(p.estado)) continue;
+    if (p.estado === "pendiente" && p.destinos?.some(d => destinoApagado(ap, d.id))) {
+      const quedan = p.destinos.filter(d => !destinoApagado(ap, d.id));
+      if (!quedan.length) continue;
+      salida.push({ ...p, destinos: quedan, destino: quedan.map(d => NOMBRES_REDES_VIDEO[d.id]).join(" · ") } as T); continue;
+    }
+    salida.push(p);
+  }
+  return salida;
+}
+
+/** 0.37.10: toda pieza se puede eliminar de Publicaciones, también las de resultado incierto (error / a medias): nunca un botón apagado sin salida. Solo espera la que se está enviando o aprobando AHORA. */
+const ESTADOS_ELIMINABLES: readonly EstadoPublicacion[] = ["pendiente", "rechazada", "publicada", "preparada", "ajustes", "corregida", "sin-conexion", "error", "incompleta"];
+/** ¿Se puede eliminar este registro? Solo no se puede mientras el envío está en curso: hay que esperar a que termine. */
 export function puedeEliminar(p: Pick<Publicacion, "estado"> & { retomable?: boolean }): { ok: true } | { ok: false; motivo: string } {
   if (ESTADOS_ELIMINABLES.includes(p.estado)) return { ok: true };
   const motivo: Partial<Record<EstadoPublicacion, string>> = {
@@ -142,6 +189,7 @@ export function textoEliminar(piezas: readonly Pick<Publicacion, "red" | "estado
     mensaje: `¿Eliminar «${titulo}» de Publicaciones?`,
     detalle: [
       `Se borran ${piezas.length} ${piezas.length === 1 ? "registro" : "registros"} de la bandeja${copias ? ` y ${copias} ${copias === 1 ? "copia" : "copias"} del video o la imagen` : ""} (con su pista de audio de escucha).`,
+      piezas.some(p => p.estado === "error" || p.estado === "incompleta") ? "Hay envíos de resultado incierto: si alguno llegó a salir en su red, eso NO se borra de la red." : "",
       enRedes.length ? `Lo ya publicado en ${[...new Set(enRedes)].join(", ")} NO se borra de allí. Pradera recordará que se envió para no volver a publicarlo sola en esa red.` : "",
       "El respaldo de videos no se toca.",
     ].filter(Boolean).join(String.fromCharCode(10)),
@@ -178,6 +226,23 @@ export function clasificarFalloEnvio(mensaje: string): { sinSalida: boolean; rec
   if (/^(YouTube necesita|YouTube: |Falta elegir|Elige explícitamente|Falta el MP4|Falta el token)/.test(m)) return { sinSalida: true, reconectar: false };
   return { sinSalida: false, reconectar: false };
 }
+/**
+ * 0.37.13 — PREGUNTAS DEL FLUJO (criterio: «cuando pasen problemas que pueden ser solucionados, que no se traten como problemas sino como partes del flujo»).
+ * Lo que a una red le falta y la persona puede responder NO es un fallo: es una pregunta. Las demás redes salen igual; esa red espera la respuesta y, al responder,
+ * su envío sigue solo. `privacidad` = TikTok necesita saber quién puede ver el video; `reconectar` = la red rechazó la cuenta (401/403: token vencido o sin permiso);
+ * `conectar` = la cuenta de esa red no está conectada o autorizada. Todo lo demás (red caída, rechazo de la red, respuesta ambigua) sigue siendo un fallo real.
+ */
+export type TipoPregunta = "privacidad" | "reconectar" | "conectar";
+export function preguntaDeMotivo(motivo: string | undefined, reconectar?: boolean): TipoPregunta | undefined {
+  const m = motivo ?? "";
+  if (faltaPrivacidadTikTok(m) || /^(No sali[óo][^:]*:\s*)?Falta elegir la privacidad de TikTok/i.test(m)) return "privacidad";
+  if (reconectar || clasificarFalloEnvio(m).reconectar || /hay que reconectar la cuenta/i.test(m)) return "reconectar";
+  if (/Falta la conexión|no está lista: autorízala|no tiene una cuenta de|No hay una cuenta de|Falta autorizar la cuenta|no está conectado por API/i.test(m)) return "conectar";
+  return undefined;
+}
+/** ¿Este registro es una pregunta y no un fallo? Un envío que SEGURO no salió (o una revisión devuelta) por algo que la persona responde. */
+export const esRegistroPregunta = (p: Pick<Publicacion, "estado" | "motivo"> & { sinSalida?: boolean; reconectar?: boolean }): boolean =>
+  (p.estado === "error" && !!p.sinSalida || p.estado === "pendiente") && !!preguntaDeMotivo(p.motivo, p.reconectar);
 /** Título de un video de YouTube: máximo 100 caracteres. Si el de la pieza es más largo, se corta en un límite de palabra y termina en «…» (nunca a media palabra). Un título corto propio de la pieza manda si cabe. */
 export const MAX_TITULO_YOUTUBE = 100;
 export function tituloYoutube(titulo: string, corto?: string, max = MAX_TITULO_YOUTUBE): string {
@@ -253,11 +318,11 @@ export const marcaEliminadaEn = (items: readonly Pick<Publicacion, "botId" | "re
 /** Los ids de las publicaciones son UUID: es la única forma que se acepta para armar la ruta de su carpeta. */
 export const esIdPublicacion = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 /** Cuadro de confirmación de «Publicar en una red»: dice qué se envía (el video de esta pieza, sin suponer que fue aprobado) y a qué cuenta. */
-export function textoPublicarEn(o: { red: RedVideo; pieza: string; bot: string; cuenta?: string; texto?: string; /** La pieza espera ajustes del juez: se publica tal como está, por decisión de la persona. */ observada?: boolean }): { mensaje: string; detalle: string } {
+export function textoPublicarEn(o: { red: RedVideo; pieza: string; bot: string; cuenta?: string; texto?: string; /** La pieza espera ajustes del juez: se publica tal como está, por decisión de la persona. */ observada?: boolean; /** 0.37.13 «Publicar de nuevo»: la pieza YA está publicada en esa red; esto crea una segunda publicación. */ duplicado?: boolean }): { mensaje: string; detalle: string } {
   const nombre = NOMBRES_REDES_VIDEO[o.red], texto = o.texto?.trim();
   return {
-    mensaje: `Vas a publicar de verdad en ${nombre}`,
-    detalle: `Pieza: «${o.pieza}» (${o.bot}).${String.fromCharCode(10)}Se envía el video de esta pieza ${o.cuenta ? `a la cuenta «${o.cuenta}» de ${nombre}` : `a la cuenta de ${nombre} que tiene el bot en su plantilla`}. Esto sale a la red de inmediato.${o.observada ? `${String.fromCharCode(10)}El juez dejó observaciones sobre esta pieza; la publicas tal como está, por decisión tuya.` : ""}${texto ? `${String.fromCharCode(10, 10)}Texto: ${texto.length > 280 ? texto.slice(0, 280) + "…" : texto}` : ""}`,
+    mensaje: o.duplicado ? `Vas a publicar OTRA VEZ en ${nombre}: queda duplicada` : `Vas a publicar de verdad en ${nombre}`,
+    detalle: `Pieza: «${o.pieza}» (${o.bot}).${String.fromCharCode(10)}${o.duplicado ? `Esta pieza ya está publicada en ${nombre}: esto crea una SEGUNDA publicación (la primera no se toca).${String.fromCharCode(10)}` : ""}Se envía el video de esta pieza ${o.cuenta ? `a la cuenta «${o.cuenta}» de ${nombre}` : `a la cuenta de ${nombre} que tiene el bot en su plantilla`}. Esto sale a la red de inmediato.${o.observada ? `${String.fromCharCode(10)}El juez dejó observaciones sobre esta pieza; la publicas tal como está, por decisión tuya.` : ""}${texto ? `${String.fromCharCode(10, 10)}Texto: ${texto.length > 280 ? texto.slice(0, 280) + "…" : texto}` : ""}`,
   };
 }
 
@@ -279,7 +344,7 @@ export const PRIVACIDAD_TIKTOK = [
 export const opcionesPrivacidadTikTok = (ids: readonly string[]): Array<{ id: string; etiqueta: string }> => [...new Set(ids)].map(id => ({ id, etiqueta: PRIVACIDAD_TIKTOK.find(x => x.id === id)?.etiqueta ?? id }));
 export const esPrivacidadTikTok = (v: unknown): v is (typeof PRIVACIDAD_TIKTOK)[number]["id"] => PRIVACIDAD_TIKTOK.some(x => x.id === v);
 /** ¿Este motivo de una red bloqueada es la falta de privacidad de TikTok? (la ficha ofrece elegirla ahí mismo). */
-export const faltaPrivacidadTikTok = (motivo: string | undefined) => /privacidad de TikTok/i.test(motivo ?? "");
+export const faltaPrivacidadTikTok = (motivo: string | undefined) => /privacidad de TikTok|quién puede ver el video en TikTok|privacidad devuelta por TikTok/i.test(motivo ?? "");
 /** Lo que se le dice a la persona cuando el bot no pudo guardar dónde iba (antes: «punto de control»). Las revisiones ya guardadas pueden traer el texto viejo: `esMotivoSinPunto` reconoce los dos. */
 export const MOTIVO_SIN_PUNTO = "El bot no pudo guardar dónde iba. Revisa su ejecución antes de continuar.";
 export const esMotivoSinPunto = (m: string | undefined) => /^(No se pudo guardar el punto|El bot no pudo guardar dónde iba)/.test(m ?? "");

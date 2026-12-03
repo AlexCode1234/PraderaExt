@@ -23,7 +23,7 @@ import { montarBarra } from "./praderas";
 import { crearCargador } from "./cargando";
 import { crearLatido, mostrarMuerto, ocultarMuerto } from "./latido";
 import { aplicarAcordeon, conservar, storeVscode, slug, type SeccionInfo } from "./acordeon";
-import { montarAncho, leerAnchos } from "./cajonAncho";
+import { montarAncho, leerAnchos, montarAnchoFicha, leerAnchoFicha } from "./cajonAncho";
 import { armarItems, filtrar, agrupar, filaHtml, filtrosTxt, ordenGuardado, modoDe, MODO_TXT, MODO_LINEA, SUGERENCIA_VARIEDAD, FILTROS, type Filtro, type Orden } from "./plantillas";
 import { conexionesHtml, bindConexiones, conexionCreada, conexionFallo, conexionIngreso, ingresoDe, newWiz, tomarClaveEnEspera, type Wiz } from "./conexiones";
 import { praderaDe, botsDelAlcance, idsDelAlcance, filtrarPorBots, esAlcance, type Pradera, type Actividad, type Alcance } from "../src/praderas";
@@ -31,7 +31,7 @@ import { entradasHtml, conexionesMalas, type CtxEntradas } from "./entradas";
 import { esFaltante } from "../src/runner/entradas";
 import { flowsOf } from "../src/types";
 import { plantillaLecturaHtml } from "./verPlantilla";
-import { pedidoCambioPlantilla, pedidoCambioPieza } from "../src/plantillaBot";
+import { pedidoCambioPlantilla, pedidoCambioPieza, origenDeCopia } from "../src/plantillaBot";
 import { copiarMarcaHtml, copiarMarcaWire, avisoCopiado } from "./copiarMarca";
 import { esAtajoLimpio, indicadorHtml, limpioGuardado } from "./modoLimpio";
 import { esRedMarca, type GrupoCuentas } from "../src/gruposCuentas";
@@ -70,16 +70,21 @@ let publicaciones:PublicacionVista[]=[];
 let redesPorBot:Record<string,RedVideo[]>={};   // redes con destino en la plantilla de cada bot (lo calcula el host)
 let conexionesPorBot:Record<string,Partial<Record<RedVideo,import("../src/publicaciones").ConexionRed>>>={};   // conexión de HOY de cada red por bot (cuentas de su marca; lo calcula el host)
 let destinosGlobales:string[]=[];   // redes apagadas para todos los bots (ajuste pradera.publicaciones.destinosApagados)
-const pubUI=montarPublicaciones($("#publicaciones"),(id,aprobar,btn,red)=>{run(`publicacion:${id}`,aprobar?"procesar la publicación revisada":"rechazar la publicación",btn,{type:"publicaciones:decidir",id,aprobar,red});},()=>post({type:"publicaciones:listar"}),(id,btn)=>{run(`publicacion:${id}`,"preparar una nueva revisión",btn,{type:"publicaciones:noPublicado",id});},(id,index)=>post({type:"publicacion:audio",id,index}),(id,campo)=>post({type:"publicaciones:copiar",id,campo}),irAConexionDeRed,{
+const pubUI=montarPublicaciones($("#publicaciones"),(id,aprobar,btn,red,privacidad)=>{run(`publicacion:${id}`,aprobar?"procesar la publicación revisada":"rechazar la publicación",btn,{type:"publicaciones:decidir",id,aprobar,red,...(privacidad?{privacidad}:{})});},()=>post({type:"publicaciones:listar"}),(id,btn)=>{run(`publicacion:${id}`,"preparar una nueva revisión",btn,{type:"publicaciones:noPublicado",id});},(id,index)=>post({type:"publicacion:audio",id,index}),(id,campo)=>post({type:"publicaciones:copiar",id,campo}),irAConexionDeRed,{
   eliminar:(ids,btn)=>{run(`publicacion:${ids[0]}`,"eliminar la publicación",btn,{type:"publicaciones:eliminar",ids});},
-  publicarEn:(id,red,btn)=>{run(`publicacion:${id}:${red}`,`publicar en ${NOMBRES_REDES_VIDEO[red]}`,btn,{type:"publicaciones:publicarEn",id,red});},
+  publicarEn:(id,red,btn,privacidad,duplicar)=>{run(`publicacion:${id}:${red}`,duplicar?`publicar de nuevo en ${NOMBRES_REDES_VIDEO[red]}`:`publicar en ${NOMBRES_REDES_VIDEO[red]}`,btn,{type:"publicaciones:publicarEn",id,red,...(privacidad?{privacidad}:{}),...(duplicar?{duplicar:true}:{})});},
+  // 0.37.13: apagar/encender una red del bot desde la ficha de la pieza: el MISMO `destinos` del bot que «Destinos activos» (bot:update; el host lo normaliza)
+  destino:(botId,red,encendido,btn)=>{const b=bots.find(x=>x.id===botId);if(!b)return;const d={...(b.destinos??{})} as Record<string,boolean>;if(encendido)delete d[red];else d[red]=false;
+    run(`bot:destino:${botId}:${red}`,`${encendido?"encender":"apagar"} ${NOMBRES_REDES_VIDEO[red]} para ${b.name}`,btn,{type:"bot:update",bot:{id:botId,destinos:d}});},
+  apagadasGlobales:()=>destinosGlobales.filter((r):r is RedVideo=>Object.prototype.hasOwnProperty.call(NOMBRES_REDES_VIDEO,r)),
+  privacidadGuardada:botId=>{const v=bots.find(x=>x.id===botId)?.vars?.TIKTOK_PRIVACIDAD;return typeof v==="string"&&v?v:undefined;},
   apagadasDe:botId=>destinosEfectivos(bots.find(b=>b.id===botId)?.destinos,destinosGlobales),
   sePublico:(id,btn)=>{run(`publicacion:${id}`,"marcar la pieza como publicada",btn,{type:"publicaciones:sePublico",id});},
   redesDe:botId=>redesPorBot[botId],
   conexionesDe:botId=>conexionesPorBot[botId],
   praderaDe:botId=>{const b=bots.find(x=>x.id===botId);if(!b||!praderas.length)return undefined;const p=praderaDe(praderas,b);return {id:p.id,nombre:p.name};},
   alcance:{ids:()=>alcanceIds(),modo:()=>alcance,pradera:()=>nombrePraderaActiva(),hayVarias:()=>praderas.length>1,cambiar:m=>cambiarAlcance(m)},
-  publicarTodos:(pasos,btn,fuera,confirmado)=>{run(`publicacion:${pasos[0].id}:todos`,"publicar en todos los canales",btn,{type:"publicaciones:publicarTodos",pasos,fuera,...(confirmado?{confirmado:true}:{})});},
+  publicarTodos:(pasos,btn,fuera,confirmado,privacidad)=>{run(`publicacion:${pasos[0].id}:todos`,"publicar en todos los canales",btn,{type:"publicaciones:publicarTodos",pasos,fuera,...(confirmado?{confirmado:true}:{}),...(privacidad?{privacidad}:{})});},
   rastro:(accion,detalle)=>post({type:"publicaciones:rastro",accion,detalle}),
   // «Pedir un cambio» de una pieza que no pasó por el juez: el chat con el agente, enfocado en esa pieza y la plantilla de su bot
   pedirCambio:(p,btn)=>{const b=bots.find(x=>x.id===p.botId),t=b&&tplOf(b),pedido=b&&t?pedidoCambioPieza({bot:b,plantilla:t,deFabrica:fabrica[t.id]!==undefined,pieza:p.titulo,runId:p.runId}):undefined;
@@ -272,7 +277,18 @@ const chips = () => world.actors.forEach(a => world.onChip(a));
 // ---------------------------------------------------------------- registro
 const logEl = $("#log");
 const now = () => new Date().toLocaleTimeString("es-CL", { hour12: false, hour: "2-digit", minute: "2-digit" });
-function log(html: string, cls = "") { const d = document.createElement("div"); d.className = cls; d.innerHTML = `<span class="t">${now()}</span> ${html}`; logEl.prepend(d); while (logEl.children.length > 4) logEl.lastChild!.remove(); setTimeout(() => d.remove(), cls === "e" ? 20_000 : 9_000); }
+/** Los avisos caducan: informativos ~4 s, advertencias y errores ~8 s. El mismo texto repetido renueva el existente (no se apila). */
+const AVISO_MS = { info: 4_000, largo: 8_000 };
+const avisoTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
+function log(html: string, cls = "") {
+  const ms = cls === "" || cls === "ok" ? AVISO_MS.info : AVISO_MS.largo;
+  for (const old of Array.from(logEl.children)) if ((old as HTMLElement).dataset.msg === html && old.className === cls) { clearTimeout(avisoTimers.get(old)); old.remove(); }
+  const d = document.createElement("div"); d.className = cls; d.dataset.msg = html; d.innerHTML = `<span class="t">${now()}</span> ${html}`; logEl.prepend(d);
+  while (logEl.children.length > 4) logEl.lastChild!.remove();
+  avisoTimers.set(d, setTimeout(() => d.remove(), ms));
+}
+/** Escape / cambio de pantalla: quita los avisos a la vista (el error de la línea de operaciones y los de la bandeja de avisos). Devuelve si había alguno. */
+function cerrarAvisos(): boolean { const hubo = carga.cerrarError() || logEl.querySelector(".e,.w") !== null; logEl.querySelectorAll(".e,.w").forEach(d => d.remove()); return hubo; }
 
 function onEvent(e: RunEvent) {
   if (e.type === "run:input") { irAEntrada(e.botId, e.entrada); return; }
@@ -315,7 +331,7 @@ let inspector: InspectorHandle | undefined;      // inspector de ejecuciones abi
 const TRIG_TXT: Record<string, string> = { manual: "a mano", cron: "por horario", folder: "llegó un archivo", drop: "archivo soltado", onSave: "al guardar", webhook: "webhook", rss: "entrada nueva del RSS", email: "llegó un correo", telegram: "mensaje de Telegram", error: "por una falla" };
 const dur = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
 const when = (iso: string) => { const d = new Date(iso), today = new Date().toDateString() === d.toDateString(); return (today ? "hoy " : d.toLocaleDateString("es-CL", { day: "numeric", month: "short" }) + " ") + d.toLocaleTimeString("es-CL", { hour12: false, hour: "2-digit", minute: "2-digit" }); };
-function select(id: string | null) { if (id && !bots.some(b => b.id === id)) id = null; selected = id; confirmDel = false; openRun = ""; world.select(id); renderPanel(true); if (id && drawer) openDrawer(""); renderRoster(); if (id) post({ type: "runs:get", id }); }
+function select(id: string | null) { cerrarAvisos(); if (id && !bots.some(b => b.id === id)) id = null; selected = id; confirmDel = false; openRun = ""; world.select(id); renderPanel(true); if (id && drawer) openDrawer(""); renderRoster(); if (id) post({ type: "runs:get", id }); }
 world.onSelect = select;
 
 // ---------------------------------------------------------------- lista de bots (derecha)
@@ -378,7 +394,7 @@ function fichaCuenta(a: AccountInfo): string { const def = SERVICES[a.service], 
 function renderPanel(force = false) {
   const b = bots.find(x => x.id === selected);
   if (!b) { resultViews.sync(undefined, undefined, false); panel.hidden = true; panelKey = ""; return; }
-  const st = statusOf(b), t = tplOf(b), lr = lastRuns[b.id], busy = st.cls === "run";
+  const st = statusOf(b), t = tplOf(b), lr = lastRuns[b.id], busy = st.cls === "run", esperaRev = publicaciones.filter(p => p.botId === b.id && p.estado === "pendiente").length;   // 0.37.11: con una publicación esperando tu revisión no se dice «falló»
   resultViews.sync(b, t, busy);
   const fl = t ? flowsOf(t) : [], vars = Object.entries(t?.vars ?? {}), missing = missingInputs(b);
   // Destinos del bot: una casilla por red con tarjeta de destino en la plantilla. Desmarcar apaga esa red solo en este bot.
@@ -389,7 +405,7 @@ function renderPanel(force = false) {
   // "Darle un archivo" solo tiene sentido si algún flujo espera uno (disparador de archivo o usa {{trigger.…}})
   const wantsFile = fl.some(f => ["folder", "drop", "onSave"].includes(trigOf(f)?.trigger ?? "") || JSON.stringify(f.steps).includes("{{trigger."));
   const myRuns = runsOf[b.id] ?? [];
-  const key = JSON.stringify([myRuns.map(r => r.id), b, st, lr, templates.map(x => [x.id, x.version, x.name]), connections.map(c => c.id), confirmDel, world.clips(b.id), secrets[b.id], t?.vars, fl.map(f => f.name), webhooks?.hooks[b.id], webhooks?.listening, webhooks?.error, connections.map(c => [c.id, c.name, c.kind, c.voice, c.voices, c.savedVoices, c.models?.length, c.modelsError?.at]), tools.accounts, tools.gruposCuentas, tools.perfiles, tools.databases?.map(d => d.id)]);
+  const key = JSON.stringify([myRuns.map(r => r.id), b, st, lr, esperaRev, templates.map(x => [x.id, x.version, x.name]), connections.map(c => c.id), confirmDel, world.clips(b.id), secrets[b.id], t?.vars, fl.map(f => f.name), webhooks?.hooks[b.id], webhooks?.listening, webhooks?.error, connections.map(c => [c.id, c.name, c.kind, c.voice, c.voices, c.savedVoices, c.models?.length, c.modelsError?.at]), tools.accounts, tools.gruposCuentas, tools.perfiles, tools.databases?.map(d => d.id)]);
   if (!force && key === panelKey) return;
   // no pisar lo que se está escribiendo: solo se pospone si hay un campo de texto con cambios sin confirmar
   const ae = document.activeElement as HTMLInputElement | null;
@@ -406,9 +422,9 @@ function renderPanel(force = false) {
       ${goalHeaderHtml(b.goal)}
       <button class="rpin ${b.pinned ? "on" : ""}" id="pPin" aria-pressed="${!!b.pinned}" title="${b.pinned ? "Quitar ancla" : "Anclar: priorizar su etiqueta"}" aria-label="Anclar">${PIN_SVG}</button><button class="x" id="pClose" aria-label="Cerrar panel">×</button></div>
     <input id="pName" class="name" value="${esc(b.name)}" maxlength="24" aria-label="Nombre del bot" spellcheck="false">
-    <div class="sub">${esc(KIND_LABEL[b.kind] ?? b.kind)}${lr ? ` · última vez ${ago(lr.at)}${lr.ajusteEditorial ? " (montaje observado)" : lr.ok ? "" : " (falló)"}` : (b.goal?.estado === "trabajando" ? " · trabajando en su objetivo" : " · aún no ha trabajado")}</div>
+    <div class="sub">${esc(KIND_LABEL[b.kind] ?? b.kind)}${lr ? ` · última vez ${ago(lr.at)}${lr.ajusteEditorial ? " (montaje observado)" : lr.ok ? "" : esperaRev ? " (espera tu revisión)" : " (falló)"}` : (b.goal?.estado === "trabajando" ? " · trabajando en su objetivo" : " · aún no ha trabajado")}</div>
     ${b.goal?.text ? `<div class="sub goal-line" title="Objetivo del bot">Objetivo: ${esc(b.goal.text.length > 160 ? b.goal.text.slice(0, 159) + "…" : b.goal.text)}</div>` : ""}
-    ${lr && !lr.ok && lr.error ? `<div class="errbox">${esc(lr.error)}</div>` : ""}
+    ${lr && !lr.ok && esperaRev ? `<div class="espera-linea" role="status" title="${esc(lr.error ?? "")}">Espera tu revisión: ${esperaRev} ${esperaRev === 1 ? "publicación pendiente" : "publicaciones pendientes"} en Publicaciones.</div>` : lr && !lr.ok && lr.error ? `<div class="errbox">${esc(lr.error)}</div>` : ""}
     <div class="acts" style="${wantsFile ? "" : "grid-template-columns:1fr"}">
       <button class="btn pri" id="pRun" data-op="bot:run:${esc(b.id)}" ${busy || !t ? "disabled" : ""}>${busy ? "Trabajando…" : "Ejecutar ahora"}</button>
       <button class="btn rv-open" id="pResults">Dashboard</button>
@@ -416,7 +432,7 @@ function renderPanel(force = false) {
     </div>
     ${praderas.length > 1 ? `<label>Pradera<select id="pPra" aria-label="Pradera donde vive ${esc(b.name)}">${praderas.map(p => `<option value="${esc(p.id)}" ${p.id === praderaDe(praderas, b).id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>` : ""}
     <label>Plantilla · lo que repite<select id="pTpl"><option value="">Sin plantilla</option>${templates.filter(x => !esBorradorObjetivo(x.id) || x.id === t?.id).map(x => `<option value="${esc(x.id)}" ${x.id === t?.id ? "selected" : ""}>${esc(x.name)}${modoDe(x) ? " · " + MODO_TXT[modoDe(x)!] : ""}</option>`).join("")}</select></label>
-    <div class="tplbar" role="group" aria-label="Plantilla de ${esc(b.name)}"><button class="btn sm" id="pTplVer" ${t ? "" : "disabled"} title="Mira sus tarjetas, explicadas una por una, sin poder cambiar nada">Ver plantilla</button><button class="btn sm" id="pTplEdit" ${t ? "" : "disabled"} title="${t && fabrica[t.id] !== undefined ? "Es de fábrica: edita una copia propia de este bot" : "Abre el editor de flujos sobre esta plantilla"}">Editar</button><button class="btn sm pri" id="pTplAsk" ${t ? "" : "disabled"} title="Abre el chat con el agente ya enfocado en esta plantilla">Pedir un cambio</button></div>
+    <div class="tplbar" role="group" aria-label="Plantilla de ${esc(b.name)}"><button class="btn sm" id="pTplVer" ${t ? "" : "disabled"} title="Mira sus tarjetas, explicadas una por una, sin poder cambiar nada">Ver plantilla</button><button class="btn sm" id="pTplEdit" ${t ? "" : "disabled"} title="${t && fabrica[t.id] !== undefined ? "Es de fábrica: edita una copia propia de este bot" : "Abre el editor de flujos sobre esta plantilla"}">Editar</button><button class="btn sm pri" id="pTplAsk" ${t ? "" : "disabled"} title="Abre el chat con el agente ya enfocado en esta plantilla">Pedir un cambio</button>${t && volverAOriginal(b, t) ? `<button class="btn sm" id="pTplOrig" title="Deja de usar la copia propia y vuelve a «${esc(volverAOriginal(b, t)!.name)}», que recibe las actualizaciones. La copia se conserva en Plantillas.">Volver a la plantilla original</button>` : ""}</div>
     ${t && fabrica[t.id] !== undefined ? `<p class="ihelp tplnota">Plantilla de fábrica: al editarla o pedir un cambio se crea una copia propia de ${esc(b.name)}; la de fábrica no se toca.</p>` : ""}
     <label>Marca<select id="pGrupo"><option value="">Usar las cuentas de la plantilla</option>${(tools.gruposCuentas ?? []).map(g => `<option value="${esc(g.id)}" ${b.grupoCuentas===g.id?"selected":""}>${esc(g.nombre)}</option>`).join("")}</select></label>
     ${copiarMarcaHtml(b, tools.gruposCuentas ?? [], redesBot)}
@@ -441,8 +457,8 @@ function renderPanel(force = false) {
     <label>Animación<div class="seg" id="pAnims">${clips.map(c => `<button class="${(b.idleAnim ?? "auto") === c ? "on" : ""}" data-a="${c}">${ANIM_LABEL[c] ?? c}</button>`).join("")}</div></label>
     ${objetivoHtml(b, connections.filter(c => (c as { kind?: string }).kind !== "image" && (c as { kind?: string }).kind !== "voice" && (c as { kind?: string }).kind !== "elevenlabs" && (c as { kind?: string }).kind !== "imagelocal"))}
     <div class="runs"><div class="ihead">Ejecuciones<small>${myRuns.length ? `últimas ${myRuns.length}` : ""}</small>${myRuns.length ? `<button id="pRunsInspect" title="Línea de tiempo, entradas, tokens y tiempos de cada ejecución">inspector</button><button id="pRunsClear">borrar historial</button>` : ""}</div>
-      ${myRuns.length ? myRuns.slice(0, 10).map(r => `<details class="run ${r.ok ? "" : "bad"}" data-run="${esc(r.id)}" ${openRun === r.id ? "open" : ""}>
-        <summary><i class="dot ${r.ok ? "ok" : "bad"}"></i><b>${r.ajusteEditorial || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "ajustes") ? "Montaje pendiente de ajustes" : r.ok ? "Bien" : "Falló"}</b><span>${esc(when(r.at))} · ${esc(TRIG_TXT[r.trigger] ?? r.trigger)}${r.file ? " · " + esc(r.file) : ""}${r.flow ? " · " + esc(r.flow) : ""}</span><em>${dur(r.ms)}</em></summary>
+      ${myRuns.length ? myRuns.slice(0, 10).map(r => `<details class="run ${r.ok || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "pendiente") ? "" : "bad"}" data-run="${esc(r.id)}" ${openRun === r.id ? "open" : ""}>
+        <summary><i class="dot ${r.ok ? "ok" : "bad"}"></i><b>${r.ajusteEditorial || publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "ajustes") ? "Montaje pendiente de ajustes" : r.ok ? "Bien" : publicaciones.some(p => p.botId === b.id && p.runId === r.id && p.estado === "pendiente") ? "Espera tu revisión" : "Falló"}</b><span>${esc(when(r.at))} · ${esc(TRIG_TXT[r.trigger] ?? r.trigger)}${r.file ? " · " + esc(r.file) : ""}${r.flow ? " · " + esc(r.flow) : ""}</span><em>${dur(r.ms)}</em></summary>
         <div class="rsteps">${r.ajusteEditorial ? `<div class="iwarn">${esc(r.ajusteEditorial)}</div>` : ""}${r.error && !r.steps.some(s => s.error) ? `<div class="errbox">${esc(r.error)}</div>` : ""}
           ${r.steps.map((s, i) => `<div class="rstep ${s.status}"><div><i></i><b>${i + 1}. ${esc(s.title)}</b>${s.saveAs ? `<code>${esc(s.saveAs)}</code>` : ""}<small>${dur(s.ms)}</small></div>${s.error ? `<pre>${esc(s.error)}</pre>` : s.output ? `<pre>${esc(s.output.length > 700 ? s.output.slice(0, 700) + "\n…" : s.output)}</pre>` : ""}</div>`).join("")}
           <div class="rfoot">${r.retomable && !r.ok ? `<button class="btn sm pri" data-retomar="${esc(r.id)}" title="Vuelve a ejecutar la tarjeta que falló y sigue; lo ya hecho se conserva">Retomar desde donde falló</button><button class="btn sm" data-retomar-desde="${esc(r.id)}">Retomar desde…</button>` : ""}<button class="btn sm" data-runopen="${esc(r.id)}">Ver completo</button></div></div></details>`).join("")
@@ -542,7 +558,12 @@ function renderPanel(force = false) {
   panel.querySelectorAll<HTMLButtonElement>("#pColors .s").forEach(s => (s.onclick = () => up({ color: s.dataset.c || undefined })));
   $<HTMLInputElement>("#pColor").onchange = e => up({ color: (e.target as HTMLInputElement).value });
   panel.querySelectorAll<HTMLButtonElement>("#pAnims button").forEach(a => (a.onclick = () => { const v = a.dataset.a!; if (v !== "auto") world.preview(b.id, v); up({ idleAnim: v as Bot["idleAnim"] }); }));
-  $<HTMLSelectElement>("#pEngine").onchange = e => up({ engine: (e.target as HTMLSelectElement).value, engineModel: "" });     // otra conexión = otros modelos: vuelve al de la conexión
+  $<HTMLSelectElement>("#pEngine").onchange = e => {      // otra conexión = otros modelos: vuelve al de la conexión Y el bloque del modelo se repinta YA con la lista de la conexión elegida (sin esperar la vuelta del anfitrión)
+    const engine = (e.target as HTMLSelectElement).value, patch: Partial<Bot> = { engine, engineModel: "" };
+    bots = bots.map(x => (x.id === b.id ? { ...x, ...patch } : x));
+    kiroPedido.delete(engine);                              // si la nueva es Kiro y aún no tiene lista, se pide de nuevo
+    up(patch); renderPanel(true);
+  };
   const pModel = document.getElementById("pModel") as HTMLSelectElement | null; if (pModel) pModel.onchange = () => up({ engineModel: pModel.value });
   { // Kiro: «Actualizar lista» y escribir el id a mano; la lista se pide sola una vez al abrir la ficha (el servicio guarda una caché corta)
     const kc = connections.find(c => c.id === b.engine);
@@ -556,15 +577,18 @@ function renderPanel(force = false) {
   $("#pTplEdit").onclick = () => t && editarPlantillaDeBot(b, t);
   $("#pTplVer").onclick = () => t && verPlantillaDeBot(b, t);
   $("#pTplAsk").onclick = () => t && pedirCambioDeBot(b, t);
+  const po = document.getElementById("pTplOrig"); if (po) po.onclick = () => run("bot:plantillaOriginal:" + b.id, "volver a la plantilla original", po as HTMLButtonElement, { type: "bot:plantillaOriginal", botId: b.id });
   $("#pDel").onclick = () => { if (confirmDel) { post({ type: "bot:remove", id: b.id }); select(null); } else { confirmDel = true; renderPanel(true); $("#pDel").focus(); } };
 }
 
 // ---------------------------------------------------------------- plantilla de un bot: ver, editar, pedir un cambio (2026-12-01)
+/** 0.37.11: la plantilla original de la que salió la copia propia de este bot (si el bot usa una copia y la original sigue instalada). */
+function volverAOriginal(b: Bot, t: FlowTemplate): FlowTemplate | undefined { const o = origenDeCopia(t, b.id); return o ? templates.filter(x => x.id === o.id).sort((x, y) => y.version - x.version)[0] : undefined; }
 /** Editar: el editor de siempre sobre ESA plantilla. Si es de fábrica se edita una copia propia del bot (se crea una vez); la de fábrica no se toca. */
 function editarPlantillaDeBot(b: Bot, t: FlowTemplate) {
   if (editor) return;
   if (fabrica[t.id] === undefined) return editTemplate(t.id);
-  toast(`«${t.name}» es de fábrica: edito una copia propia de ${b.name}; la de fábrica no se toca.`);
+  toast(`«${t.name}» es de fábrica: edito una copia de trabajo de ${b.name}; la de fábrica no se toca y el bot no cambia hasta que guardes.`);
   post({ type: "bot:plantillaPropia", botId: b.id });       // el host responde con la copia (plantilla:propia) y ahí se abre el editor
 }
 /** Pedir un cambio: el chat con el agente, enfocado en esta plantilla de este bot y con ideas de ejemplo. */
@@ -590,13 +614,15 @@ function verPlantillaDeBot(b: Bot, t: FlowTemplate) {
 // ---------------------------------------------------------------- editor visual de plantillas
 let editor: EditorHandle | null = null;
 let codeApproved: string[] | undefined, codeInterpreters: Record<string, { found: boolean; version?: string; hint?: string }> | undefined;      // lo que el host sabe de aprobaciones e intérpretes
+/** 0.37.11: la copia propia que se está editando todavía no existe en el host: al guardar viaja con el bot para crearse solo si hubo un cambio real. */
+let copiaBorrador: { id: string; botId: string } | null = null;
 function editTemplate(id: string | null, propia?: FlowTemplate) {
   if (editor) return;
   const t = propia ?? (id ? templates.find(x => x.id === id) ?? null : null);
   if (drawer) openDrawer("");
   document.body.classList.add("editing");
   editor = openEditor($("#editor"), t ? structuredClone(t) : null, { connections, mcp: tools.mcp, templates, bots, databases: tools.databases, accounts: tools.accounts, codeApproved, interpreters: codeInterpreters, runs: runsOf, running }, {
-    save: tpl => post({ type: "template:save", template: tpl }),
+    save: tpl => post({ type: "template:save", template: tpl, ...(copiaBorrador && copiaBorrador.id === tpl.id ? { botId: copiaBorrador.botId } : {}) }),
     loadRuns: id => post({ type: "runs:get", id }),                       // 0.20: las ejecuciones recientes pintan las señales de problema sobre las tarjetas
     view: { get: k => ((vscode.getState?.() as { lienzo?: Record<string, unknown> } | undefined)?.lienzo ?? {})[k], set: (k, v) => { try { const st = (vscode.getState?.() as { lienzo?: Record<string, unknown> } | undefined) ?? {}; vscode.setState?.({ ...st, lienzo: { ...(st.lienzo ?? {}), [k]: v } }); } catch { /* sin estado guardado */ } } },
     voces: id => { run("conn:voices:" + id, "traer las voces de la cuenta", null, { type: "conn:voices", id }); },
@@ -604,7 +630,7 @@ function editTemplate(id: string | null, propia?: FlowTemplate) {
     codeEdit: p => post({ type: "code:edit", ...p }),
     codeApprove: step => post({ type: "code:approve", step }),
     test: (tpl, flow, upTo, botId) => post({ type: "template:test", template: tpl, flow, upTo, botId }),
-    close: () => { editor = null; document.body.classList.remove("editing"); },
+    close: () => { editor = null; copiaBorrador = null; document.body.classList.remove("editing"); },
   });
   post({ type: "tools:refresh" });            // para que el editor tenga los servidores MCP al día
 }
@@ -630,7 +656,7 @@ function irAConexionDeRed(botId?: string, red?: RedVideo) {
   const ranura = red === "facebook" ? "meta" : red;      // Facebook vive bajo la cuenta «meta» de la marca
   if (ranura) drawerEl.querySelector<HTMLElement>(`[data-red="${ranura}"], [data-conectar="${ranura}"]`)?.focus();
 }
-function openDrawer(which: typeof drawer) {
+function openDrawer(which: typeof drawer) { cerrarAvisos();
   drawer = drawer === which ? "" : which;
   if (drawer === "tpl") { tplUI.q = ""; tplUI.filtros.clear(); }          // los filtros no se recuerdan entre aperturas
   $("#bTpl").classList.toggle("on", drawer === "tpl"); $("#bTools").classList.toggle("on", drawer === "tools"); document.getElementById("bVid")?.classList.toggle("on", drawer === "vid"); document.getElementById("bMarcas")?.classList.toggle("on", drawer === "marcas");
@@ -1071,6 +1097,7 @@ watchEnv(() => applyTheme());                                    // el IDE cambi
 applyTheme(true);
 $("#bLimpio").onclick = () => ponerLimpio(!document.body.classList.contains("limpio"));
 document.addEventListener("keydown", e => { if (!editor && !$<HTMLDialogElement>("#resultViews").open && esAtajoLimpio(e)) { e.preventDefault(); ponerLimpio(!document.body.classList.contains("limpio")); } });
+window.addEventListener("keydown", e => { if (e.key === "Escape" && cerrarAvisos()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);      // el primer Escape cierra el aviso, no la ficha
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape" || editor || $<HTMLDialogElement>("#resultViews").open) return;      // el editor maneja su propio Escape
   if (!themePop.hidden) { toggleThemePop(false); bTheme.focus(); } else if (!addPop.hidden) { togglePop(false); bAdd.focus(); } else if (drawer) openDrawer(""); else if (selected) select(null);
@@ -1117,6 +1144,8 @@ function alcanceCambioPradera() {
   pubUI.repintar();
   if (drawer === "marcas") { if (alcance === "pradera" && marcasUI.pestana === "gasto") tablero.abrir(); renderDrawer(); }
 }
+// 0.37.11: la ficha del bot es más ancha (420 px por defecto), con su borde izquierdo arrastrable (320 a 720 px) y el ancho recordado
+montarAnchoFicha($("#panel"), { leer: () => leerAnchoFicha(vscode.getState?.()), guardar: w => { try { const st = vscode.getState?.(); const base = st && typeof st === "object" && !Array.isArray(st) ? { ...(st as Record<string, unknown>) } : {}; if (w) base.anchoFicha = w; else delete base.anchoFicha; vscode.setState?.(base); } catch { /* el estado es una comodidad */ } } });
 const barra = montarBarra($("#pbar"), post, id => {
   praderaActiva = id; selected = null; world.select(null);
   syncing = syncing.then(async () => { applyEntorno(); try { await world.sync(vis(), running); } catch (e) { console.error("escena", e); } chips(); renderPanel(true); renderRoster(); });
@@ -1181,7 +1210,7 @@ window.addEventListener("message", (ev: MessageEvent<ToWebview>) => {
   if (m.type === "template:tested") editor?.tested(m);
   if (m.type === "code:status") { codeApproved = m.approved; codeInterpreters = m.interpreters; editor?.update({ codeApproved, interpreters: codeInterpreters }); }
   if (m.type === "code:changed") editor?.codeChanged(m.flow, m.stepId, m.code);
-  if (m.type === "plantilla:propia") { editTemplate(m.template.id, m.template); if (m.nueva) toast(`Copia propia creada: ${m.template.name}.`); }
+  if (m.type === "plantilla:propia") { copiaBorrador = m.nueva ? { id: m.template.id, botId: m.botId } : null; editTemplate(m.template.id, m.template); if (m.nueva) toast(`Edito una copia de trabajo de «${m.template.name}»: se guarda como copia propia solo si cambias algo.`); }
   if (m.type === "template:saved") { editor?.saved(m.ok, m.error); if (m.ok) toast("Plantilla guardada"); }
   if (m.type === "tools") { tools = m; editor?.update({ mcp: m.mcp, databases: m.databases, accounts: m.accounts }); if (selected) renderPanel(); if (drawer === "marcas") renderDrawer(); if (drawer === "tools" && !(drawerEl.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement!.tagName))) renderDrawer(); }
   if (m.type === "views:data") resultViews.receive(m.id, m.template, m.views, m.chat);

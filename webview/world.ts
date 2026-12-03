@@ -791,8 +791,10 @@ export class World {
   }
 
   // ------------------------------------------------------------ selección / picking
+  /** Qué bot hay bajo el puntero: SIEMPRE por id del actor. 1) la etiqueta/globo bajo el puntero manda (es lo que la persona está mirando y apuntando); 2) si el rayo cruza varios cuerpos, gana el más cercano al punto del clic en pantalla, no «el más cercano a la cámara»; 3) sin cuerpo bajo el rayo, el más cercano al rayo dentro de un margen. */
   pick(cx: number, cy: number): string | null {
     const r = this.canvas.getBoundingClientRect();
+    const deEtiqueta = this.pickEtiqueta(cx, cy); if (deEtiqueta) return deEtiqueta;
     this.ray.far = Infinity;
     this.ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
     const list = [...this.actors.values()];
@@ -803,9 +805,28 @@ export class World {
       for (const a of list) { const d = this.ray.ray.distanceToPoint(this.tmp.copy(a.root.position).setY(a.root.position.y + a.height / 2)); if (d < bd) { bd = d; best = a; } }
       return best?.bot.id ?? null;
     }
-    let o: THREE.Object3D | null = hits[0].object;
-    while (o && !list.some(a => a.model === o)) o = o.parent;
-    return list.find(a => a.model === o)?.bot.id ?? null;
+    const tocados: Actor[] = [];       // actores distintos que cruza el rayo, del más cercano a la cámara al más lejano
+    for (const h of hits) { let o: THREE.Object3D | null = h.object; while (o && !list.some(a => a.model === o)) o = o.parent; const a = o && list.find(x => x.model === o); if (a && !tocados.includes(a)) tocados.push(a); }
+    if (tocados.length < 2) return tocados[0]?.bot.id ?? null;
+    let gana = tocados[0], mejor = Infinity;
+    for (const a of tocados) { const d = this.distPantalla(a, cx, cy, r); if (d < mejor - 1e-6) { mejor = d; gana = a; } }
+    return gana.bot.id;
+  }
+  /** Distancia en píxeles entre el clic y el centro del cuerpo del bot proyectado en pantalla. */
+  private distPantalla(a: Actor, cx: number, cy: number, r: DOMRect) {
+    const v = this.tmp.copy(a.root.position).setY(a.root.position.y + a.height / 2).project(this.camera);
+    return Math.hypot(r.left + ((v.x + 1) / 2) * r.width - cx, r.top + ((1 - v.y) / 2) * r.height - cy);
+  }
+  /** Las etiquetas son HTML con pointer-events:none (no estorban al arrastrar la cámara): se prueban a mano. Si el puntero cae en la de un bot, es ese bot; con varias, la del centro más cercano. */
+  private pickEtiqueta(cx: number, cy: number): string | null {
+    let id: string | null = null, mejor = Infinity;
+    for (const a of this.actors.values()) {
+      const c = a.chip; if (c.hidden || c.classList.contains("off") || c.hasAttribute("data-crowded")) continue;
+      const b = c.getBoundingClientRect(); if (b.width < 2 || b.height < 2 || cx < b.left || cx > b.right || cy < b.top || cy > b.bottom) continue;
+      const d = Math.hypot(cx - (b.left + b.right) / 2, cy - (b.top + b.bottom) / 2);
+      if (d < mejor) { mejor = d; id = a.bot.id; }
+    }
+    return id;
   }
   select(id: string | null) { this.selected = id; for (const a of this.actors.values()) this.onChip(a); }
   setHover(id: string | null) { this.hover = id; }

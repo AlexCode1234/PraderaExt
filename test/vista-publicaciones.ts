@@ -1,11 +1,14 @@
 /**
  * Banco de la pantalla Publicaciones en un navegador real (2026-11-29): monta la webview REAL (webview/publicaciones.ts + media/webview.css) con el fixture de
  * 200 bots y el tema nativo de VS Code (claro u oscuro). Lo usa scripts/capturar-publicaciones.mjs para las capturas y las mediciones.
- * ?tema=claro|oscuro & escena=bandeja|detalle|juez|lote|publicadas|agenda|vacio|cargando|error|angosta
+ * ?tema=claro|oscuro & tid=<id de un tema de media/themes: anime, neon-nocturno, pixel-art, plastilina> (0.37.18: con tid se usa el motor de temas REAL en vez del tema nativo) & escena=bandeja|detalle|juez|lote|publicadas|agenda|vacio|cargando|error|angosta
  */
 import { montarPublicaciones } from "../webview/publicaciones";
 import { resolveTheme } from "../src/theme";
 import { applyUi } from "../webview/theme-ui";
+import neon from "../media/themes/neon-nocturno.json";
+import pixel from "../media/themes/pixel-art.json";
+import plastilina from "../media/themes/plastilina.json";
 import { fixture200 } from "./fixtures/publicaciones-200-bots";
 
 declare global { interface Window { __listo?: boolean; __llamadas: unknown[]; __medir?: () => unknown } }
@@ -15,7 +18,8 @@ const OSCURO = { "--vscode-editor-background": "#1f1f1f", "--vscode-editor-foreg
 const CLARO = { "--vscode-editor-background": "#ffffff", "--vscode-editor-foreground": "#3b3b3b", "--vscode-foreground": "#3b3b3b", "--vscode-descriptionForeground": "#616161", "--vscode-sideBar-background": "#f8f8f8", "--vscode-editorWidget-background": "#f8f8f8", "--vscode-input-background": "#ffffff", "--vscode-button-background": "#005fb8", "--vscode-focusBorder": "#005fb8", "--vscode-testing-iconPassed": "#388a34", "--vscode-errorForeground": "#f85149", "--vscode-editorWarning-foreground": "#bf8803" };
 document.body.classList.add(oscuro ? "vscode-dark" : "vscode-light");
 for (const [k, v] of Object.entries(oscuro ? OSCURO : CLARO)) document.documentElement.style.setProperty(k, v);
-applyUi(resolveTheme([], [], { modo: "nativo" }, { vscodeDark: oscuro, vscode: oscuro ? OSCURO : CLARO }));
+const tid = q.get("tid");
+applyUi(tid ? resolveTheme([neon, pixel, plastilina] as never, [], { tema: tid, modo: oscuro ? "oscuro" : "claro" }) : resolveTheme([], [], { modo: "nativo" }, { vscodeDark: oscuro, vscode: oscuro ? OSCURO : CLARO }));
 
 const AHORA = Date.now(), fx = fixture200(AHORA);
 window.__llamadas = [];
@@ -50,11 +54,11 @@ async function correr() {
   if (escena === "buscar") { const i = el.querySelector<HTMLInputElement>("#pubBuscar")!; i.value = "Homura carretera"; i.dispatchEvent(new Event("input")); await espera(250); }
   if (escena === "devolver") { clic('[data-chip-estado="ajustes"]'); await espera(60); el.querySelectorAll<HTMLElement>("#pubLista [data-pub-select]")[1]?.click(); await espera(60); clic("[data-pub-juez-abrir]"); const t = el.querySelector<HTMLTextAreaElement>(".pub-juez:not([hidden]) textarea"); if (t) t.value = "En la escena 3 el subtítulo tapa la cara; revisa también el ritmo del final."; }
   // 2026-12-01: estado de envío por red. «envio» = enviando (anillo y «Enviando…»); «resultado» = una red publicada con «ver» y otra que no salió, con motivo.
-  if (escena === "envio" || escena === "resultado") {
+  if (escena === "envio" || escena === "resultado" || escena === "cuenta") {
     clic('[data-chip-bot="bot001"]'); await espera(60);
     const fila = [...el.querySelectorAll<HTMLElement>("#pubLista [data-pub-select]")].find(b => b.querySelector(".pb-mini img")); fila?.click(); await espera(80);
     const id = el.querySelector<HTMLElement>("#pubLista .pub-row.selected")?.dataset.pubSelect ?? fila?.dataset.pubSelect, it = fx.items.find(p => p.id === id) ?? fx.items.find(p => p.estado === "pendiente")!;
-    clic('[data-pub-todos]'); await espera(60); clic("[data-envio-ok]"); await espera(60);
+    clic('[data-pub-todos]'); await espera(60); if (escena === "cuenta") return; clic("[data-envio-ya]"); await espera(60);
     if (escena === "resultado") {
       ui.resultado({ botId: it.botId, runId: it.runId, titulo: it.titulo ?? "", nivel: "warn", mensaje: "Publicado en YouTube. Falló: Threads (Falta elegir la privacidad de TikTok).", resultados: [{ red: "youtube", estado: "publicado" }, { red: "threads", estado: "fallido", motivo: "Falta autorizar la cuenta seleccionada." }] });
     }

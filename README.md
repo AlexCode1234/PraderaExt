@@ -65,7 +65,7 @@ Capturas de la vista previa del propio repositorio, con datos de ejemplo.
 
 **Pasos**
 
-**Forma rápida, sin compilar:** descarga [`releases/pradera-0.37.9.vsix`](releases/pradera-0.37.9.vsix) y ve directo al paso 3.
+**Forma rápida, sin compilar:** descarga [`releases/pradera-0.37.20.vsix`](releases/pradera-0.37.20.vsix) y ve directo al paso 3.
 
 **Compilando tú mismo:**
 

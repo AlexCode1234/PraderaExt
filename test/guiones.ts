@@ -7,7 +7,7 @@ import * as fs from "node:fs/promises";
 import * as fss from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
-import { validateFlow, buildContract } from "../src/agent/contract";
+import { validateFlow, buildContract, catalogoTarjeta } from "../src/agent/contract";
 import { CARDS, VIDEO_ESTILOS, VIDEO_FORMATOS } from "../src/catalog";
 import { loadSkills } from "../src/agent/skills";
 import {
@@ -71,7 +71,7 @@ export async function guionesTests(ok: Ok, eq: Eq, tmp: string, root: string) {
   ok("campos desconocidos se ignoran con aviso", (() => { const v = validarGuion(base({}, [{ formato: "gancho", dur: 3, datos: { frase: "x", raro: 1 } }]), cat); return v.ok && v.avisos.some(a => /«raro»/.test(a)); })());
 
   // ---- 2. catálogo coherente
-  eq("hay 16 estilos y 36 formatos de escena (20 + avatar + historia + 11 de composición de la 0.22 + capa3d, la escena 3D con cámara real + simulacion + clip, el clip Remotion de la producción)", [ids.length, formatos.length], [16, 36]);
+  eq("hay 16 estilos y al menos 36 formatos de escena, con todos los conocidos (20 + avatar + historia + 11 de composición de la 0.22 + capa3d, la escena 3D con cámara real + simulacion + clip, el clip Remotion de la producción)", [ids.length, formatos.length >= 36 && ["gancho", "subtitulo", "titular", "carrusel", "oferta", "avatar", "lamina", "dividida", "comparador", "terminal", "contador", "progreso", "tabla-barras", "tira-film", "tarjeta-codigo", "ventana-app", "paisaje", "capa3d", "simulacion", "imagen-fondo", "captura", "grafico-barras", "grafico-linea", "carrera-barras", "bento"].every(f => formatos.includes(f))], [16, true]);
   eq("los 10 estilos del lote 1, los 5 del lote 2 y «limpio» (diorama de cartulina, 2026-11-22)", ids.slice().sort(), ["antes-despues", "bloque-grande", "carrusel-puntos", "dato-grande", "editorial", "ficha-producto", "limpio", "neobrutalista", "neon", "oferta-cuenta", "periodico", "subtitulo-viral", "suizo", "titular-cinta", "vhs-retro", "vidrio"]);
   eq("los 7 formatos del lote 2", ["grafico-barras", "grafico-linea", "carrera-barras", "bento", "problema-solucion", "testimonio", "lanzamiento"].filter(f => formatos.includes(f)).length, 7);
   const hex = /^#[0-9a-f]{6}$/i;
@@ -134,7 +134,7 @@ export async function guionesTests(ok: Ok, eq: Eq, tmp: string, root: string) {
   const video = CARDS.find(c => c.kind === "video")!;
   ok("la tarjeta tiene guion, estilo, formato, aspecto y música", ["scene", "guion", "estilo", "formato", "aspecto", "musica", "narrar"].every(k => video.fields.some(f => f.key === k)) && (video.fields.find(f => f.key === "scene")!.options as Array<[string, string]>).some(o => o[0] === "guion") && (VIDEO_SCENES as readonly string[]).includes("guion"));
   const contract = buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] });
-  ok("el contrato del agente menciona todos los estilos, formatos y anuncios (se genera del catálogo)", [...ids, ...formatos, ...anuncios].every(i => contract.includes(i)) && /GUION DE VIDEO/.test(contract) && contract === buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] }) && docGuionVideo(cat).includes("oferta") && /NUNCA los inventes/.test(contract));
+  ok("la tarjeta de video del agente (catalogoTarjeta) trae el guion de video con todos los estilos, formatos y anuncios (se genera del catálogo), y el contrato manda a consultarla", [...ids, ...formatos, ...anuncios].every(i => catalogoTarjeta("video").includes(i)) && /GUION DE VIDEO/.test(catalogoTarjeta("video")) && /NUNCA los inventes/.test(catalogoTarjeta("video")) && catalogoTarjeta("video") === catalogoTarjeta("video") && contract === buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] }) && /catalogo_de_tarjetas/.test(contract) && docGuionVideo(cat).includes("oferta"));
   const skills = await loadSkills(path.join(root, "skills"), path.join(tmp, "skills-usuario"));
   const vs = skills.find(s => s.id === "video");
   ok("el skill de video explica el guion, los anuncios, la oferta y las imágenes del usuario", !!vs && ["anuncio-oferta", "anuncio-beneficios", "anuncio-gancho", "anuncio-antes-despues", "anuncio-cta", "anuncio-problema-solucion", "anuncio-testimonio", "anuncio-lanzamiento", "grafico-barras", "carrera-barras", "bento", ".srt", "vidrio", "hasta", "condiciones", "zona segura", "lofi", "percusion-anuncio", "corporativo"].every(w => vs.body.includes(w)));

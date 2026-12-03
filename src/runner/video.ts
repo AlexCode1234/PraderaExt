@@ -246,7 +246,7 @@ export type Launched = Awaited<ReturnType<typeof import("puppeteer-core").launch
  * Abre el navegador con tope propio y un reintento. `live` queda siempre al día (perfil y navegador) para que quien llama
  * pueda limpiar aunque esto no haya terminado.
  */
-export async function launchBrowser(exe: string, live: { browser?: Launched; profile?: string }, cancelled: () => boolean, openMs = ABRIR_NAVEGADOR_MS, what = "renderizar el video", loopback = false): Promise<Launched> {
+export async function launchBrowser(exe: string, live: { browser?: Launched; profile?: string }, cancelled: () => boolean, openMs = ABRIR_NAVEGADOR_MS, what = "renderizar el video", loopback = false, /** Banderas extra de Chrome (solo las pone quien las pide: las pruebas de determinismo piden canvas por software). */ extraArgs: string[] = []): Promise<Launched> {
   const { default: puppeteer } = await import("puppeteer-core");
   let why = "";
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -255,7 +255,7 @@ export async function launchBrowser(exe: string, live: { browser?: Launched; pro
     const pending = puppeteer.launch({
       executablePath: exe, headless: true, protocolTimeout: 0, timeout: openMs - 5000, userDataDir: profile,
       args: [`--host-resolver-rules=MAP * ~NOTFOUND${loopback ? ", EXCLUDE 127.0.0.1" : ""}`, "--disable-extensions", "--no-first-run", "--no-default-browser-check", "--mute-audio", "--hide-scrollbars",
-        "--force-color-profile=srgb", "--enable-unsafe-swiftshader", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-features=Translate,MediaRouter"],
+        "--force-color-profile=srgb", "--enable-unsafe-swiftshader", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-features=Translate,MediaRouter", ...extraArgs],
     });
     const got = await Promise.race([pending.then(b => ({ b }), (e: unknown) => ({ e })), sleep(openMs).then(() => undefined)]);
     if (got && "b" in got) {

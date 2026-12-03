@@ -3,6 +3,8 @@
   "id": "software-construccion",
   "name": "TuCanalDev · Cómo se construye un sistema",
   "version": 2,
+  "categoria": "Video",
+  "subcategoria": "Desde una idea",
   "description": "Software hecho en Chile mostrado por dentro: cómo se construye un sistema real. Parte de un TEMA de construcción (lista editable, sin RSS ni noticias): el modelo escribe un ejemplo mínimo con datos ficticios, el host lo mide sin el patrón y con el patrón, y el video cuenta el problema, el patrón, el número medido, cuándo no usarlo y qué hacer hoy. Si hay fuentes públicas sobre el patrón las investiga y las cita. Nunca lee el código ni los datos de MiApp. Nace sin cuentas y por revisión.",
   "vars": {
     "TONO": {
@@ -215,9 +217,10 @@
     },
     "VOZ_HOMURA": {
       "default": "",
-      "tipo": "texto",
+      "tipo": "voz",
+      "de": "VOZ",
       "grupo": "Audio",
-      "description": "Voz de ElevenLabs para la narración editorial: pega aquí el id de tu voz. Vacía = la voz de la conexión o la local."
+      "description": "Voz de ElevenLabs para la narración editorial: elige una de las voces de la conexión. Vacía = la voz de la conexión o la local."
     },
     "LI_CUENTA": {
       "tipo": "cuenta",

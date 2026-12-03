@@ -76,7 +76,9 @@ export const ESCALAS_LAMINA = [1, .94, .88, .82, .76, .7];
 const MIN_TEXTO = 30;
 
 export interface MarcaFicha { logoPng?: Buffer | string; nombre?: string }
-export interface OpcionesFicha { marca?: MarcaFicha; escala?: number }
+export interface OpcionesFicha { marca?: MarcaFicha; escala?: number; /** 0.37.11: dibuja aunque la comprobación de coherencia observe algo (la observación viaja aparte, no frena) */ sinComprobar?: boolean }
+/** Lo que la comprobación de la lámina OBSERVA (el diagrama no contaría lo mismo que el código, el resultado no corresponde a la consulta): es una observación con indicación para quien arma la lámina, no un freno. */
+export class ObservacionLamina extends Error { constructor(m: string) { super(m); this.name = "ObservacionLamina"; } }
 
 /* ───────── patrón tipo Cypher: el diagrama se GENERA desde el código de la muestra ───────── */
 export interface NodoPatron { var?: string; etiqueta?: string; props: { clave: string; valor: string }[] }
@@ -180,13 +182,13 @@ export function componerFicha(entrada: unknown, opciones: OpcionesFicha = {}): s
   if (patron) {
     vistas = vistaNodos(patron, origen, destino);
     etiquetaRel = patron.rel; dir = patron.dir;
-    validarCoherencia(patron, vistas, resultado);
+    try { validarCoherencia(patron, vistas, resultado); } catch (e) { if (!opciones.sinComprobar) throw new ObservacionLamina((e as Error).message); }
     contexto ??= contextoDerivado(patron, vistas);
   } else {
     // otro lenguaje: se usa lo del modelo, pero cada pieza debe estar en el código
     for (const [n, v] of [["origenVisual", origen], ["relacionVisual", relacion], ["destinoVisual", destino]] as const)
-      if (!aparece(muestra, limpiarInstancia(v) ?? v!))
-        throw new Error(`La lámina: «${n}» («${v}») no aparece en el código de la muestra, el diagrama no contaría lo mismo que el código.`);
+      if (!opciones.sinComprobar && !aparece(muestra, limpiarInstancia(v) ?? v!))
+        throw new ObservacionLamina(`La lámina: «${n}» («${v}») no aparece en el código de la muestra, el diagrama no contaría lo mismo que el código.`);
     vistas = [{ titulo: limpiarInstancia(origen)!, subs: [], incognita: false }, { titulo: limpiarInstancia(destino)!, subs: [], incognita: false }];
     etiquetaRel = relacion!; dir = "->";
   }
@@ -249,13 +251,13 @@ footer{display:flex;align-items:center;gap:24px;margin-top:auto;padding-top:${sp
 }
 
 /** Siempre 1080x1350: prueba escalas decrecientes hasta que el contenido cabe; si no cabe ni con la mínima legible, falla con un mensaje claro. */
-export async function renderizarFicha(entrada: unknown, archivo: string, marca?: MarcaFicha) {
+export async function renderizarFicha(entrada: unknown, archivo: string, marca?: MarcaFicha, o: { sinComprobar?: boolean } = {}) {
   const logo = marca?.logoPng ? { ...marca, logoPng: leerLogo(marca.logoPng).buf } : undefined;
-  componerFicha(entrada, { marca: logo }); // valida la entrada antes de abrir el navegador
+  componerFicha(entrada, { marca: logo, ...o }); // valida la entrada antes de abrir el navegador
   const r = await abrirRasterizador("dibujar la lámina", "La lámina necesita Chrome o Edge para dibujar el texto.");
   try {
     for (const escala of ESCALAS_LAMINA) {
-      const bytes = await r.png(componerFicha(entrada, { marca: logo, escala }), { ancho: LAMINA_ANCHO, alto: LAMINA_ALTO, selector: "main", sinSelector: "No se pudo dibujar la lámina." });
+      const bytes = await r.png(componerFicha(entrada, { marca: logo, escala, ...o }), { ancho: LAMINA_ANCHO, alto: LAMINA_ALTO, selector: "main", sinSelector: "No se pudo dibujar la lámina." });
       if (Buffer.from(bytes).readUInt32BE(20) !== LAMINA_ALTO) continue;
       await mkdir(dirname(archivo), {recursive:true});
       escribirAtomico(archivo, bytes);

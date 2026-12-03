@@ -8,6 +8,8 @@
  */
 export const SPIN_MS = 400;
 export const TEXTO_MS = 5000;
+/** Un error en la línea caduca solo (y se puede cerrar con «×» o Escape): nunca queda pegado sobre la pradera. */
+export const ERROR_MS = 8000;
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 /** El indicador giratorio como HTML (para las pantallas que se arman con cadenas). */
@@ -36,7 +38,18 @@ interface Item { desc: string; btn?: ElLike; t5?: unknown }
 export function crearCargador(o: CargadorOpts = {}) {
   const st = o.setTimeout ?? ((f, ms) => setTimeout(f, ms)), ct = o.clearTimeout ?? ((t: unknown) => clearTimeout(t as never));
   const items = new Map<string, Item>();
-  const linea = (txt: string, cls: string) => { const l = o.linea?.(); if (!l) return; l.textContent = txt; l.className = "opline " + cls; l.hidden = !txt; };
+  let tLinea: unknown, xLinea: ElLike | undefined;
+  const linea = (txt: string, cls: string) => {
+    const l = o.linea?.(); if (!l) return;
+    if (tLinea !== undefined) { ct(tLinea); tLinea = undefined; }
+    xLinea?.remove(); xLinea = undefined;
+    l.textContent = txt; l.className = "opline " + cls; l.hidden = !txt;
+    if (cls !== "error" || !txt) return;
+    // el error caduca solo y se puede cerrar; el mismo texto repetido renueva la misma línea (no se apila: hay una sola) y reinicia el plazo
+    const x = (o.crear ?? l.ownerDocument?.createElement.bind(l.ownerDocument))?.("button");
+    if (x) { x.className = "op-x"; x.setAttribute("type", "button"); x.setAttribute("aria-label", "Cerrar aviso"); x.textContent = "×"; (x as unknown as { onclick: () => void }).onclick = () => linea("", ""); l.insertBefore(x, null); xLinea = x; }
+    tLinea = st(() => { tLinea = undefined; if (l.className.includes("error")) linea("", ""); }, ERROR_MS);
+  };
   const marcar = (btn: ElLike, on: boolean) => {
     if (on) {
       btn.setAttribute("disabled", ""); btn.setAttribute("aria-busy", "true"); btn.classList.add("cargando");
@@ -67,6 +80,8 @@ export function crearCargador(o: CargadorOpts = {}) {
     aplicar(root: { querySelectorAll(sel: string): ArrayLike<ElLike> }) { for (const b of Array.from(root.querySelectorAll("[data-op]"))) { const op = b.getAttribute("data-op")!; if (items.has(op)) { marcar(b, true); items.get(op)!.btn = b; } } },
     /** Muestra un error en la línea (sin acción en curso). */
     error: (txt: string) => linea(String(txt).replace(/\s+/g, " ").slice(0, 200), "error"),
+    /** Cierra el error que esté a la vista (la «×», Escape o un cambio de pantalla). Devuelve si había uno. */
+    cerrarError(): boolean { const l = o.linea?.(); if (!l || l.hidden || !l.className.includes("error")) return false; linea("", ""); return true; },
   };
 }
 export type Cargador = ReturnType<typeof crearCargador>;

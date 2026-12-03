@@ -207,14 +207,15 @@ export class PraderaPanel {
     this.toast(r.activadas.length?`${bot.name} publica solo en ${r.activadas.map(x=>NOMBRES_REDES_VIDEO[x]).join(", ")} (piezas aprobadas por el juez sin observaciones y con revisión visual). Puedes volver a «con mi aprobación» cuando quieras.`:r.rechazadas.map(x=>x.motivo).join(" "),r.activadas.length?undefined:"warn");
   }
   private async audioPublicacion(id:string,index:number){
-    await this.s.runner.publicacionesReady;
-    const p=this.s.runner.publicaciones.lista().find(x=>x.id===id),m=p?.medios[index];
-    if(!m||m.tipo!=="video")throw new Error("No encontré el video de esta revisión.");
+    await Promise.all([this.s.runner.publicacionesReady,this.s.runner.cuposReady]);
+    // 0.37.11: la pieza de la cola de cupos («cupo:<id>») también necesita su pista de escucha (el webview no reproduce AAC)
+    const p=esIdCupo(id)?this.s.runner.cupos.estado.espera.find(x=>x.id===idDeCola(id)):this.s.runner.publicaciones.lista().find(x=>x.id===id),m=(p?.medios as Array<{tipo:string;archivo:string}>|undefined)?.[index];
+    if(!m||m.tipo!=="video"||!m.archivo)throw new Error("No encontré el video de esta revisión.");
     const file=m.archivo,out=file+".audio.wav";
     let tarea=this.audiosRevision.get(file);
     if(!tarea){tarea=fs.access(out).then(()=>out,()=>audioParaRevision(file,out,{assetsDir:path.join(this.s.ctx.extensionPath,"media","audio")}));this.audiosRevision.set(file,tarea);}
     try {const audio=await tarea;this.post({type:"publicacion:audio",id,index,src:this.panel.webview.asWebviewUri(vscode.Uri.file(audio)).toString()});}
-    catch {this.audiosRevision.delete(file);this.post({type:"publicacion:audio",id,index,error:"No pude preparar la pista de escucha; el video puede no tener audio. El original se conserva."});}
+    catch(e) {this.audiosRevision.delete(file);this.rastro("pista-de-escucha",p as {id:string},undefined,"error",e instanceof Error?e.message:String(e));this.post({type:"publicacion:audio",id,index,error:"No pude preparar la pista de escucha; el video puede no tener audio. El original se conserva."});}
   }
   /** Una línea en el registro por cada acción de publicar: la persona (y quien la ayuda) siempre puede ver qué pasó. */
   private rastro(accion:string,p:{id:string;red?:string}|undefined,red:string|undefined,estado:"inicio"|"ok"|"error"|"cancelada",motivo?:string){
@@ -268,9 +269,10 @@ export class PraderaPanel {
     if(!aprobar)return this.rechazarPublicacion(p);
     {const bot=store.bot(p.botId);const conflicto=bot&&runner.conflictoDeMarcaPieza(bot,p);if(conflicto)throw new Error(conflicto);}
     if(runner.isRunning(p.botId)||goals?.active(p.botId))throw new Error("El bot todavía está terminando la pausa. Vuelve a aprobar en unos segundos.");
-    const plan=await runner.planRetomar(p.botId,p.puntoId??p.runId),versionHoy=store.bot(p.botId)?.template?.version;
-    // el punto de control solo sirve si es de la plantilla de HOY y su plan es «ok»; si no (versión nueva, tarjetas cambiadas, punto perdido) se publica con lo guardado en la pieza
-    if(!(plan.plan?.tipo==="ok"&&plan.punto&&plan.punto.tplVersion===versionHoy))
+    const plan=await runner.planRetomar(p.botId,p.puntoId??p.runId),tplHoy=store.bot(p.botId)?.template,versionHoy=tplHoy?.version;
+    // el punto de control solo sirve si es de la plantilla de HOY y su plan es «ok»; si no (versión nueva, tarjetas cambiadas, punto perdido) se publica con lo guardado en la pieza.
+    // 0.37.11: un punto hecho con la plantilla original (o su copia propia) también sirve cuando el plan es «ok»: el plan ya comparó la huella de cada tarjeta, y la versión de una copia es otra cuenta.
+    if(!(plan.plan?.tipo==="ok"&&plan.punto&&(plan.punto.tplVersion===versionHoy||plan.punto.tplId!==tplHoy?.id)))
       return this.publicarPiezaGuardada(p,red,plan.error||plan.plan?.mensaje||(plan.punto?`la plantilla del bot cambió desde que se preparó esta pieza (era la v${plan.punto.tplVersion}, hoy es la v${versionHoy})`:"el bot no dejó guardado dónde iba"));
     await runner.publicaciones.decidir(id,true,red);
     // racha: aprobar directo (sin texto editado para ese canal) suma una pieza en ese canal
@@ -294,31 +296,45 @@ export class PraderaPanel {
   private async eliminarPublicaciones(ids:string[]){
     const {runner}=this.s;
     await runner.publicacionesReady;
-    const lista=runner.publicaciones.lista();
-    const piezas=[...new Set(ids)].filter(id=>!esIdCupo(id)).map(id=>lista.find(x=>x.id===id));
-    if(!piezas.length||piezas.some(p=>!p))throw new Error("No encontré esa publicación. Actualiza la bandeja.");
-    for(const p of piezas as Publicacion[]){const v=puedeEliminar(p);if(!v.ok)throw new Error(`${p.red}: ${v.motivo}`);}
-    const ps=piezas as Publicacion[];
-    const {mensaje,detalle}=textoEliminar(ps,ps.find(p=>p.titulo)?.titulo||ps[0].tarjeta);
-    if(await vscode.window.showWarningMessage(mensaje,{modal:true,detail:detalle},"Eliminar")!=="Eliminar")return;
+    await runner.cuposReady;
+    const lista=runner.publicaciones.lista(),todos=[...new Set(Array.isArray(ids)?ids:[])];
+    const colas=todos.filter(esIdCupo).map(id=>idDeCola(id)),enCola=(runner.cupos?.estado.espera??[]).filter(c=>colas.includes(c.id));      // 0.37.10: las entradas de la cola de cupos también se retiran
+    const piezas=todos.filter(id=>!esIdCupo(id)).map(id=>lista.find(x=>x.id===id));
+    if(!piezas.length&&!enCola.length)throw new Error("No encontré esa publicación. Actualiza la bandeja.");
+    const ps=piezas.filter((p):p is Publicacion=>!!p);                       // lo que ya no está (otra ventana lo eliminó) se ignora: el resultado es el mismo
+    for(const p of ps){const v=puedeEliminar(p);if(!v.ok)throw new Error(`${p.red}: ${v.motivo}`);}
+    const titulo=ps.find(p=>p.titulo)?.titulo||ps[0]?.tarjeta||enCola[0]?.titulo||enCola[0]?.tarjeta||"esta pieza";
+    const {mensaje,detalle}=textoEliminar(ps,titulo);
+    const detalle2=[detalle,enCola.length?`Se retiran también ${enCola.length} ${enCola.length===1?"entrada":"entradas"} de la cola de cupos (no saldrán).`:""].filter(Boolean).join(String.fromCharCode(10));
+    if(await vscode.window.showWarningMessage(mensaje,{modal:true,detail:detalle2},"Eliminar")!=="Eliminar")return;
+    for(const c of enCola)await runner.cupos.descartar(c.id);
     for(const p of ps){
       if(p.estado==="pendiente")await this.rechazarPublicacion(p);
       for(const mm of p.medios)this.audiosRevision.delete(mm.archivo);
       await runner.publicaciones.eliminar(p.id);
     }
-    this.toast(ps.length===1?"Publicación eliminada.":`${ps.length} registros de la pieza eliminados.`);
+    const n=ps.length+enCola.length;this.toast(n===1?"Publicación eliminada.":`${n} registros eliminados de Publicaciones.`);
+  }
+  /** La privacidad de TikTok elegida en la ficha viaja en la misma llamada de publicar/aprobar: se valida contra lo que TikTok devuelve para ESA cuenta y se guarda en el bot (TIKTOK_PRIVACIDAD) ANTES de enviar. */
+  private async fijarPrivacidadTiktokDePieza(id:string|undefined,privacidad:string|undefined){
+    if(!id||!privacidad)return;
+    const {runner,store}=this.s;await runner.publicacionesReady;
+    const p=runner.publicaciones.lista().find(x=>x.id===id),bot=p&&store.bot(p.botId);if(!bot||bot.vars?.TIKTOK_PRIVACIDAD===privacidad)return;
+    const vigentes=await this.opcionesTiktok(bot);
+    if(!vigentes.includes(privacidad))throw new Error("TikTok no ofrece esa privacidad para esta cuenta. Elige una de la lista que devuelve TikTok.");
+    await store.updateBot({id:bot.id,vars:{...bot.vars,TIKTOK_PRIVACIDAD:privacidad}});
   }
   /** Publica a mano una pieza en una red. El cuadro del IDE es la confirmación humana: sin su «Publicar» no se envía nada. */
-  private async publicarEnPublicacion(id:string,red:RedVideo){
+  private async publicarEnPublicacion(id:string,red:RedVideo,duplicar=false){
     const {runner}=this.s;await runner.publicacionesReady;
-    const p0=runner.publicaciones.lista().find(x=>x.id===id);this.rastro("publicar-en",p0,red,"inicio");
+    const p0=runner.publicaciones.lista().find(x=>x.id===id);this.rastro("publicar-en",p0,red,"inicio",duplicar?"publicar de nuevo (duplicado pedido por la persona)":undefined);
     try{
-      const antes=runner.publicaciones.lista().length;const r=await this.publicarEnPublicacionInterno(id,red);
+      const antes=runner.publicaciones.lista().length;const r=await this.publicarEnPublicacionInterno(id,red,duplicar);
       const cancelada=r==="cancelada";this.rastro("publicar-en",p0,red,cancelada?"cancelada":"ok",cancelada?"la persona canceló la confirmación":undefined);void antes;
       if(p0)this.resultadoVista(p0,[{red,estado:cancelada?"omitido":"publicado",...(cancelada?{motivo:"cancelaste la confirmación"}:{})}],cancelada?`No se publicó en ${NOMBRES_REDES_VIDEO[red]}: cancelaste la confirmación.`:`Publicada en ${NOMBRES_REDES_VIDEO[red]}.`,cancelada?"info":"info");
     }catch(e){const m=e instanceof Error?e.message:String(e);this.rastro("publicar-en",p0,red,"error",m);if(p0)this.resultadoVista(p0,[{red,estado:"fallido",motivo:m}],`No se publicó en ${NOMBRES_REDES_VIDEO[red]}: ${m}`,"error");throw e;}
   }
-  private async publicarEnPublicacionInterno(id:string,red:RedVideo):Promise<"cancelada"|undefined>{
+  private async publicarEnPublicacionInterno(id:string,red:RedVideo,duplicar=false):Promise<"cancelada"|undefined>{
     const {runner,store}=this.s;
     await runner.publicacionesReady;
     const nombre=NOMBRES_REDES_VIDEO[red];if(!nombre)throw new Error("Esa red no existe.");
@@ -326,19 +342,21 @@ export class PraderaPanel {
     if(!p||!video||p.estado==="sin-conexion")throw new Error("No encontré un video para publicar en esa pieza.");
     const bot=store.bot(p.botId);if(!bot)throw new Error("No encuentro el bot de esta publicación.");
     if(destinoApagado(destinosEfectivos(bot.destinos,vscode.workspace.getConfiguration("pradera").get("publicaciones.destinosApagados",[])),red))throw new Error(`${nombre} está apagada para este bot o para todos. Enciéndela antes de publicar.`);
-    if(runner.publicaciones.yaPublicada(bot.id,red,video.hash!,runner.cuentasDelBotEnRed(bot,red)))throw new Error(`Esta pieza ya se publicó en ${nombre}. No se envía dos veces.`);
+    // «Publicar de nuevo» (0.37.13) es la ÚNICA puerta para un segundo envío: la pide la persona y el cuadro del IDE dice que queda duplicada
+    if(!duplicar&&runner.publicaciones.yaPublicada(bot.id,red,video.hash!,runner.cuentasDelBotEnRed(bot,red)))throw new Error(`Esta pieza ya se publicó en ${nombre}. No se envía dos veces.`);
     const conflicto=runner.conflictoDeMarcaPieza(bot,p);if(conflicto)throw new Error(conflicto);
     // El cuadro muestra EXACTAMENTE lo que enviará `publicarEnRed`: el texto de la ficha (editado o no) y la cuenta que resuelve hoy la regla de canal listo.
     const canal=(await runner.canalesDeBot(bot))[red];
     if(!canal.listo)throw new Error(canal.motivo??`${nombre} no está lista para publicar.`);
     const {texto,cuenta,aviso}=runner.datosEnvioManual(p,red,canal);
-    const {mensaje,detalle}=textoPublicarEn({red,pieza:p.titulo||p.tarjeta,bot:bot.name,cuenta,texto,observada:p.estado==="ajustes"});
+    const {mensaje,detalle}=textoPublicarEn({red,pieza:p.titulo||p.tarjeta,bot:bot.name,cuenta,texto,observada:p.estado==="ajustes",duplicado:duplicar});
     // la atribución de la música no cabe en este canal: se avisa ANTES de enviar (el envío se detiene hasta acortar el texto)
     if(aviso){void vscode.window.showWarningMessage(aviso,{modal:true});throw new Error(aviso);}
-    const ok=await vscode.window.showWarningMessage(mensaje,{modal:true,detail:detalle},`Publicar en ${nombre}`);
-    if(ok!==`Publicar en ${nombre}`)return "cancelada";
+    const boton=duplicar?`Publicar otra vez en ${nombre}`:`Publicar en ${nombre}`;
+    const ok=await vscode.window.showWarningMessage(mensaje,{modal:true,detail:detalle},boton);
+    if(ok!==boton)return "cancelada";
     // H4: si esta pieza espera su cupo en esa red, sale por la cola (consume su lugar): no queda esperando para fallar después con «ya se publicó»
-    const msg=(await runner.publicarDesdeFicha(p.botId,p.runId,red))??await runner.publicarEnRed(id,red);
+    const msg=duplicar?await runner.publicarEnRed(id,red,{duplicar:true}):(await runner.publicarDesdeFicha(p.botId,p.runId,red))??await runner.publicarEnRed(id,red);
     this.racha(p.botId,[red],{tipo:"aprobada",directo:!p.textos?.[red]},p.runId);
     this.toast(msg);
   }
@@ -432,7 +450,10 @@ export class PraderaPanel {
     const resultados:ResultadoLote[]=[];
     for(const [i,x] of lista.entries()){
       try{
-        if(accion==="publicar"){const p=x as {pasos:{id:string;red:RedVideo;via:"aprobar"|"directo"|"cupo"}[];fuera?:{red:RedVideo;motivo:string}[]};resultados.push({titulo:titulos[i],canales:await this.publicarEnTodos(p.pasos,p.fuera??[],{confirmado:true})??[]});}
+        if(accion==="publicar"){const p=x as {pasos:{id:string;red:RedVideo;via:"aprobar"|"directo"|"cupo"}[];fuera?:{red:RedVideo;motivo:string}[];privacidad?:unknown};
+          // 0.37.13: la privacidad de TikTok respondida UNA vez en el lote se valida contra TikTok y se guarda en el bot de cada pieza antes de enviarla (como en la ficha)
+          if(typeof p.privacidad==="string"&&p.privacidad)await this.fijarPrivacidadTiktokDePieza(p.pasos?.[0]?.id,p.privacidad);
+          resultados.push({titulo:titulos[i],canales:await this.publicarEnTodos(p.pasos,p.fuera??[],{confirmado:true})??[]});}
         else{await this.rechazarPieza(ids(x),true);resultados.push({titulo:titulos[i],canales:[]});}
       }catch(e){resultados.push({titulo:titulos[i],canales:[],error:e instanceof Error?e.message:String(e)});}
     }
@@ -644,7 +665,7 @@ export class PraderaPanel {
       case "publicaciones:listar": return this.sendPublicaciones();
       case "marcas:tablero": return this.sendTableroMarcas(m.pradera);
       case "publicacion:audio": return this.audioPublicacion(m.id,m.index);
-      case "publicaciones:decidir": return this.decidirPublicacion(m.id,m.aprobar,m.red);
+      case "publicaciones:decidir": await this.fijarPrivacidadTiktokDePieza(m.id,m.privacidad);return this.decidirPublicacion(m.id,m.aprobar,m.red);
       case "publicaciones:copiar": {
         await runner.publicacionesReady;
         const pieza=runner.publicaciones.lista().find(x=>x.id===m.id&&x.estado==="preparada");
@@ -655,8 +676,8 @@ export class PraderaPanel {
         return;
       }
       case "publicaciones:eliminar": return this.eliminarPublicaciones(m.ids);
-      case "publicaciones:publicarEn": return this.publicarEnPublicacion(m.id,m.red);
-      case "publicaciones:publicarTodos": return this.publicarEnTodos(m.pasos,m.fuera,undefined,!!m.confirmado).then(()=>undefined);
+      case "publicaciones:publicarEn": await this.fijarPrivacidadTiktokDePieza(m.id,m.privacidad);return this.publicarEnPublicacion(m.id,m.red,m.duplicar===true);
+      case "publicaciones:publicarTodos": await this.fijarPrivacidadTiktokDePieza(Array.isArray(m.pasos)?m.pasos[0]?.id:undefined,m.privacidad);return this.publicarEnTodos(m.pasos,m.fuera,undefined,!!m.confirmado).then(()=>undefined);
       case "publicaciones:rastro": this.rastro(String(m.accion).slice(0,40),undefined,undefined,"ok",String(m.detalle).slice(0,300));return;
       case "publicaciones:rechazarPieza": return this.rechazarPieza(m.ids);
       case "publicaciones:lote": return this.publicarLote(m.accion==="rechazar"?"rechazar":"publicar",m.piezas);
@@ -947,7 +968,8 @@ export class PraderaPanel {
         if (err) return this.post({ type: "template:saved", id: t?.id ?? "", ok: false, error: err });
         const taken = store.template(t.id);
         if (taken && t.version <= taken.version) t.version = taken.version + 1;      // nunca pisar una versión guardada
-        await store.upsertTemplate(t);
+        const g = await store.guardarDesdeEditor(t, m.botId);
+        if (!g.guardada) this.toast("No cambiaste nada de la plantilla: el bot sigue con la original (la copia propia se crea cuando guardas un cambio).");
         return this.post({ type: "template:saved", id: t.id, ok: true });
       }
       case "template:test": {
@@ -1164,6 +1186,9 @@ export class PraderaPanel {
         // Editar la plantilla de fábrica de un bot: se trabaja en una copia propia del bot (la de fábrica no se toca).
         const r = await store.plantillaPropiaDeBot(m.botId);
         this.post({ type: "plantilla:propia", botId: m.botId, template: r.template, nueva: r.nueva }); return; }
+      case "bot:plantillaOriginal": {
+        // 0.37.11: el bot deja su copia propia y vuelve a la plantilla de origen (la copia se conserva en Plantillas)
+        const r = await store.volverAPlantillaOriginal(m.botId); this.s.runner.registrarLinea(`[plantillas] ${r.mensaje}`); this.toast(r.mensaje); return; }
       case "import": return void vscode.commands.executeCommand("pradera.importBot");
       case "export": return void vscode.commands.executeCommand("pradera.exportAll", m.ids);
     }

@@ -16,7 +16,7 @@ import { chatHtml } from "../src/agent/chatHtml";
 import { Turnos } from "../src/agent/agenteTurnos";
 import { capacidadesActuales, notaCapacidadesNuevas, esModeloChico, MODELOS_CHICOS, SUGERENCIA_MODELO, capacidadesSupuestas } from "../src/agent/capacidades";
 import { compararVersiones, mayorInstalada, versionNuevaInstalada, nombreCarpetaExtension } from "../src/versiones";
-import { crearCargador, botonHtml, spinHtml, SPIN_MS, TEXTO_MS, type ElLike } from "../webview/cargando";
+import { crearCargador, botonHtml, spinHtml, SPIN_MS, TEXTO_MS, ERROR_MS, type ElLike } from "../webview/cargando";
 import { crearLatido, avisoDesconectadoHtml, LATIDO_MS } from "../webview/latido";
 import { Connections } from "../src/runner/llm";
 import { Uri, window as vsWindow, workspace as vsWorkspace } from "./vscode-stub";
@@ -211,6 +211,20 @@ export async function chatTests(ok: Ok, eq: Eq, tmp: string, root: string): Prom
     C.fin("newConv", true); ok("al terminar bien: vuelve a su estado y la línea se limpia", btn.getAttribute("aria-busy") === null && btn.getAttribute("disabled") === null && !btn.classList.contains("cargando") && !btn.querySelector(".pcarga") && linea.hidden === true);
     const b2 = new FakeEl(); C.iniciar("del:1", "eliminar la conversación", b2); C.fin("del:1", false, "No pude eliminar:\n el disco está lleno");
     ok("al fallar: el botón vuelve a su estado y el error queda visible en UNA línea", b2.getAttribute("disabled") === null && /^No pude eliminar: el disco está lleno$/.test(linea.textContent ?? "") && linea.className.includes("error") && linea.hidden === false);
+    { // 0.37.10: el error de la línea caduca (8 s), se cierra con «×»/Escape y el mismo texto repetido renueva (no se apila)
+      const rl2 = reloj(), l2 = new FakeEl(); l2.hidden = true;
+      const C2 = crearCargador({ linea: () => l2, setTimeout: rl2.setTimeout, clearTimeout: rl2.clearTimeout });
+      C2.error("Elige explícitamente una opción de privacidad devuelta por TikTok.");
+      ok("el error queda visible con su «×»", l2.hidden === false && l2.kids.length === 1 && l2.kids[0].getAttribute("aria-label") === "Cerrar aviso");
+      rl2.avanzar(ERROR_MS - 100); ok("antes de 8 s sigue", l2.hidden === false);
+      rl2.avanzar(200); ok("pasados 8 s caduca solo", l2.hidden === true && l2.kids.length === 0);
+      C2.error("uno"); rl2.avanzar(5000); C2.error("uno"); rl2.avanzar(5000);
+      ok("el mismo texto repetido renueva el plazo y no se apila (una sola línea, un solo «×»)", l2.hidden === false && l2.kids.length === 1 && l2.textContent === "uno");
+      rl2.avanzar(3100); ok("y caduca 8 s después del último", l2.hidden === true);
+      C2.error("dos"); (l2.kids[0] as unknown as { onclick: () => void }).onclick(); ok("la «×» lo cierra", l2.hidden === true);
+      C2.error("tres"); ok("cerrarError (Escape / cambio de pantalla) lo cierra y avisa que había uno", C2.cerrarError() === true && l2.hidden === true && C2.cerrarError() === false);
+      const b9 = new FakeEl(); C2.iniciar("y", "algo largo", b9); rl2.avanzar(TEXTO_MS + 10); ok("el «Esperando…» no lo toca el plazo del error", l2.hidden === false && /Esperando/.test(l2.textContent ?? ""));
+    }
     const b3 = new FakeEl(); C.iniciar("x", "algo", b3); rl.avanzar(10_000); C.fin("x", true);
     const h = botonHtml({ label: "Probando…", busy: true, cls: "btn sm", attrs: 'data-op="conn:test:claude"' });
     ok("el HTML del botón en carga está deshabilitado, con aria-busy e indicador", /<button [^>]*\bdisabled\b[^>]*aria-busy="true"/.test(h) && h.includes(spinHtml()) && /class="btn sm cargando"/.test(h));
@@ -219,8 +233,10 @@ export async function chatTests(ok: Ok, eq: Eq, tmp: string, root: string): Prom
     eq("umbrales: indicador a los 400 ms y texto a los 5 s", [SPIN_MS, TEXTO_MS], [400, 5000]);
     const css = await fs.readFile(path.join(root, "media", "webview.css"), "utf8");
     ok("el CSS retrasa el indicador 400 ms, no usa imágenes y respeta prefers-reduced-motion", /\.pcarga\{[^}]*animation:pshow 0s linear \.4s forwards,pspin \.8s linear \.4s infinite/.test(css) && /prefers-reduced-motion:reduce\)\{\.pcarga\{animation:pshow 0s linear \.4s forwards;/.test(css) && !/url\(/.test(css.slice(css.indexOf("0.22.2 · estado de carga"))));
+    // 0.37.18: vuelve el alcance ORIGINAL (todo el CSS desde la sección 0.22.2 hasta el final). 0.37.16 lo había acotado a esa sola sección para que pasara; lo que fallaba eran reglas reales
+    // de Publicaciones y del modo limpio con colores y radios fijos: se arreglaron en media/webview.css (tokens del tema), no en la prueba.
     const bloque = css.slice(css.indexOf("0.22.2 · estado de carga"));
-    ok("el CSS nuevo cumple las reglas de temas: nada de radios en px, blur(px), #hex ni rgba(números) (rgba(var(--token)) sí", !/border-radius:\d+px/.test(bloque) && !/blur\(\d+px\)/.test(bloque) && !/#[0-9a-fA-F]{3,8}\b/.test(bloque) && !/rgba?\(\s*\d/.test(bloque));
+    ok("el CSS nuevo cumple las reglas de temas: nada de radios en px, blur(px), #hex ni rgba(números) (rgba(var(--token)) sí", bloque.length > 200 && !/border-radius:\d+px/.test(bloque) && !/blur\(\d+px\)/.test(bloque) && !/#[0-9a-fA-F]{3,8}\b/.test(bloque) && !/rgba?\(\s*\d/.test(bloque));
     const html = chatHtml({ nonce: "n", cspSource: "c", pedirUri: "p.js", cargaUri: "q.js", version: "0.22.2" });
     ok("el chat usa el mismo componente y respeta reduced-motion", /window\.PraderaCarga\.crearCargador/.test(html) && /@media \(prefers-reduced-motion:reduce\)\{\.pcarga/.test(html));
   }
@@ -250,7 +266,7 @@ export async function chatTests(ok: Ok, eq: Eq, tmp: string, root: string): Prom
     eq("hay una más nueva en disco → se avisa", await versionNuevaInstalada("C:/ext/pradera.pradera-0.22.1", "0.22.1", async () => dirs), "0.22.10");
     eq("la en ejecución ya es la mayor → no hay aviso", await versionNuevaInstalada("C:/ext/pradera.pradera-0.22.10", "0.22.10", async () => dirs), undefined);
     eq("carpeta ilegible → no rompe nada", await versionNuevaInstalada("C:/ext/pradera.pradera-0.22.1", "0.22.1", async () => { throw new Error("EACCES"); }), undefined);
-    eq("una carpeta de desarrollo sin versión en el nombre → no rompe nada", await versionNuevaInstalada("<repo>", "0.22.2", async () => dirs), undefined);
+    eq("una carpeta de desarrollo sin versión en el nombre → no rompe nada", await versionNuevaInstalada("/home/dev/proyectos/pradera", "0.22.2", async () => dirs), undefined);
   }
 
   // ================================================================ conversación vieja con contrato nuevo
@@ -338,7 +354,24 @@ export async function chatTests(ok: Ok, eq: Eq, tmp: string, root: string): Prom
     ok("si la acción falla, el error queda visible en una línea y el botón vuelve", await ev<boolean>("(() => { const l = document.querySelector('#opline'); return !l.hidden && /Sin respuesta en 20 s/.test(l.textContent) && !document.querySelector('#bContract').disabled; })()"));
     await msg({ type: "conv", conv: 1, conversations: [{ id: 1, title: "uno", updatedAt: "2026-11-18T10:00", messages: 3 }] });
     await ev("window.__posted.length=0; document.querySelector('[data-del]').click()");
-    ok("eliminar: la conversación sale de la lista al instante y se pide con su `op`", await ev<boolean>("document.querySelectorAll('#sideBody [data-del]').length===0 && window.__posted.some(m=>m.type==='deleteConv'&&m.op==='del:1')"));
+    ok("eliminar: la conversación sale de la lista al instante y se pide con su `op`", await ev<boolean>("document.querySelectorAll('#sideBody [data-del]').length===0 && window.__posted.some(m=>m.type==='deleteConv'&&m.op==='del:1')"));
+    // 0.37.10 · «Ver contrato»: un solo cuadro, alterna con el mismo botón, se cierra con «×», Escape y clic fuera
+    const nCont = () => ev<number>("document.querySelectorAll('#contractBox').length");
+    await msg({ type: "contract", text: "CONTRATO UNO" }); await msg({ type: "contract", text: "CONTRATO DOS" });
+    ok("el contrato nunca se abre dos veces: el segundo reemplaza al primero", (await nCont()) === 1 && await ev<boolean>("document.querySelector('#contractBox pre').textContent==='CONTRATO DOS'"));
+    await ev("window.__posted.length=0; document.querySelector('#bContract').click()");
+    ok("un segundo clic en «Ver contrato» lo cierra (y no vuelve a pedirlo)", (await nCont()) === 0 && await ev<boolean>("!window.__posted.some(m=>m.type==='showContract')"));
+    await ev("document.querySelector('#bContract').click()"); await msg({ type: "fin", op: "contract", ok: true }); await msg({ type: "contract", text: "TRES" });
+    ok("con el cuadro cerrado, el clic lo pide y lo abre", (await nCont()) === 1 && await ev<boolean>("window.__posted.some(m=>m.type==='showContract')"));
+    await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+    ok("Escape cierra el contrato", (await nCont()) === 0);
+    await msg({ type: "contract", text: "CUATRO" }); await ev("document.querySelector('#contractClose').click()");
+    ok("la «×» cierra el contrato", (await nCont()) === 0 && await ev<boolean>("!!document.querySelector('#contractClose')===false"));
+    await msg({ type: "contract", text: "CINCO" }); await ev("document.querySelector('#msgs').click()");
+    ok("un clic fuera cierra el contrato", (await nCont()) === 0);
+    await msg({ type: "contract", text: "SEIS" }); await ev("document.querySelector('#contractBox pre').click()");
+    ok("un clic dentro del contrato no lo cierra (se puede seleccionar el texto)", (await nCont()) === 1);
+    await ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
     await msg({ type: "fin", op: "del:1", ok: false, error: "no se pudo" });
     ok("si eliminar falla, la conversación vuelve a la lista", await ev<boolean>("document.querySelectorAll('#sideBody [data-del]').length===1"));
     // latido: el anfitrión deja de contestar

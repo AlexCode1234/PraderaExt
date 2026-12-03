@@ -16,9 +16,9 @@ export type PapelSubagente = (typeof PAPELES)[number];
 
 /** Las herramientas de Pradera que usa cada subagente (para las pruebas y para filtrar contra las que el perfil realmente tiene). */
 export const HERRAMIENTAS_DE: Record<PapelSubagente, string[]> = {
-  explorador: ["explorar_pagina", "catalogo_de_tarjetas", "listar_plantillas", "leer_plantilla"],
-  armador: ["listar_plantillas", "leer_plantilla", "validar_plantilla", "guardar_plantilla", "probar_flujo", "catalogo_de_tarjetas"],
-  revisor: ["ver_ejecucion", "leer_plantilla", "listar_variables"],
+  explorador: ["explorar_pagina", "catalogo_de_tarjetas", "listar_plantillas", "leer_plantilla", "indice_plantilla", "leer_paso"],
+  armador: ["listar_plantillas", "leer_plantilla", "indice_plantilla", "leer_paso", "reemplazar_paso", "validar_plantilla", "guardar_plantilla", "probar_flujo", "catalogo_de_tarjetas"],
+  revisor: ["ver_ejecucion", "leer_plantilla", "indice_plantilla", "leer_paso", "listar_variables"],
 };
 
 export function subagentesObjetivo(disponibles: readonly string[], modelo?: string): Record<string, DefSubagente> {

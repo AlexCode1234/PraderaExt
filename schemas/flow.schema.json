@@ -465,6 +465,7 @@
         "merge",
         "date",
         "plan-dia",
+        "idea-dia",
         "paralelo",
         "laboratorio"
        ]
@@ -1101,8 +1102,19 @@
         "youtube.canal",
         "youtube.videos",
         "youtube.comentarios",
+        "youtube.estado",
         "youtube.publicar",
-        "youtube.responder_comentario"
+        "youtube.publicar_existente",
+        "youtube.responder_comentario",
+        "instagram.cuenta",
+        "instagram.estado",
+        "threads.cuenta",
+        "threads.estado",
+        "tiktok.cuenta",
+        "tiktok.estado",
+        "instagram.publicar_directo",
+        "threads.publicar",
+        "tiktok.publicar"
        ],
        "description": "<servicio>.<acción>"
       },

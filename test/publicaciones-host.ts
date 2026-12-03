@@ -79,6 +79,16 @@ test("aprobar TikTok (camino del botón «Aceptar y publicar»): se publica SOLO
   a.deepEqual(estadosRedes(m.runner, CANELO.run), { instagram: "pendiente", tiktok: "publicada", threads: "pendiente", youtube: "publicada" });
   a.deepEqual(llamadasConn.map(x => x.op), ["tiktok.publicar", "youtube.publicar"]);
 });
+test("0.37.12 · casillas por red: con TikTok y YouTube marcados (Instagram y Threads desmarcadas) el host envía SOLO esos dos pasos; las desmarcadas siguen pendientes, sin rechazar ni reenviar", { skip: !hay }, async () => {
+  const m = montar(); await m.runner.publicacionesReady; llamadasConn.length = 0;
+  const por = (red: string) => pend(m.runner, CANELO.run).find(p => p.red === red)!;
+  const pasos = [{ id: por("TikTok").id, red: "tiktok", via: "aprobar" }, { id: por("YouTube").id, red: "youtube", via: "aprobar" }];
+  const r = await m.panel.publicarEnTodos(pasos, [], undefined, true) as Array<{ red: string; estado: string }>;
+  a.deepEqual(r.map(x => [x.red, x.estado]), [["tiktok", "publicado"], ["youtube", "publicado"]], "el resultado no inventa canales que la persona saltó");
+  a.deepEqual(llamadasConn.map(x => x.op), ["tiktok.publicar", "youtube.publicar"], "la red doble no recibió nada de Instagram ni de Threads");
+  a.deepEqual(estadosRedes(m.runner, CANELO.run), { instagram: "pendiente", tiktok: "publicada", threads: "pendiente", youtube: "publicada" }, "las desmarcadas quedan pendientes (ni rechazadas ni eliminadas)");
+  a.ok(pend(m.runner, CANELO.run).every(p => p.estado === "pendiente" && p.retomable), "su revisión sigue viva y retomable");
+});
 test("si la red falla, la revisión vuelve a pendiente con el motivo exacto, el error llega a la ficha y queda en el registro", { skip: !hay }, async () => {
   const m = montar(); await m.runner.publicacionesReady; llamadasConn.length = 0; (globalThis as { __dobleFalla?: string }).__dobleFalla = "tiktok.publicar";
   try {
@@ -149,4 +159,30 @@ test("0.37.7 · estado real: Canelo «Probing DNS at Cloudflare» (en ajustes, c
   const despues = agruparPublicaciones(m.runner.publicaciones.lista() as never).filter(x => x.registros.some(q => q.runId === aj.runId && q.botId === aj.botId));
   a.equal(despues.length, 1, "una sola pieza: el video del dictamen es el de lo publicado"); a.equal(estadoFicha(despues[0]), "ajustes"); a.deepEqual(canalesPublicados(despues[0]), ["tiktok"]);
   a.equal(m.runner.publicaciones.lista().find(x => x.id === aj.id)!.estado, "ajustes", "publicar una red no resuelve el dictamen del juez");
+});
+
+// ---------------------------------------------------------------- 0.37.13 · de qué cuenta salió y «Publicar de nuevo», sobre el estado real copiado
+import { destinoDeCanal } from "../webview/publicaciones";
+test("0.37.13 · al publicar queda en el registro la CUENTA y la MARCA, y la ficha las muestra en el canal; «Publicar de nuevo» es la única puerta a un segundo envío", { skip: !hay }, async () => {
+  const m = montar(); await m.runner.publicacionesReady; await new Promise(r => setTimeout(r, 300)); llamadasConn.length = 0;
+  const aj = m.runner.publicaciones.lista().find(p => p.titulo === "Probing DNS at Cloudflare" && p.estado === "ajustes")!;
+  a.ok(aj, "el respaldo trae la pieza");
+  const r = await m.panel.publicarEnTodos([{ id: aj.id, red: "tiktok", via: "directo" }], [], undefined, true) as Array<{ red: string; estado: string; motivo?: string }>;
+  a.deepEqual(r.map(x => [x.red, x.estado]), [["tiktok", "publicado"]], JSON.stringify(r));
+  const pub = m.runner.publicaciones.lista().filter(p => p.botId === aj.botId && p.runId === aj.runId && p.red === "TikTok" && p.estado === "publicada");
+  console.log("registro publicado:", JSON.stringify(pub.map(p => ({ id: p.id.slice(0, 8), cuentaId: p.cuentaId, cuentaNombre: p.cuentaNombre, marcaNombre: p.marcaNombre }))));
+  a.equal(pub.length, 1); a.ok(pub[0].cuentaId && pub[0].cuentaNombre, "el registro guarda la cuenta"); a.ok(pub[0].marcaNombre, "y la marca");
+  const f = agruparPublicaciones(m.runner.publicaciones.lista() as never).find(x => x.registros.some(p => p.id === aj.id))!;
+  const tt = canalesDeFicha(f).find(k => k.red === "tiktok")!;
+  a.deepEqual(destinoDeCanal(tt), { cuenta: pub[0].cuentaNombre, marca: pub[0].marcaNombre });
+  const html = fichaHtml(f), panel = html.match(/<section class="pub-canal-panel[^"]*"[^>]*data-pub-panel="tiktok"[^]*?<\/section>/)![0];
+  a.match(panel, new RegExp(`class="pub-canal-dest"[^>]*>${pub[0].cuentaNombre}`)); a.match(panel, /data-duplicar[^>]*>Publicar de nuevo en TikTok…/);
+  // sin «duplicar», el doble envío sigue cerrado
+  const r2 = await m.panel.publicarEnTodos([{ id: aj.id, red: "tiktok", via: "directo" }], [], undefined, true) as Array<{ red: string; estado: string; motivo?: string }>;
+  a.equal(r2[0].estado, "fallido"); a.match(r2[0].motivo ?? "", /ya se public/i); a.equal(llamadasConn.filter(x => x.op === "tiktok.publicar").length, 1, "no salió una segunda vez");
+  // con «duplicar» (lo que manda «Publicar de nuevo» tras el cuadro del IDE) sale una SEGUNDA publicación, con su propio registro y su cuenta
+  await m.runner.publicarEnRed(aj.id, "tiktok", { duplicar: true });
+  a.equal(llamadasConn.filter(x => x.op === "tiktok.publicar").length, 2, "la red doble recibió el segundo envío");
+  const dos = m.runner.publicaciones.lista().filter(p => p.botId === aj.botId && p.runId === aj.runId && p.red === "TikTok" && p.estado === "publicada");
+  a.equal(dos.length, 2, "dos registros publicados (el primero intacto)"); a.ok(dos.every(p => p.cuentaNombre && p.marcaNombre));
 });

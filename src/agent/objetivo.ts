@@ -14,13 +14,21 @@
 import { createHash } from "node:crypto";
 import { esPublicacion } from "../publicaciones";
 import type { FlowTemplate, Goal, GoalAviso, GoalVuelta, GoalVeredicto, GoalNecesidad, GoalHerramienta, GoalPlantillaModo, GoalRevision, GoalRevisor, GoalJuez, GoalModeloRef, GoalPersona, GoalPoliticas, RunRecord, Step } from "../types";
-import { EXTRA_POR_ESCALADA, FALLAS_PARA_ESCALAR, MAX_PERSONA, accionesDelicadas, cambiarModelo, caminoDeFlujo, estadoCaminos, normPoliticas, puedeDecidirSolo, registrarCamino, pasosFaltantes, registrarDecisiones, resumenCaminos, revisarNavegadores, rutaIA, seccionCaminos, seccionPoliticas, siguienteEscalada, siguienteRespaldo, superarCaminos } from "./objetivoRutas";
+import { limpiarPara, textoCuenta, EXTRA_POR_ESCALADA, FALLAS_PARA_ESCALAR, MAX_PERSONA, accionesDelicadas, cambiarModelo, caminoDeFlujo, estadoCaminos, normPoliticas, puedeDecidirSolo, registrarCamino, pasosFaltantes, registrarDecisiones, resumenCaminos, revisarNavegadores, rutaIA, seccionCaminos, seccionPoliticas, siguienteEscalada, siguienteRespaldo, superarCaminos } from "./objetivoRutas";
 import { flowsOf, normGoalModo } from "../types";
 import { parseReply, referenciaRota, sugerenciasFlujo, type AgentReply, type ObjetivoNecesito } from "./contract";
 import { pasosActuan, pasosEscriben } from "../runner/navegadorReglas";
 import { CONN_WRITES } from "../services";
 import { maskSecrets, codeHash } from "../runner/codeHash";
 import { detenerGoal, goalShouldAutoResume } from "./goalControls";
+import { SaberDeCorrida, type PuertoSaber } from "../runner/saber";
+import { textoEquipo, resolverConEquipo, indicacionDeEquipo, opcionesDeEquipo, CATALOGO_CLI, type InventarioEquipo, type ResolucionEquipo } from "../runner/equipo";
+
+/** Cuántas veces el chequeo «¿lo resuelve lo ya instalado?» devuelve al planificador un pedido de cuenta/conexión antes de preguntarle a la persona. */
+export const TOPE_REBOTE_CONEXION = 2;
+/** CLIs de nube que un juez puede proponer para resolver un pedido de cuenta (las herramientas genéricas —git, node, python— nunca sustituyen a la cuenta de un servicio). */
+const CLI_DE_NUBE = new Set(["aws", "gh", "az", "gcloud", "kubectl", "docker", "wrangler", "terraform"]);
+const SISTEMA_JUEZ_CONEXION = `Una IA que automatiza una tarea pidió a la persona una cuenta o conexión de un servicio. Antes de molestarla hay que decidir si ese servicio se puede usar con una de las CLIs oficiales que YA están instaladas en el equipo (con su propia sesión). Responde SOLO con un JSON {"cli":"<nombre de la lista>"} si una de ellas es la herramienta oficial de ese servicio, o {"cli":null} si ninguna lo es o dudas. Nunca inventes nombres fuera de la lista.`;
 
 export const DEFAULT_VUELTAS = 8, MAX_BITACORA = 30, MAX_HISTORIAL = 12, REPLANTEO_CADA = 4, MAX_INFRA = 8, MAX_ENFOQUES = 25, MAX_MEMORIA = 60, MAX_HERRAMIENTAS = 20;
 export const DEFAULT_MINUTOS = 720, DEFAULT_LLAMADAS = 400;
@@ -269,6 +277,8 @@ export interface PerfilBot {
   conexiones: Array<{ nombre: string; tipo: string }>;
   mcp: Array<{ nombre: string }>;
   skills: string[];
+  /** 0.37.19: lo que hay instalado en el equipo (CLIs, versiones y SOLO nombres de perfiles). Opcional: sin él el bot corre como antes. */
+  equipo?: InventarioEquipo;
 }
 const dato = (t: string) => t.replace(/<<<|>>>/g, m => (m === "<<<" ? "‹‹‹" : "›››"));
 export function seccionPerfil(p: PerfilBot, g: Pick<Goal, "plantillaModo" | "pasosBase">): string {
@@ -283,6 +293,7 @@ export function seccionPerfil(p: PerfilBot, g: Pick<Goal, "plantillaModo" | "pas
   L.push("Conexiones disponibles: " + (p.conexiones.length ? p.conexiones.slice(0, 20).map(c => `${dato(c.nombre)} (${c.tipo})`).join(", ") : "(ninguna)"));
   L.push("Servidores MCP configurados: " + (p.mcp.length ? p.mcp.map(m => m.nombre).join(", ") + " (sus herramientas reales están en el contrato)" : "(ninguno)"));
   if (p.skills.length) L.push("Skills que calzan con la meta: " + p.skills.slice(0, 12).join(", "));
+  if (p.equipo) L.push(...textoEquipo(p.equipo));
   return L.join("\n");
 }
 
@@ -301,8 +312,8 @@ Responde SIEMPRE con un bloque \`\`\`objetivo con JSON: {"estado":"seguir"|"cump
 Si hay hitos, trabajas el hito actual; cuando una ejecución sin error lo demuestra, marca "hitoCumplido": true.
 "necesito" (opcional, lo atiende Pradera ANTES de la siguiente vuelta; lista de objetos):
 - {"tipo":"mcp","name":"…","config":{"command":"npx","args":["-y","paquete"]},"para":"…"} propone un servidor MCP (solo paquetes que conozcas con certeza). Los presets conocidos se agregan solos si el modo es autónomo; cualquier otro lo aprueba la persona viendo el comando.
-- {"tipo":"cuenta"|"conexion","servicio":"telegram|google|elevenlabs|…","para":"…"} necesitas una cuenta o conexión; la persona la crea y el objetivo sigue solo. JAMÁS pidas ni escribas la llave.
-- {"tipo":"dato","pregunta":"…","campos":[{"nombre":"MI_APP_URL","etiqueta":"Dirección del panel","tipo":"texto"|"url"|"numero"|"lista"|"si_no","secreto":false,"alcance":"global"|"bot"|"plantilla","sitio":"example.com"}]} lo mismo que "pregunta"; con "campos" la persona lo llena en un FORMULARIO (úsalo para direcciones, usuarios, claves, ids): una clave va con "secreto": true y JAMÁS la pidas por texto; de un secreto solo sabrás que está guardado. También vale con "tipo":"cuenta" si lo que falta son datos de acceso.
+- {"tipo":"cuenta"|"conexion","servicio":"telegram|google|elevenlabs|…","para":"…"} necesitas una cuenta o conexión; la persona la crea y el objetivo sigue solo. JAMÁS pidas ni escribas la llave. ANTES de pedirla mira «Equipo» en tu perfil: si una CLI ya instalada (aws, gh, az, gcloud, kubectl, docker…) con un perfil o sesión existente cubre ese servicio, NO pidas cuenta: úsala en una tarjeta de código (pasa por la aprobación de siempre; la CLI lee sus propias llaves, tú no las ves), p. ej. «aws logs describe-log-groups --profile <perfil> --region <región>». Si la meta dice «sin cambios», solo comandos de lectura. Si la persona te responde qué usar, hazlo. Pide la cuenta solo cuando nada de lo instalado sirve.
+- {"tipo":"dato","pregunta":"…","campos":[{"nombre":"MI_APP_URL","etiqueta":"Dirección del panel","tipo":"texto"|"url"|"numero"|"lista"|"si_no","secreto":false,"alcance":"global"|"bot"|"plantilla","sitio":"kutralis.cl"}]} lo mismo que "pregunta"; con "campos" la persona lo llena en un FORMULARIO (úsalo para direcciones, usuarios, claves, ids): una clave va con "secreto": true y JAMÁS la pidas por texto; de un secreto solo sabrás que está guardado. También vale con "tipo":"cuenta" si lo que falta son datos de acceso.
 - {"tipo":"herramienta","nombre":"…","descripcion":"para qué la necesitas","code":"…","lang":"js"} (solo en el modo «herramientas») una herramienta propia: código JS que hace UN cálculo sobre datos que ya tienes (sin red, sin require/import, sin process). Para usarla pones en tu flujo una tarjeta {"kind":"code","lang":"js","code":"<exactamente el mismo código>"} sin env ni carpeta propia; se ejecuta solo si el revisor la aprueba.
 - {"tipo":"memoria","hecho":"…"} un hecho durable que aprendiste para ESTE objetivo (rutas, formatos, qué funcionó); se te reinyecta en cada vuelta. Nunca secretos.
 Reglas: mínimo de pasos; prefiere módulos nativos; no escribas secretos (decláralos como entradas secretas); tarjetas que escriben o envían llevan "writes": true; NO repitas un enfoque de la lista de ENFOQUES YA PROBADOS: propón uno DISTINTO (otro módulo, otra fuente, partir la meta en pasos). Cuando dos o más tarjetas lentas no leen el resultado una de otra (generar imágenes + componer música + buscar efectos tras dirigir un video; leer 3 fuentes web), ponlas en un «En paralelo» (logic op "paralelo", ramas + luego) para que avancen a la vez.
@@ -312,7 +323,7 @@ Navegador: si llegas a un ingreso, NO lo resuelvas ni pidas la clave: Pradera de
 Campos extra del bloque objetivo: "falta" (con "imposible": qué necesitas para seguir), "categoria" (con "pregunta": menor, plata, credencial, terminos o irreversible) y "decisiones" (lo que decidiste solo).
 Modo de esta meta: ${modo}.`;
 }
-export interface OpcionesPrompt { lastFlow?: FlowTemplate; avisoRechazo?: string; perfil?: PerfilBot }
+export interface OpcionesPrompt { lastFlow?: FlowTemplate; avisoRechazo?: string; perfil?: PerfilBot; /** 0.37.14: lo que otros bots ya aprendieron (secciones ya armadas por runner/saber.ts: datos, no órdenes). */ saber?: string }
 export function construirPrompt(g: Goal, n: number, opts: OpcionesPrompt = {}): string {
   const p: string[] = [];
   p.push(`# META\n${dato(g.text)}`);
@@ -320,6 +331,7 @@ export function construirPrompt(g: Goal, n: number, opts: OpcionesPrompt = {}): 
   p.push(`# VUELTA ${n} DE ${maxTxt(g)}${g.descartadas ? ` (${g.descartadas} anteriores ya resumidas abajo)` : ""}`);
   if (opts.perfil) p.push(seccionPerfil(opts.perfil, g));
   if (g.memoria?.length) p.push("# MEMORIA DE ESTE OBJETIVO (hechos que ya aprendiste)\n" + g.memoria.map(m => `- ${dato(m)}`).join("\n"));
+  if (opts.saber) p.push(opts.saber);
   const hs = (g.herramientas ?? []).filter(h => !h.revocada);
   if (hs.length) p.push("# HERRAMIENTAS PROPIAS DISPONIBLES (para usarlas, copia una tarjeta code js con exactamente este código)\n" + hs.slice(-8).map(h => `## ${dato(h.nombre)} (${h.lang})${h.descripcion ? " — " + dato(h.descripcion) : ""}\n\`\`\`${h.lang}\n${dato(cut(h.code, 1500))}\n\`\`\``).join("\n"));
   if (g.hitos?.length) p.push("# HITOS (plan de replanteo)\n" + g.hitos.map((h, i) => `${h.hecho ? "[hecho]" : i === (g.hitoActual ?? 0) ? "[ACTUAL]" : "[pendiente]"} ${i + 1}. ${dato(h.texto)}`).join("\n") + "\nTrabaja SOLO el hito actual; cuando una ejecución sin error lo demuestre, responde con \"hitoCumplido\": true. Cuando todos estén hechos, verifica la meta completa y declara \"cumplido\".");
@@ -410,6 +422,8 @@ export interface ObjetivoDeps {
   escaladasDisponibles?(g: Goal): GoalModeloRef[];
   /** «Cambiar de enfoque» pedido por la persona mientras el objetivo corre (se consume al leerlo). */
   indicacionPendiente?(): string | undefined;
+  /** 0.37.14 «Lo aprendido»: la mente común entre bots (arreglos y callejones). Opcional: sin él el objetivo corre igual que antes. Nunca detiene al objetivo. */
+  saber?: PuertoSaber;
 }
 const enCurso = new Set<string>();
 export const objetivoEnCurso = (botId: string) => enCurso.has(botId);
@@ -439,6 +453,11 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
   const now = deps.ahora ?? Date.now, dormir = deps.dormir ?? dormirReal;
   let g: Goal = migrarGoal(inp.goal);
   const sec = () => deps.secretos().filter(x => x && x.length >= 4);
+  // 0.37.14: el saber es un extra: cualquier fallo suyo se ignora, el objetivo sigue como antes
+  const sb = deps.saber ? new SaberDeCorrida(deps.saber, { botId: inp.botId, secretos: sec }) : undefined;
+  const sab = <T,>(f: () => T, d?: T): T | undefined => { try { return f(); } catch { return d; } };
+  const ctxSaber = () => ({ motor: g.motorOrigen, modelo: g.modeloActivo?.model ?? g.modeloOrigen });
+  let ultimoFallo: import("../runner/saber").FalloInfo | undefined;       // el último fallo de ejecución de ESTA corrida (con su flujo, para saber qué cambió al arreglarlo)
   let consultaPendiente = "", consultasCapacidad = 0;
   const flujoId = () => g.flujoId ?? flowIdOf(inp.botId);
   /** Modo «agrega»: el flujo propuesto debe conservar TODOS los pasos que el bot ya tenía; si no, es un flujo inválido. */
@@ -511,6 +530,24 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
     if (code.trim()) { const t = registrarHerramienta(g, { nombre: st.title, descripcion: vuelta?.motivo ?? "", code, lang: String(c.lang ?? "js") }); if (t) { t.aprobadaPor = prev?.quien === "juez" ? viaJuez() : "persona"; t.revocada = false; t.hashes = [...new Set([...(t.hashes ?? []), h])].slice(-20); t.usos = (t.usos ?? 0) + 1; } }
   };
   /** Revisa UNA tarjeta con el juez. Devuelve «aprobada», «rechazada» (vuelve al autor) o «persona» (la decide la persona; la duda nunca se resuelve sola). */
+  /**
+   * 0.37.19: segunda opinión BARATA y solo si hace falta: el chequeo determinista (`resolverConEquipo`) no reconoció el servicio, pero hay CLIs de nube instaladas con perfil o sesión.
+   * Un juez (el que la persona eligió para el código) dice cuál CLI lo cubre; solo vale un nombre que esté en el inventario. Si el juez falla, calla o no hay juez: nada cambia (se pregunta).
+   */
+  const juezDeConexion = async (servicio: string, para: string | undefined, eq: InventarioEquipo | undefined): Promise<ResolucionEquipo | undefined> => {
+    if (!eq || !deps.juzgar || !g.juez?.connection) return undefined;
+    const cand = eq.clis.filter(c => CLI_DE_NUBE.has(c.cli) && (c.perfiles === undefined || c.perfiles.length > 0));
+    if (!cand.length) return undefined;
+    const gj = g.gastoJuez ?? { llamadas: 0 }; gj.llamadas++; g.gastoJuez = gj; g.llamadas = (g.llamadas ?? 0) + 1;
+    try {
+      const r = await Promise.race([deps.juzgar(SISTEMA_JUEZ_CONEXION, `Servicio que pidió la IA: ${maskSecrets(servicio, sec())}\nPara: ${maskSecrets(para ?? "", sec())}\nMeta: ${maskSecrets(g.text, sec())}\nCLIs instaladas: ${cand.map(c => c.cli).join(", ")}`, sig, g.juez), new Promise<never>((_, rej) => { const t = setTimeout(() => rej(new Error("el juez no respondió a tiempo")), deps.juezMs ?? 120_000); sig.addEventListener("abort", () => { clearTimeout(t); rej(new Error("abortado")); }, { once: true }); })]);
+      const ia: RespuestaIA = typeof r === "string" ? { text: r } : r;
+      if (typeof ia.costUsd === "number" && Number.isFinite(ia.costUsd)) { g.usd = (g.usd ?? 0) + ia.costUsd; gj.usd = (gj.usd ?? 0) + ia.costUsd; }
+      const m = /\{[\s\S]*?\}/.exec(ia.text), cli = m ? (JSON.parse(m[0]) as { cli?: unknown }).cli : undefined;
+      const c = typeof cli === "string" ? cand.find(x => x.cli === cli) : undefined;
+      return c ? { cli: c, def: CATALOGO_CLI.find(d => d.cli === c.cli), perfiles: c.perfiles ?? [] } : undefined;
+    } catch { return undefined; }
+  };
   const revisarConJuez = async (st: Step, vuelta: GoalVuelta): Promise<"aprobada" | "rechazada" | "persona"> => {
     const c = st as unknown as Rec, hash = codeHash(st), code = String(c.code ?? ""), id = idHerramienta(code);
     if (g.herramientas?.some(h => h.id === id && h.revocada)) { revision({ huella: hash, quien: "juez", via: viaJuez(), veredicto: "omitido", herramienta: st.title, motivo: "herramienta revocada por la persona: va directo a la persona" }); return "persona"; }
@@ -534,6 +571,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
     const base = { huella: hash, quien: "juez" as const, via: viaJuez(), herramienta: st.title, queHace: v.queHace, riesgos: v.riesgos };
     if (v.veredicto === "rechazar") {
       revision({ ...base, veredicto: "rechazar", motivo: v.motivo });
+      sab(() => sb?.callejonRechazo(`Código «${st.title}» (${String(c.lang ?? "")})`, v.motivo, "el revisor automático", ctxSaber()));
       aviso(`enfoque rechazado por el revisor: ${v.motivo || "sin motivo"}. Propón otra cosa.`);
       enfoque((g.descartadas ?? 0) + g.vueltas.length, `Código «${st.title}»`, `rechazado por el revisor: ${v.motivo}`);
       g.rechazosSeguidos = (g.rechazosSeguidos ?? 0) + 1; vuelta.veredicto = "rechazado"; vuelta.motivo = `Código rechazado por el revisor: ${v.motivo}`;
@@ -594,9 +632,16 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
     // una cuenta/conexión que se esperaba: ¿ya está?
     const nec = g.necesidad;
     if (nec && (nec.tipo === "cuenta" || nec.tipo === "conexion")) {
-      if (nec.servicio && deps.cuentaLista && !(await deps.cuentaLista(nec.servicio))) return await espera("cuenta", `Falta la ${nec.tipo === "cuenta" ? "cuenta" : "conexión"} de ${nec.servicio}${nec.para ? " (" + nec.para + ")" : ""}. Créala y el objetivo sigue solo.`, { necesidad: nec });
-      memoria(`La ${nec.tipo} de ${nec.servicio ?? "ese servicio"} ya está disponible (la creó la persona).`);
-      g.necesidad = undefined;
+      if (inp.respuesta !== undefined) {
+        // 0.37.19: la persona RESPONDIÓ en vez de crear la cuenta (eligió lo que ya tiene en el equipo, o escribió una indicación): el objetivo sigue sin ella y el texto llega al planificador
+        memoria(`Pediste ${nec.tipo === "cuenta" ? "una cuenta" : "una conexión"} de ${nec.servicio ?? "un servicio"} y la persona respondió cómo seguir sin crearla: ${inp.respuesta.replace(/\s+/g, " ").slice(0, 200)}`);
+        sab(() => sb?.conexionResuelta(nec.servicio ?? "", "la persona", ctxSaber()));
+        g.necesidad = undefined;
+      } else {
+        if (nec.servicio && deps.cuentaLista && !(await deps.cuentaLista(nec.servicio))) return await espera("cuenta", textoCuenta(nec, "Falta") + " Créala y el objetivo sigue solo.", { necesidad: nec });
+        memoria(`La ${nec.tipo} de ${nec.servicio ?? "ese servicio"} ya está disponible (la creó la persona).`);
+        g.necesidad = undefined;
+      }
     }
     if (venia) { g.persona = undefined; if (venia.tipo !== "permiso_perfil" && venia.tipo !== "pestana") aviso(`La persona ya atendió el navegador (perfil «${venia.perfil}»${venia.host ? ", " + venia.host : ""}). Vuelve a intentar con ese mismo perfil; la sesión, si la inició, ya está ahí.`); }
     await save();
@@ -604,7 +649,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
       const pv = g.vueltas.at(-1);
       if (pv?.veredicto === "pendiente") {
         const fl0 = deps.plantillaActual(flujoId()), motivo = inp.rechazoCodigo.trim() || "sin motivo";
-        for (const st of fl0 ? tarjetasDeCodigo(fl0) : []) revision({ huella: codeHash(st), quien: "persona", veredicto: "rechazar", herramienta: st.title, motivo });
+        for (const st of fl0 ? tarjetasDeCodigo(fl0) : []) { revision({ huella: codeHash(st), quien: "persona", veredicto: "rechazar", herramienta: st.title, motivo }); sab(() => sb?.callejonRechazo(`Código «${st.title}» (${String((st as unknown as Rec).lang ?? "")})`, inp.rechazoCodigo!, "la persona", ctxSaber())); }
         pv.veredicto = "rechazado"; pv.motivo = `Código rechazado por la persona: ${motivo}`;
         aviso(`enfoque rechazado por el revisor (la persona): ${motivo}. Propón otra cosa.`);
         enfoque((g.descartadas ?? 0) + g.vueltas.length, pv.plan, `rechazado por el revisor: ${motivo}`);
@@ -636,11 +681,19 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
         const n = total + 1;
         const prev = deps.plantillaActual(flujoId());
         const perfil = await deps.perfil?.(g);
+        // 0.37.14: lo que otros bots ya aprendieron: sobre metas parecidas (cada vez que se planifica) y sobre el error que acaba de fallar (una vez por fallo)
+        const saberTxt = sb ? sab(() => {
+          if (perfil) { sb.nombreBot = perfil.nombre; sb.valores(perfil.entradas.filter(e => !e.secreta && e.valor).map(e => e.valor!)); }
+          const lv = g.vueltas.at(-1), hito = g.hitos?.[g.hitoActual ?? 0]?.texto;
+          const a = sb.previa(`${g.text} ${g.criterio ?? ""} ${hito ?? ""}`, `${g.hitoActual ?? 0}|${g.replanteo ? "r" + n : ""}`);
+          const b = lv?.ejecutada && lv.ok === false && !lv.persona ? sb.trasFallo(ultimoFallo?.n === lv.n ? ultimoFallo : { n: lv.n, plan: lv.plan, error: lv.errorKey ?? lv.resultado }) : "";
+          return [a, b].filter(Boolean).join("\n\n");
+        }, "") : "";
         g.actual = `Pensando la vuelta ${n}${g.replanteo ? " (replanteo)" : ""}…`; g.llamadas = (g.llamadas ?? 0) + 1; await save();
         let ia: RespuestaIA;
         try {
           const system = maskSecrets(await deps.contrato(g), sec()) + "\n\n" + seccionObjetivo(g, n) + (consultaPendiente ? "\n\n## Referencias consultadas para este paso\n" + consultaPendiente : "");
-          const r = await deps.preguntar(system, maskSecrets(construirPrompt(g, n, { lastFlow: prev, avisoRechazo, perfil }), sec()), sig, rutaIA(g));
+          const r = await deps.preguntar(system, maskSecrets(construirPrompt(g, n, { lastFlow: prev, avisoRechazo, perfil, saber: saberTxt }), sec()), sig, rutaIA(g));
           ia = typeof r === "string" ? { text: r } : r;
         } catch (e) {
           if (sig.aborted) return await abortado();
@@ -676,6 +729,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
         const fallo = (plan: string, porque: string, conEnfoque = true) => { g.fallasSeguidas = (g.fallasSeguidas ?? 0) + 1; if (conEnfoque) enfoque(n, plan, porque); if (g.fallasSeguidas % REPLANTEO_CADA === 0) g.replanteo = true; };
         // ---- lo que la IA aprendió / necesita (se atiende ANTES de la siguiente vuelta)
         for (const x of v?.necesito ?? []) if (x.tipo === "memoria") memoria(x.hecho);
+        for (const x of v?.necesito ?? []) if (x.tipo === "saber-uso" && x.id) sab(() => sb?.uso(x.id!, x.sirvio === true));        // 0.37.14: la IA solo REPORTA si lo que le entregaron sirvió
         registrarDecisiones(g, v?.decisiones, n); if (v?.falta) g.falta = v.falta;
         for (const x of v?.necesito ?? []) if (x.tipo === "herramienta" && x.code && g.modo !== "herramientas") aviso("Este nivel de autonomía no permite proponer herramientas propias: el código va dentro de una tarjeta y lo revisa una persona.");
         for (const x of v?.necesito ?? []) if (x.tipo === "herramienta" && x.code && g.modo === "herramientas") { const t = registrarHerramienta(g, { nombre: x.nombre, descripcion: x.descripcion, code: x.code, lang: x.lang }); if (t) memoria(`Herramienta propia «${t.nombre}» (${t.lang}) creada.`); }
@@ -692,9 +746,25 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
         let cuentaN: ObjetivoNecesito | undefined;
         for (const x of v?.necesito ?? []) if (!cuentaN && (x.tipo === "cuenta" || x.tipo === "conexion") && x.servicio && !(await deps.cuentaLista?.(x.servicio))) cuentaN = x;
         if (cuentaN && v?.estado !== "cumplido" && v?.estado !== "imposible") {
-          const nn: GoalNecesidad = { tipo: cuentaN.tipo as "cuenta" | "conexion", servicio: cuentaN.servicio, para: cuentaN.para };
+          // 0.37.19: «juez antes de detenerse». Un problema que se resuelve con lo que ya hay en el equipo no es una pregunta: se le devuelve al planificador la indicación concreta y sigue.
+          //          Con tope de vueltas por servicio: si tras el tope sigue pidiéndola, entonces sí se le pregunta a la persona.
+          const srv = cuentaN.servicio ?? "", clave = srv.toLowerCase().slice(0, 60), rb = g.rebotesConexion?.[clave] ?? 0;
+          if (rb < TOPE_REBOTE_CONEXION) {
+            const res = resolverConEquipo(perfil?.equipo, srv) ?? await juezDeConexion(srv, cuentaN.para, perfil?.equipo);
+            if (sig.aborted) return await abortado();
+            if (res) {
+              g.rebotesConexion = { ...(g.rebotesConexion ?? {}), [clave]: rb + 1 }; saltarEspera = true;
+              memoria(`Para «${srv}» no se crea cuenta ni conexión: se usa la CLI ${res.cli.cli} que ya está instalada en el equipo, con un perfil existente.`);
+              if (rb === 0) sab(() => sb?.conexionResuelta(srv, res.cli.cli, ctxSaber()));
+              push({ plan: "(sin flujo)", veredicto: "pregunta", motivo: `Pidió ${cuentaN.tipo} de ${srv}: ya está la CLI ${res.cli.cli} en el equipo; se le devolvió la indicación.`.slice(0, 300) });
+              aviso(indicacionDeEquipo(res, srv, `${g.text} ${g.criterio ?? ""}`));
+              await save(); continue;
+            }
+          }
+          const nn: GoalNecesidad = { tipo: cuentaN.tipo as "cuenta" | "conexion", servicio: cuentaN.servicio, para: limpiarPara(cuentaN.para) || undefined };
+          const ops = opcionesDeEquipo(perfil?.equipo, srv, `${g.text} ${g.criterio ?? ""}`); if (ops.length) nn.opciones = ops;
           push({ plan: "(sin flujo)", veredicto: "pregunta", motivo: `Necesita ${nn.tipo} de ${nn.servicio}${nn.para ? ": " + nn.para : ""}` });
-          return await espera("cuenta", `La IA necesita la ${nn.tipo === "cuenta" ? "cuenta" : "conexión"} de ${nn.servicio}${nn.para ? " (" + nn.para + ")" : ""}. Créala y el objetivo sigue solo.`, { necesidad: nn });
+          return await espera("cuenta", textoCuenta(nn) + " Créala y el objetivo sigue solo.", { necesidad: nn });
         }
         const datoN = (v?.necesito ?? []).find(x => x.tipo === "dato" && x.pregunta);
         if (v?.estado === "plan") {
@@ -746,6 +816,7 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
           if (!last.ok) { push({ plan: "(sin flujo)", veredicto: "rechazado", motivo: "Dijo «cumplido» pero la última ejecución falló." }); aviso("Declaraste «cumplido» pero la ÚLTIMA ejecución terminó con error. Corrige el flujo (estado seguir) y vuelve a probar."); await save(); continue; }
           push({ plan: last.plan, veredicto: "cumplido", motivo: v.motivo, evidencia: v.evidencia, ejecutada: false });
           if (v.recurrente !== undefined) g.sugiereRecurrente = v.recurrente;
+          sab(() => sb?.cumplido());                           // 0.37.14: lo aprendido en esta corrida sube de «observada» a «repetida»
           return await fin("cumplido", v.motivo ?? "Meta cumplida.");
         }
         // «seguir» (o respuesta sin bloque objetivo pero con flujo)
@@ -890,15 +961,20 @@ export async function cumplirObjetivo(inp: ObjetivoInput, deps: ObjetivoDeps): P
         return await espera("navegador", pers.tipo === "sso" ? `La página quiere llevarte a ${pers.host ?? "otro dominio"}, fuera de los dominios permitidos (${(pers.dominios ?? []).join(", ")}). Inicia sesión tú en la ventana del perfil, o permite ese dominio.` : `${pers.host ?? "La página"} pide iniciar sesión. Entra tú en la ventana del perfil «${pers.perfil}»: Pradera no ve ni guarda lo que escribes, y el objetivo sigue al cerrarla.`, { persona: pers });
       }
       const prev2 = g.vueltas.filter(x => x.ejecutada && x !== vuelta).at(-1);
-      if (rec.ok) { g.fallasSeguidas = 0; g.avisoAtasco = false; g.personaVeces = 0; superarCaminos(g); if (g.modeloActivo?.por === "atasco") g.modeloActivo = undefined; }
-      else {
+      if (rec.ok) {
+        g.fallasSeguidas = 0; g.avisoAtasco = false; g.personaVeces = 0; superarCaminos(g); if (g.modeloActivo?.por === "atasco") g.modeloActivo = undefined;
+        sab(() => sb?.alResolver(flow!, vuelta.n, { ...ctxSaber(), corrida: rec.id }));          // 0.37.14: si venía de un fallo y el flujo cambió, queda como «arreglo»
+        ultimoFallo = undefined;
+      } else {
         const bad = rec.steps.find(x => x.status === "error");
         const same = !!prev2 && !prev2.ok && !!prev2.errorKey && prev2.errorKey === vuelta.errorKey;
         g.fallasSeguidas = (g.fallasSeguidas ?? 0) + 1;
         enfoque(vuelta.n, vuelta.plan, maskSecrets(bad ? `${bad.title}: ${bad.error ?? "error"}` : rec.error ?? "error", sec()));
         if (same) g.avisoAtasco = true;                     // el mismo error otra vez: no es el fin, es hora de otro enfoque
         if (g.fallasSeguidas % REPLANTEO_CADA === 0) g.replanteo = true;
-        registrarCamino(g, { clave: vuelta.errorKey ?? "error", flowHash: vuelta.flowHash, plan: vuelta.plan, porque: maskSecrets(bad ? `${bad.title}: ${bad.error ?? "error"}` : rec.error ?? "error", sec()), n: vuelta.n });
+        const cam = registrarCamino(g, { clave: vuelta.errorKey ?? "error", flowHash: vuelta.flowHash, plan: vuelta.plan, porque: maskSecrets(bad ? `${bad.title}: ${bad.error ?? "error"}` : rec.error ?? "error", sec()), n: vuelta.n });
+        ultimoFallo = { n: vuelta.n, plan: vuelta.plan, flow, bad: bad ? { id: bad.id, title: bad.title, error: bad.error } : undefined, error: rec.error, errorKey: vuelta.errorKey };
+        sab(() => sb?.alFallar(ultimoFallo!, { veces: cam.veces, porque: cam.porque }, { ...ctxSaber(), corrida: rec.id }));
         { const fin2 = await trasFallo(vuelta.n); if (fin2) return fin2; }
       }
       await save();

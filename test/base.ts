@@ -6,7 +6,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as os from "node:os";
-import { validateFlow, parseReply, buildContract } from "../src/agent/contract";
+import { validateFlow, parseReply, buildContract, MODULE_CATALOG, catalogoTarjeta } from "../src/agent/contract";
 import { loadSkills, matchSkills } from "../src/agent/skills";
 import { AgentDb } from "../src/db";
 import { runFs, runExcel, runTable, parseNumber, runFilter, type ModuleEnv } from "../src/runner/modules";
@@ -315,7 +315,8 @@ export async function baseVideoTests(ok: Ok, eq: Eq, tmp: string, root: string):
     eq("la plantilla video-noticia valida", validateFlow(vtpl), null);
     ok("video-noticia: guion por IA → video texto-cinetico → aviso", vtpl.steps.map(s => s.kind).join(">") === "trigger>llm>video>notify" && (vtpl.steps[2] as unknown as { scene: string }).scene === "texto-cinetico" && !!vtpl.vars?.TEMA);
     ok("tarjeta video sin path no valida", /le falta "path"/.test(validateFlow({ schema: "pradera.flow/1", id: "x", name: "X", version: 1, steps: [{ id: "t", kind: "trigger", title: "t", trigger: "manual" }, { id: "s", kind: "video", title: "v", scene: "texto-cinetico" }] }) ?? ""));
-    ok("el contrato del agente explica la tarjeta video", /- video\s+\{scene/.test(contract) && contract.includes("texto-cinetico"));
+    ok("el contrato manda a consultar las tarjetas bajo demanda y catalogoTarjeta(kind) responde para CADA tipo de tarjeta del catálogo (sustituye a los textos inline que ya no están en el contrato)", /catalogo_de_tarjetas/.test(contract) && [...new Set(CARDS.map(c => c.kind))].every(k => catalogoTarjeta(k).startsWith(`[{"kind":"${k}"`)), [...new Set(CARDS.map(c => c.kind))].filter(k => !catalogoTarjeta(k).startsWith(`[{"kind":"${k}"`)).join(","));
+    ok("el contrato del agente explica la tarjeta video", /- video\s+\{scene/.test(MODULE_CATALOG) && MODULE_CATALOG.includes("texto-cinetico") && /scene/.test(catalogoTarjeta("video")));
     ok("la skill de video calza con el pedido", matchSkills(skills, "hazme un video corto con este guion").some(s => s.id === "video"));
     const vcard = CARDS.find(c => c.kind === "video");
     ok("catálogo: tarjeta Renderizar video en Inteligencia, marcada como escritura", vcard?.label === "Renderizar video" && vcard.group === "Inteligencia" && vcard.writes === true && vcard.fields.some(f => f.key === "scene" && f.type === "select" && f.options?.length === 6));
@@ -358,7 +359,7 @@ export async function baseVideoTests(ok: Ok, eq: Eq, tmp: string, root: string):
       const dom = await renderVideoDetailed({ scene: '<!doctype html><html><body style="margin:0;background:#123"><div id="d" style="position:absolute;top:20px;width:30px;height:30px;background:#fc4"></div><script>window.pradera={duration:0.4,frame:function(t){document.getElementById("d").style.left=(t*200)+"px"}}<\/script></body></html>', out: path.join(vdir, "dom.mp4"), width: 160, height: 284, fps: 10 });
       eq("escena en DOM: camino lento por capturas", [dom.mode, dom.frames], ["dom", 4]);
 
-      const skill = skills.find(s => s.id === "video")?.body.match(/```html\n([\s\S]*?)```/)?.[1] ?? "";
+      const skill = skills.find(s => s.id === "video")?.body.match(/```html\r?\n([\s\S]*?)```/)?.[1] ?? "";
       const ex = skill ? await renderVideoDetailed({ scene: skill, out: path.join(vdir, "ejemplo.mp4"), width: 270, height: 480, fps: 10 }) : undefined;
       ok("el ejemplo de la skill de video se renderiza tal cual", ex?.frames === 90 && ex.seconds === 9, JSON.stringify(ex ?? "sin ejemplo"));
       for (const n of VIDEO_SCENES) {

@@ -8,6 +8,12 @@ import { catalogoTarjeta } from "./contract";
 import * as vscode from "vscode";
 import {canalLinkedInHost} from "./canalLinkedInHost";
 import * as fs from "node:fs";
+import * as path from "node:path";
+import { Saber, type PuertoSaber } from "../runner/saber";
+import { inventarioEquipo, type InventarioEquipo } from "../runner/equipo";
+
+/** Cuánto espera un objetivo al inventario del equipo antes de planificar sin él (el sondeo sigue en segundo plano y queda en caché para la vuelta siguiente). */
+export const ESPERA_EQUIPO_MS = 4000;
 import type { Goal, FlowTemplate, Bot, GoalPlantillaModo, GoalModoFlujo, GoalRevisor, GoalJuez, AlCumplir } from "../types";
 import { normGoalModo, flowsOf } from "../types";
 import { cumplirObjetivo, metaNueva, flowIdOf, tarjetasDeCodigo, objetivoEnCurso, alArrancar, planEnUnaLinea, huellasAutoAprobadas, avisoJuezMismoModelo, idHerramienta, DEFAULT_VUELTAS, DEFAULT_MINUTOS, type ObjetivoDeps, type ResumenAprobacion, type PerfilBot, type MetaInput } from "./objetivo";
@@ -42,13 +48,21 @@ export class GoalManager {
   private startupPending = new Map<string, string>();
   /** Cuánto se espera tras abrir el IDE antes de reanudar los objetivos que estaban trabajando (las pruebas lo bajan). */
   retrasoArranqueMs = 4000;
+  /**
+   * 0.37.19: el inventario del equipo. Solo se sondea dentro del IDE real (hay carpeta de almacenamiento, igual que «Lo aprendido»): las pruebas NO ejecutan CLIs reales del equipo
+   * salvo que inyecten su propio sondeo (p. ej. con un `aws` falso). Sin sondeo, el bot planifica como antes.
+   */
+  sondeoEquipo: (() => Promise<InventarioEquipo | undefined>) | undefined;
+  /** Plazo de espera del inventario (las pruebas lo bajan). */
+  esperaEquipoMs = ESPERA_EQUIPO_MS;
   /** Abre la ventana donde la PERSONA inicia sesión (las pruebas la reemplazan). */
   abrirVentana: typeof abrirParaSesion = abrirParaSesion;
   private readonly _on = new vscode.EventEmitter<void>();
   /** Cambió quién espera una aprobación de vuelta (para marcarlo en la barra de praderas). */
   readonly onChange = this._on.event;
   get waitingIds(): string[] { return [...this.aprobando]; }
-  constructor(private s: Pick<Services, "store" | "runner" | "conns" | "db" | "skillsBuiltin" | "skillsUser"> & Partial<Pick<Services, "accounts" | "notifier">>, private ubicacion: (botId: string) => string = () => "") {
+  constructor(private s: Pick<Services, "store" | "runner" | "conns" | "db" | "skillsBuiltin" | "skillsUser"> & Partial<Pick<Services, "accounts" | "notifier" | "ctx">>, private ubicacion: (botId: string) => string = () => "") {
+    if (this.s.ctx?.globalStorageUri) this.sondeoEquipo = () => inventarioEquipo();
     this.s.accounts?.onChange(() => void this.reintentarCuentas());
     this.s.conns.onChange(() => void this.reintentarCuentas());
     this.s.notifier?.onChange(()=>void this.reintentarCuentas());
@@ -56,6 +70,7 @@ export class GoalManager {
 
   /** Al abrir el IDE: pone al día lo guardado (modo viejo, campos nuevos) y reanuda solo lo que estaba «trabajando» con «seguir al abrir»; el resto queda en pausa con su botón. */
   async normalizarAlArrancar(): Promise<string[]> {
+    void Promise.resolve().then(() => this.sondeoEquipo?.()).catch(() => undefined);      // calienta la caché del inventario del equipo, sin esperar
     const ids: string[] = [];
     const aviso = (m: string) => console.warn(`[pradera] ${m}`);
     // Un bot dañado se salta con su aviso: no aborta la puesta al día de los demás.
@@ -105,6 +120,26 @@ export class GoalManager {
     }
   }
 
+  /** «Lo aprendido» (0.37.14): UN almacén compartido por todas las praderas, en `<globalStorage>/saber/`. Sin carpeta de almacenamiento (pruebas) no hay saber y el objetivo corre igual. */
+  private _saber?: Saber;
+  almacenSaber(): Saber | undefined {
+    const base = this.s.ctx?.globalStorageUri?.fsPath; if (!base) return undefined;
+    return (this._saber ??= new Saber(path.join(base, "saber")));
+  }
+  private puertoSaber(botId: string): PuertoSaber | undefined {
+    const almacen = this.almacenSaber(); if (!almacen) return undefined;
+    return { almacen, bot: () => { const { store } = this.s, b = store.bot(botId); if (!b) return undefined; const p = store.praderas?.find(x => x.id === b.pradera) ?? (b.pradera ? undefined : store.praderas?.[0]); return { nombre: b.name, pradera: p?.id ?? b.pradera, praderaNombre: p?.name }; } };
+  }
+
+  /** El inventario con plazo: si el sondeo no termina a tiempo (o falla) el bot planifica sin él; el sondeo sigue y la próxima vuelta ya lo tiene en caché. */
+  private async equipoParaPlanificar(): Promise<InventarioEquipo | undefined> {
+    if (!this.sondeoEquipo) return undefined;
+    const p = Promise.resolve().then(() => this.sondeoEquipo!()).catch(() => undefined);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const limite = new Promise<undefined>(r => { t = setTimeout(() => r(undefined), this.esperaEquipoMs); t.unref?.(); });
+    try { return await Promise.race([p, limite]); } finally { clearTimeout(t); }
+  }
+
   private async perfil(botId: string, g: Goal): Promise<PerfilBot | undefined> {
     const { store, runner, conns } = this.s, b = store.bot(botId); if (!b) return undefined;
     const tpl = b.template ? store.template(b.template.id, b.template.version) : undefined;
@@ -113,6 +148,7 @@ export class GoalManager {
     const entradas = [...nombres].map(n => { const secreta = b.vars[n] === null || !!tpl?.vars?.[n]?.secret; return { nombre: n, secreta, definida: secreta ? true : vars[n] !== undefined && vars[n] !== "", valor: secreta ? undefined : vars[n] }; });
     const accs = (await this.s.accounts?.list().catch(() => [])) ?? [];
     const skills = await loadSkills(this.s.skillsBuiltin, this.s.skillsUser).catch(() => []);
+    const equipo = await this.equipoParaPlanificar();                       // 0.37.19: CLIs instaladas y SOLO nombres de perfiles (cacheado; nunca frena el arranque)
     return {
       nombre: b.name, tipo: b.kind,
       plantilla: tpl ? { id: tpl.id, nombre: tpl.name, version: tpl.version, resumen: planEnUnaLinea(tpl) } : undefined,
@@ -120,6 +156,7 @@ export class GoalManager {
       conexiones: conns.all.filter(c => c.type !== undefined).map(c => ({ nombre: c.name, tipo: `${c.type}${c.kind ? " · " + c.kind : ""}` })),
       mcp: Object.keys(runner.mcp.configs()).map(nombre => ({ nombre })),
       skills: matchSkills(skills, `${g.text} ${g.criterio ?? ""}`).map(k => k.name),
+      equipo,
     };
   }
 
@@ -129,6 +166,7 @@ export class GoalManager {
     const cfg = () => vscode.workspace.getConfiguration("pradera");
     return {
       maxMs: this.maxMinutos() * 60_000,
+      saber: this.puertoSaber(botId),
       canalLinkedIn:(p,ruta)=>{const b=bot(), engine=ruta?.connection ?? b?.engine ?? "claude",c=conns.get(engine),perfil=c ? conns.perfilDe(c,"objetivo",engine===b?.engine ? b?.perfilAgente : undefined) : undefined;return this.s.notifier ? canalLinkedInHost(this.s.notifier,p,!!perfil?.herramientasPradera.includes("configurar_linkedin")) : Promise.resolve("El canal LinkedIn no está disponible en este host.");},
       capacidad: (p, signal) => consultarCapacidades({
         skills: () => loadSkills(this.s.skillsBuiltin, this.s.skillsUser),
@@ -561,7 +599,8 @@ export class GoalManager {
   /** La persona contesta la pregunta de la IA. */
   async answer(botId: string, text: string): Promise<void> {
     const g = this.s.store.bot(botId)?.goal;
-    if (!g || g.estado !== "esperando" || g.esperaTipo !== "pregunta") throw new Error("El objetivo no está esperando una respuesta.");
+    // 0.37.19: también se puede responder cuando espera una cuenta o conexión (en vez de crearla): el texto llega al planificador y el objetivo sigue solo
+    if (!g || g.estado !== "esperando" || (g.esperaTipo !== "pregunta" && g.esperaTipo !== "cuenta")) throw new Error("El objetivo no está esperando una respuesta.");
     if (!text.trim()) throw new Error("Escribe la respuesta.");
     const g2: Goal = estadoCaminos(g).agotado ? { ...g, extraCaminos: (g.extraCaminos ?? 0) + EXTRA_POR_ESCALADA, avisoAtasco: false } : g;   // pidió ayuda por caminos agotados: con la respuesta, unos intentos más
     return this.correr(botId, g2, text.trim().slice(0, 2000));

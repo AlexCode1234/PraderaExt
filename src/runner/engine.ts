@@ -1,3 +1,4 @@
+import { mismaFamilia } from "../plantillaBot";
 import { producirEditorial, esPlantillaEditorial } from "./produccion/editorial";
 import { elegirIdea, ideasUsadas, listaDeIdeas, ideasSemilla } from "./produccion/editorialIdeas";
 import { elevenMusica as elevenMusicaEditorial } from "./eleven";
@@ -66,7 +67,6 @@ import { synthesizeVoice, toLines, voiceClips, audioDuration } from "./voice";
 import { dirigir, dirigirConEscalera, escribirHistoria, corregirPorMetricas, clipsPermitidos, validarMovimiento, type LlamarIA, type NivelDirector, type DirectorResultado } from "./director";
 import { dirigirPorRoles, ROLES_VIDEO, type DirectorRolesResultado, type RolVideo } from "./directorRoles";
 import { escribirSimulacion, abrirValidador, animarEscena, type Validador } from "./simulacion";
-import { buscarPlantillas, guardarDesdeEscena, registrarUsoVideo } from "./bibliotecaVideo";
 import { normalizarHuellas, agregarHuella, huellaDe, compararConHistorial, type HuellasVideo } from "./huellaVisual";
 import { normalizar as normalizarLecciones, anotarFallas, anotarCorrida, anotarAvisos, seccionLecciones, nivelInicial, fallasDe, type LeccionesDirector } from "./leccionesDirector";
 import { escaleraAutomaticaGoal } from "../agent/objetivoRutas";
@@ -110,7 +110,8 @@ import { askCodeApproval } from "./codeApproval";
 import { cfgFromSettings as cfgVideoSettings, generateLocalVideo, animarEscenas, missingLocalVideo, normalizeLocalVideo, type LocalVideoCfg } from "./videolocal";
 import { cfgFromSettings, resolverCfgImagen, normalizeLocalImage, generateLocalImage, missingLocalImage, type LocalImageCfg } from "./imagelocal";
 import { promptRecortable, recortarArchivo } from "./collageRecorte";
-import { nombreDeMarca, renderizarFicha } from "./fichaDidactica";
+import { nombreDeMarca, renderizarFicha, ObservacionLamina } from "./fichaDidactica";
+import { conVueltasDeLamina, indicacionLamina } from "./laminaVuelta";
 import { producirTira, resolverFichas, rasterizarAArchivo } from "./produccion/webtoonTira";
 import { abrirRasterizador, type Rasterizador } from "./rasterizar";
 import { cargarFirma, firmarArchivo } from "./firmaImagen";
@@ -128,7 +129,7 @@ import { toolNeedsWrites, type ToolSpec, type ToolOutcome } from "./iaTools";
 import type { LlmResult } from "./llm";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
-import { modoPublicacion, esPublicacion, revisionAntesDePublicar, redDeTarjeta, redesDePlantilla, destinoApagado, destinosEfectivos, estadoDeRed, mismaCuenta, textoDeCanal, conflictoDeMarca, NOMBRES_REDES_VIDEO, type BorradorPublicacion, type DestinoVideo, type MedioPublicacion, type OrigenEnvio, type RedVideo } from "../publicaciones";
+import { modoPublicacion, esPublicacion, revisionAntesDePublicar, redDeTarjeta, redesDePlantilla, sinRedesActivas, destinoApagado, destinosEfectivos, estadoDeRed, mismaCuenta, textoDeCanal, conflictoDeMarca, NOMBRES_REDES_VIDEO, type BorradorPublicacion, type DestinoVideo, type MedioPublicacion, type OrigenEnvio, type RedVideo } from "../publicaciones";
 import { ConfianzaPublicacion, archivoConfianza } from "./confianza";
 import type { CuandoCupo } from "../publicacionesUnificada";
 import { RevisionesPublicacion, RevisionPendiente, archivoRevisiones } from "./publicaciones";
@@ -615,7 +616,11 @@ export class FlowRunner implements vscode.Disposable {
     try {
       if (puntoLectura) {
         const r = await this.retomar(botId, puntoLectura);
-        if (!r.ejecutada) throw Object.assign(new Error(r.error || "El punto de control requiere revisión. Abre el historial de ejecuciones para retomarlo."), { code:"PUNTO_SIN_EJECUTAR" });
+        // 0.37.11: si el punto de control no calza con la plantilla de hoy (otra plantilla, tarjeta que ya no está), el bot parte de cero y lo dice en una línea; no falla
+        if (!r.ejecutada && (r.plan?.tipo === "estructura" || (r.error && !r.plan))) {
+          this.out.appendLine(`[bots] ${this.store.bot(botId)?.name ?? botId}: el punto de control guardado no calza con la plantilla de hoy (${(r.plan?.mensaje ?? r.error ?? "").replace(/\s+/g, " ").slice(0, 200)}): ejecuto desde cero.`);
+          await this.run(botId, { type: "manual" });
+        } else if (!r.ejecutada) throw Object.assign(new Error(r.error || "El punto de control requiere revisión. Abre el historial de ejecuciones para retomarlo."), { code:"PUNTO_SIN_EJECUTAR" });
       } else await this.run(botId, { type: "manual" });
       return this.lastRec.get(botId);
     } finally { this.objetivosEjecutando.delete(botId); }
@@ -955,7 +960,8 @@ export class FlowRunner implements vscode.Disposable {
     const punto = await leerPunto(this.storageDir, botId, puntoId);
     if (!punto) return { error: "No encontré el punto de control de esa ejecución (caducó, se borró o está dañado). Ejecuta el flujo completo." };
     const tpl = bot.template ? this.tplOf(bot) : undefined;
-    return { punto, plan: planificar(punto, tpl && tpl.id === punto.tplId ? tpl : undefined, { ...o, saleATerceros: s => implicitWriteOf(s) }) };
+    // 0.37.11: el punto de control hecho con la plantilla original (o con su copia propia) sirve para la del bot si el paso existe igual: se compara por la huella de cada tarjeta
+    return { punto, plan: planificar(punto, tpl && mismaFamilia(tpl, punto.tplId, botId) ? tpl : undefined, { ...o, saleATerceros: s => implicitWriteOf(s) }) };
   }
   /**
    * «Retomar desde donde falló» (o desde otra tarjeta con `desde`): vuelve a ejecutar desde ahí usando los resultados guardados de las anteriores.
@@ -1452,7 +1458,7 @@ export class FlowRunner implements vscode.Disposable {
       } catch (e) { this.out.appendLine(`  [juez] no pude registrar el dictamen de la pieza: ${(e as Error).message}`); }
     }
     // un bot que produce SIEMPRE deja su pieza en Publicaciones para revisión, aunque no tenga redes activas (sin destino, como «Producción»)
-    if (r.archivo && !ctx.dry && ctx.publicacionRunId && bot.destinos && Object.keys(bot.destinos).length && Object.values(bot.destinos).every(v => v === false)) {
+    if (r.archivo && !ctx.dry && ctx.publicacionRunId && sinRedesActivas(bot.destinos, (() => { const tpl = this.tplOf(bot); return tpl ? redesDePlantilla(flowsOf(tpl).flatMap(f => f.steps)) : []; })())) {   // 2026-12-02: «sin redes» = TODAS las de su plantilla apagadas (con Instagram apagado de fábrica, un bot de LinkedIn no queda sin redes)
       try {
         await this.publicacionesReady;
         await this.publicaciones.mostrarAjustes({ botId: bot.id, bot: bot.name, runId: ctx.publicacionRunId, stepId: [...(ctx.stack ?? []), s.id, ...(ctx.lap ?? [])].join("/"), tarjeta: s.title, titulo: tema }, r.archivo,
@@ -2111,7 +2117,6 @@ export class FlowRunner implements vscode.Disposable {
         }).finally(() => (clipsTmp ? fs.promises.rm(clipsTmp, { recursive: true, force: true }).catch(() => undefined) : undefined));      // los cuadros de los clips son temporales; el MP4 de cada clip queda junto al video
         if (sfxUsados) ctx.steps[(s.saveAs || step.id) + "Sfx"] = sfxUsados;       // {prompt, archivo, reutilizado, licencia: "ElevenLabs-pago", …} de cada efecto que entró en la mezcla
         if (guionSrt) { const srt = escribirSrt(guionSrt.g, guionSrt.voz, String(out)); if (srt) this.out.appendLine(`  [video] subtítulos: ${srt}`); }
-        let hojaMedida: { ok: boolean } | undefined;
         if (guionSrt && ["si", "sí", "true", "1"].includes(String(s.hoja ?? "").trim().toLowerCase())) {
           // Autocrítica: hoja de contacto (un JPG junto al MP4) y métricas medidas sobre los cuadros reales; quedan en {{steps.<saveAs>Hoja}}.
           try {
@@ -2125,7 +2130,6 @@ export class FlowRunner implements vscode.Disposable {
             const hj = await hojaDeContacto(guionSrt.g, { archivo, bytes, ...(guionSrt.voz.length ? { vozSeg: guionSrt.voz } : {}), ...(medida ? { audio: { medida, ...(voz ? { voz } : {}), ...(musica ? { musica } : {}) } } : {}) });
             for (const l of hj.metricas.resumen.split("\n")) this.out.appendLine(`  [video] ${l}`);
             this.out.appendLine(`  [video] hoja de contacto: ${hj.hoja ?? "(no se pudo escribir)"}`);
-            hojaMedida = hj.metricas;
             ctx.steps[(s.saveAs || step.id) + "Hoja"] = { hoja: hj.hoja, ...hj.metricas, /* enteros: «44.178» se leería como 44 178 al comparar (el punto es separador de miles) */ segundos: Math.round(hj.metricas.duracion), quietoPct: Math.round(hj.metricas.quieto.pct) };
             // 2026-11-20: lo que falla en el video FINAL también lo aprende el Director (la medición del borrador no ve todo: voz real, imágenes reales)
             const fallasFinal = fallasDe(hj.metricas).map(x => ({ id: x.id, detalle: x.detalle }));
@@ -2133,14 +2137,7 @@ export class FlowRunner implements vscode.Disposable {
             if (fallasFinal.length || avisosFinal.length) { const ahora = new Date().toISOString(); let l = await leerLecciones(this.storageDir, "video"); if (fallasFinal.length) l = anotarFallas(l, fallasFinal, "render", ahora); if (avisosFinal.length) l = anotarAvisos(l, avisosFinal, "render", ahora); await guardarLecciones(this.storageDir, "video", l).catch(() => {}); }
           } catch (err) { this.out.appendLine(`  [video] no pude hacer la hoja de contacto: ${(err as Error).message}`); }
         }
-        // Biblioteca de plantillas (2026-11-21): se anota el uso de las que el Director de arte aplicó (una sola vez por video) y, solo si la hoja de contacto pasó, las escenas buenas se guardan
-        if (guionSrt) {
-          const ids = Array.isArray(ctx.steps.__plantillasDirector) ? (ctx.steps.__plantillasDirector as unknown[]).map(String) : []; delete ctx.steps.__plantillasDirector;
-          try {
-            if (ids.length) registrarUsoVideo(ids, { pasoHoja: hojaMedida?.ok === true });
-            if (hojaMedida?.ok) { let n = 0; for (const esc of guionSrt.g.escenas) if (typeof esc.datos?.imagen !== "string" && guardarDesdeEscena({ ...esc, voz: undefined, golpes: undefined }, hojaMedida, { origen: "director", detalle: `video ${path.basename(String(out))}` }).guardada) n++; if (n) this.out.appendLine(`  [video] biblioteca: ${n} escena(s) nueva(s) guardada(s) (la hoja de contacto pasó)`); }
-          } catch (err) { this.out.appendLine(`  [video] biblioteca de plantillas no disponible: ${(err as Error).message}`); }
-        }
+        // 0.37.17: los videos dinámicos NO guardan ni reutilizan escenas/plantillas de la biblioteca de video (cada video se dirige de nuevo); la biblioteca queda para continuidad de series.
         if (s.saveAs) ctx.steps[s.saveAs] = out;
         return out;
       }
@@ -2212,7 +2209,7 @@ export class FlowRunner implements vscode.Disposable {
         const r = s.op === "historia"
           ? await escribirHistoria({ premisa: String(s.premisa ?? s.tema ?? ""), tono: s.tono, duracion: dur, aspecto: s.aspecto, elenco: s.elenco, semilla: s.semilla, maxImagenes, ...(planDia ? { plan: planDia } : {}) }, ia)
           : rolesEsc
-            ? await dirigirPorRoles(entradaVideo, rolesEsc, { medir, historial: huellas?.huellas, inicio: inicioRoles, biblioteca: { buscar: p => { try { return buscarPlantillas(p); } catch { return []; } } }, ...(simulacion ? { simulacion } : {}), ...(animar ? { animar } : {}), respaldo: async motivo => { this.out.appendLine(`  [director] los tres roles no entregaron un plan (${motivo.slice(0, 160)}): uso el Director de un solo llamado`); return unSolo(); }, onRol: (rol, n) => this.out.appendLine(`  [director] ${rol === "guionista" ? "Guionista" : rol === "arte" ? "Director de arte" : "Director de cámara y montaje"}: ${n.nombre} (${n.razon ?? "escalera"})`) })
+            ? await dirigirPorRoles(entradaVideo, rolesEsc, { medir, historial: huellas?.huellas, inicio: inicioRoles, ...(simulacion ? { simulacion } : {}), ...(animar ? { animar } : {}), respaldo: async motivo => { this.out.appendLine(`  [director] los tres roles no entregaron un plan (${motivo.slice(0, 160)}): uso el Director de un solo llamado`); return unSolo(); }, onRol: (rol, n) => this.out.appendLine(`  [director] ${rol === "guionista" ? "Guionista" : rol === "arte" ? "Director de arte" : "Director de cámara y montaje"}: ${n.nombre} (${n.razon ?? "escalera"})`) })
             : await unSolo();
         if (validadorSim) await validadorSim.then(v => v.cerrar(), () => undefined);
         const rr = (r as Partial<DirectorRolesResultado>).roles;
@@ -2225,7 +2222,6 @@ export class FlowRunner implements vscode.Disposable {
         if (rolesEsc && lec && rr && rr.nivel.guionista !== "-") {
           const hoy = new Date().toISOString(), aprobada = r.aprobado === true && !r.segura, final = Math.max(0, ...ROLES_VIDEO.map(x => rr.indice[x]));
           for (const rol of ROLES_VIDEO) await guardarLecciones(this.storageDir, `video-${rol}`, anotarCorrida(leccionesRol[rol]!, { fecha: hoy, inicio: inicioRoles[rol] ?? 0, final: rr.indice[rol], aprobada, fallas: [] })).catch(() => {});
-          ctx.steps.__plantillasDirector = rr.plantillas;
           let l = lec; if (r.fallas?.length) l = anotarFallas(l, r.fallas, "borrador", hoy);
           l = anotarCorrida(l, { fecha: hoy, inicio: 0, final, aprobada, fallas: (r.fallas ?? []).map(f => f.id) });
           await guardarLecciones(this.storageDir, "video", l).catch(err => this.out.appendLine(`  [director] no pude guardar lo aprendido: ${(err as Error).message}`));
@@ -2380,9 +2376,21 @@ export class FlowRunner implements vscode.Disposable {
         const firma = rutaLogo && !step.fichaDidactica ? await cargarFirma(expandPath(rutaLogo,env)) : undefined;
         if (step.fichaDidactica) {
           // la marca va DENTRO de la lámina (grilla de 72 px y colores de la lámina): ya no se pega el pie negro de firmarArchivo
-          const logo = rutaLogo ? expandPath(rutaLogo, env) : undefined, nombre = String((s as { marcaNombre?: unknown }).marcaNombre ?? "").trim() || this.nombreMarcaBot(bot) || (logo ? nombreDeMarca(logo) : "");       // el nombre de la marca del bot («TuCanal») antes que el del archivo («Tucanal»)
-          const imagen = await renderizarFicha(s.fichaDidactica, expandPath(s.path, env), logo ? { logoPng: logo, nombre } : undefined);
-          const resultado = logo ? { original: imagen.archivo, ...imagen } : imagen; // mismo contrato que la rama firmada: { original, archivo, ancho, alto }
+          const logo = rutaLogo ? expandPath(rutaLogo, env) : undefined, nombre = String((s as { marcaNombre?: unknown }).marcaNombre ?? "").trim() || this.nombreMarcaBot(bot) || (logo ? nombreDeMarca(logo) : "");       // el nombre de la marca del bot («TuCanal») antes que el del archivo («Homuratech»)
+          // 0.37.11: lo que la comprobación de la lámina observa NO frena: vuelve al paso que la arma (hasta 4 vueltas) y, si persiste, la lámina sale igual con la observación visible en el resultado
+          const refl = /\{\{\s*steps\.([\w-]+)/.exec(String(step.fichaDidactica ?? ""))?.[1], tplB = this.tplOf(bot);
+          const armador = refl && tplB ? flowsOf(tplB).flatMap(f => f.steps).find(x => x.kind === "llm" && ((x as { saveAs?: string }).saveAs === refl || x.id === refl)) as LlmStep | undefined : undefined;
+          const hecho = await conVueltasDeLamina({
+            esObservacion: e => e instanceof ObservacionLamina,
+            aviso: l => this.out.appendLine(`  [lámina] ${l}`),
+            intentar: sin => renderizarFicha((interpolateDeep(step, ctx) as LocalImageStep).fichaDidactica, expandPath(s.path, env), logo ? { logoPng: logo, nombre } : undefined, { sinComprobar: sin }),
+            rehacer: async (obs, vuelta) => {
+              if (!armador) throw new Error(`${obs} (no encuentro el paso que arma la lámina para devolvérsela)`);
+              await this.execChecked(bot, { ...armador, prompt: armador.prompt + indicacionLamina(obs, vuelta) } as Step, ctx, false);
+            },
+          });
+          const imagen = hecho.resultado;
+          const resultado = { ...(logo ? { original: imagen.archivo, ...imagen } : imagen), ...(hecho.observacion ? { observacion: `La lámina no pasó la comprobación tras ${hecho.vueltas} vueltas: ${hecho.observacion}` } : {}) }; // mismo contrato que la rama firmada: { original, archivo, ancho, alto }
           if (s.saveAs) ctx.steps[s.saveAs] = resultado;
           return resultado;
         }
@@ -2752,15 +2760,15 @@ export class FlowRunner implements vscode.Disposable {
    * Publica UNA pieza en UNA red a mano, aunque la corrida ya terminó. La persona ya confirmó en el cuadro del IDE; aquí se vuelven a
    * comprobar la red apagada y el doble envío, y se reutiliza la tarjeta de destino de la plantilla del bot (cuenta, página, privacidad).
    */
-  async publicarEnRed(pubId: string, red: RedVideo): Promise<string> {
+  async publicarEnRed(pubId: string, red: RedVideo, o: { /** 0.37.13 «Publicar de nuevo»: la persona pidió un segundo envío (ya confirmado en el IDE). */ duplicar?: boolean } = {}): Promise<string> {
     await this.publicacionesReady;
-    return this.enviarPiezaEnRed(this.publicaciones.lista().find(p => p.id === pubId), red);
+    return this.enviarPiezaEnRed(this.publicaciones.lista().find(p => p.id === pubId), red, o.duplicar ? { duplicar: true } : {});
   }
   /**
    * El MISMO envío de «Publicar en una red» para una pieza de la bandeja o una pieza que esperaba su cupo (src/runner/cadencia.ts): todas las
    * guardias (conflicto de marca, marca archivada, red apagada, doble envío, envío incierto) se aplican igual.
    */
-  async enviarPiezaEnRed(pieza: Pick<import("../publicaciones").Publicacion, "botId" | "runId" | "medios" | "estado" | "texto" | "titulo" | "marcaId" | "marcaNombre"> & Partial<Pick<import("../publicaciones").Publicacion, "textos" | "destinos" | "atribucionMusica">> | undefined, red: RedVideo, o: { sinEnlace?: boolean; /** Quién la hace salir (una pieza de la cola: persona, modo automático o el bot). Sin dato: la persona (envío a mano). */ origen?: OrigenEnvio } = {}): Promise<string> {
+  async enviarPiezaEnRed(pieza: Pick<import("../publicaciones").Publicacion, "botId" | "runId" | "medios" | "estado" | "texto" | "titulo" | "marcaId" | "marcaNombre"> & Partial<Pick<import("../publicaciones").Publicacion, "textos" | "destinos" | "atribucionMusica">> | undefined, red: RedVideo, o: { sinEnlace?: boolean; /** Quién la hace salir (una pieza de la cola: persona, modo automático o el bot). Sin dato: la persona (envío a mano). */ origen?: OrigenEnvio; /** 0.37.13 «Publicar de nuevo»: salta SOLO la guardia de doble envío (lo publicado no cuenta); todas las demás guardias siguen. */ duplicar?: boolean } = {}): Promise<string> {
     await this.publicacionesReady;
     const nombre = NOMBRES_REDES_VIDEO[red];
     if (!nombre) throw new Error("Esa red no existe.");
@@ -2781,9 +2789,10 @@ export class FlowRunner implements vscode.Disposable {
     if (destinoApagado(this.destinosDe(bot), red)) throw new Error(`${nombre} está apagada para este bot o para todos. Enciéndela antes de publicar.`);
     // Doble envío = bot + red + huella + cuenta: con marca, solo cuentan los registros de sus cuentas en esa red (y los viejos sin cuenta).
     const cuentas = this.cuentasDelBotEnRed(bot, red);
-    if (this.publicaciones.yaPublicada(bot.id, red, video.hash!, cuentas)) throw new Error(`Esta pieza ya se publicó en ${nombre}. No se envía dos veces.`);
+    if (!o.duplicar && this.publicaciones.yaPublicada(bot.id, red, video.hash!, cuentas)) throw new Error(`Esta pieza ya se publicó en ${nombre}. No se envía dos veces.`);
     const mismas = esTexto ? [] : this.publicaciones.lista().filter(p => p.botId === bot.id && p.medios.some(m => m.hash === video.hash) && mismaCuenta(p, cuentas));
-    const estado = estadoDeRed(mismas, red);
+    // con «Publicar de nuevo», lo ya publicado (o su marca de eliminado) no frena; un envío en curso o de resultado incierto SÍ (estadoDeRed sobre el resto)
+    const estado = estadoDeRed(o.duplicar ? mismas.filter(p => p.estado !== "publicada") : mismas, red);
     if (!estado.puedePublicar) throw new Error(estado.motivo ?? `No se puede publicar ahora en ${nombre}.`);
     const clave = [bot.id, video.hash, red, cuentas.join("|") || "*"].join(":");
     const enCurso = this.manuales ??= new Set<string>();
@@ -2804,7 +2813,7 @@ export class FlowRunner implements vscode.Disposable {
     if (!origen) throw new Error(esImagen ? `La plantilla de este bot no tiene una tarjeta de ${nombre} para publicar imágenes.` : `La plantilla de este bot no tiene un destino de ${nombre}. Agrégalo a la plantilla para publicar desde aquí.`);
     enCurso.add(clave);
     try {
-      const ctx: Ctx = { higgs: { clips: 0, usd: 0 }, vars: await this.store.resolveVars(bot, tpl), steps: {}, trigger: {}, dry: false, attended: true, stack: [origen.flow, "manual"], publicacionRunId: pieza.runId, tplId: tpl.id, envioManual: { red }, ...(o.origen ? { origenEnvio: o.origen } : {}) };
+      const ctx: Ctx = { higgs: { clips: 0, usd: 0 }, vars: await this.store.resolveVars(bot, tpl), steps: {}, trigger: {}, dry: false, attended: true, stack: [origen.flow, "manual"], publicacionRunId: pieza.runId, tplId: tpl.id, envioManual: { red }, ...(o.origen ? { origenEnvio: o.origen } : {}), ...(o.duplicar ? { duplicar: true } : {}) };
       const s = origen.paso;
       const tarjeta = esImagen || esTexto ? { ...s, image: esImagen ? video.archivo : "", video: "", videoTitle: "", message: texto }
         : objetivo
@@ -3268,7 +3277,7 @@ export class FlowRunner implements vscode.Disposable {
         continue;
       }
       // al retomar tras tu aprobación de un canal, lo que ya salió en esta corrida no se reintenta
-      if (aprobado && this.publicaciones.yaPublicada(bot.id, d.id, aprobado.sha256, this.cuentasDelBotEnRed(bot, d.id))) { resultados.push({ red, estado: "publicada", resultado: "ya publicada en esta corrida" }); continue; }
+      if (aprobado && !ctx.duplicar && this.publicaciones.yaPublicada(bot.id, d.id, aprobado.sha256, this.cuentasDelBotEnRed(bot, d.id))) { resultados.push({ red, estado: "publicada", resultado: "ya publicada en esta corrida" }); continue; }
       try {
         const resultado = await this.publicarRevisado(bot, tarjeta, ctx, pieza, (c, _, previo) => enviar(c, d.id, previo));
         resultados.push({ red, estado: "publicada", resultado });
@@ -3295,7 +3304,7 @@ export class FlowRunner implements vscode.Disposable {
     // lo que iba a quedar en tu revisión sale solo SOLO por la puerta del modo automático de ese canal (puertaAuto)
     const red=(Object.keys(NOMBRES_REDES_VIDEO) as RedVideo[]).find(k=>NOMBRES_REDES_VIDEO[k]===b.red);
     const porAuto=!delBot&&!b.destinos&&!ctx.envioManual&&!anterior&&!!red&&await this.puertaAuto(actual,red,ctx,b.medios.find(m=>m.tipo==="video")?.archivo);
-    const ticket=await this.publicaciones.preparar({...b,botId:bot.id,bot:bot.name,runId:ctx.publicacionRunId??"manual",stepId,tarjeta:step.title},delBot||porAuto,ctx.origenEnvio??(ctx.envioManual?"persona":porAuto?"auto":"bot"));
+    const ticket=await this.publicaciones.preparar({...b,botId:bot.id,bot:bot.name,runId:ctx.publicacionRunId??"manual",stepId,tarjeta:step.title},delBot||porAuto,ctx.origenEnvio??(ctx.envioManual?"persona":porAuto?"auto":"bot"),ctx.duplicar&&ctx.envioManual?{duplicar:true}:undefined);
     ctx.publicacionTicket=ticket.id;
     try{
       if(this.cancelled.has(bot.id))throw new Error("Publicación detenida antes del envío.");
@@ -3426,6 +3435,8 @@ export type Ctx = { vars: Record<string, string>; /** 2026-11-21: ids y saveAs d
   revisionPorCanal?: boolean;
   /** Publicación a mano de una pieza en una sola red (la persona ya confirmó en el cuadro del IDE): envía directo, solo a esa red. */
   envioManual?: {red:RedVideo};
+  /** 0.37.13 «Publicar de nuevo» (con envioManual): la persona pidió un segundo envío a una red donde la pieza ya salió; lo publicado no frena el envío. */
+  duplicar?: boolean;
   publicacionRunId?: string;
   publicacionTicket?: string;
   observarAjuste?: (motivo: string) => void;

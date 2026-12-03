@@ -6,7 +6,7 @@
  */
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { validateFlow, buildContract } from "../src/agent/contract";
+import { validateFlow, buildContract, MODULE_CATALOG, catalogoTarjeta } from "../src/agent/contract";
 import { loadSkills, matchSkills } from "../src/agent/skills";
 import { CARDS } from "../src/catalog";
 import { renderVideoDetailed, findBrowser, voiceTimeline, type VideoResult } from "../src/runner/video";
@@ -101,7 +101,7 @@ export async function audioTests(ok: Ok, eq: Eq, tmp: string, root: string): Pro
     const vcard = CARDS.find(c => c.kind === "video");
     ok("catálogo: la tarjeta de video ofrece voz, música (con ánimo), volumen y efectos", ["voice", "music", "mood", "musicFile", "musicGain", "sfx"].every(k => vcard?.fields.some(f => f.key === k)));
     const contract = buildContract({ mcpLines: [], skills: [], facts: [], context: {}, templates: [], bots: [] });
-    ok("el contrato del agente explica la tarjeta voice y el audio del video", /- voice\s+\{lines \| text/.test(contract) && /music = "generada"/.test(contract), contract.match(/- voice[^\n]*/)?.[0] ?? "sin voice");
+    ok("el contrato del agente explica la tarjeta voice y el audio del video", /- voice\s+\{lines \| text/.test(MODULE_CATALOG) && /music = "generada"/.test(MODULE_CATALOG) && /"lines"/.test(catalogoTarjeta("voice")), MODULE_CATALOG.match(/- voice[^\n]*/)?.[0] ?? "sin voice");
     const base = (step: Record<string, unknown>) => ({ schema: "pradera.flow/1", id: "x", name: "X", version: 1, steps: [{ id: "t", kind: "trigger", title: "t", trigger: "manual" }, { id: "s", title: "s", ...step }] });
     ok("tarjeta voice sin nada que narrar no valida", /le falta qué narrar/.test(validateFlow(base({ kind: "voice", path: "~/v" })) ?? ""));
     ok("tarjeta voice sin path no valida", /le falta "path"/.test(validateFlow(base({ kind: "voice", lines: ["hola"] })) ?? ""));

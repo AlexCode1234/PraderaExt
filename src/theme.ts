@@ -106,9 +106,12 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 const GROUPS = ["Trig", "Docs", "Web", "Ia", "Data", "Avisos", "Mcp", "Db", "Loop", "Kb", "Conn"] as const;
 /** Tono de cada grupo de tarjetas (paleta, tarjeta, formulario). */
 const GROUP_HUE: Record<string, string> = { Trig: "#b4520f", Docs: "#1c7350", Web: "#1b5a94", Ia: "#a3246b", Data: "#4c35c9", Avisos: "#8a5a00", Mcp: "#34408f", Db: "#16606f", Loop: "#6a2fc9", Kb: "#3f6b12", Conn: "#0f6b5f" };
+/** Colores de marca de cada red (logos de Publicaciones). El valor es el de la marca; el token del tema lo ajusta hasta leerse a 4,5:1 sobre las superficies de ESE tema. */
+const MARCAS: Record<string, string> = { Linkedin: "#0a66c2", Instagram: "#d62976", Youtube: "#ee0000", Facebook: "#1877f2" };
 const RGB_KEYS = new Set(["inkRgb", "shadowRgb", "surfaceRgb", "accRgb", "vioRgb", "badRgb"]);
 const NAMES = ["ink", "mute", "line", "card", "solid", "surface", "surface2", "canvas", "canvas2", "page", "loadA", "loadB", "stroke", "stroke2", "codeBg", "codeInk",
   "onInk", "onAcc", "onBad", "onFg", "acc", "accD", "accHover", "accInk", "accBg", "accSoft", "accSoftLine", "vio", "vioInk", "vioSoft", "vioSoft2", "vioLine",
+  "onVio", "vioFill", "marcaLinkedin", "marcaInstagram", "marcaYoutube", "marcaFacebook",
   "lp", "lpInk", "lpInk2", "lpLine", "lpD1", "lpD2", "lpCon", "lpBg", "lpBg2", "lpMute", "lpFill0", "lpFill1", "lpFill2",
   "ok", "okInk", "okBg", "okBg2", "okLine", "bad", "badBg", "badBg2", "badLine", "warn", "warnInk", "warnBg", "warnLine", ...RGB_KEYS];
 export const UI_KEYS: string[] = [...NAMES, ...GROUPS.flatMap(g => [`g${g}Bg`, `g${g}Fg`, `g${g}Line`])];
@@ -123,6 +126,14 @@ function tone(hue: string, dark: boolean, surface: string): { bg: string; bg2: s
   const bg2 = mix(surface, hue, dark ? 0.3 : 0.16);
   const line = mix(surface, hue, dark ? 0.55 : 0.5);
   return { bg, bg2, line, ink: ensureContrast(hue, [bg2, surface]) };
+}
+
+/** El relleno `bg` corrido hacia negro o blanco (lo contrario del texto) hasta que `text` se lea sobre él a `min`; si ya cumple, queda igual. */
+function fillFor(bg: string, text: string, min = MIN_CONTRAST): string {
+  if (contrast(text, bg) >= min) return bg;
+  const target = luminance(text) > 0.5 ? "#000000" : "#ffffff";
+  for (let t = 0.02; t <= 1.0001; t += 0.02) { const c = mix(bg, target, Math.min(1, t)); if (contrast(text, c) >= min) return c; }
+  return target;
 }
 
 /** Completa una variante: lo que el tema fija a mano manda; lo demás se deriva de la base (en orden, para que lo fijado fluya a lo derivado). */
@@ -165,6 +176,11 @@ export function deriveUi(explicit: UiTokens, dark: boolean): UiTokens {
   set("vioSoft2", () => mix(T.surface, T.vio, dark ? 0.3 : 0.2));
   set("vioLine", () => mix(T.surface, T.vio, dark ? 0.5 : 0.3));
   set("vioInk", () => ensureContrast(dark ? mix(T.vio, W, 0.3) : mix(T.vio, K, 0.35), [T.vioSoft2, T.surface, T.canvas]));
+  // relleno violeta CON texto encima (pestaña activa, «publicada», «Publicadas» del modo limpio): el texto y el relleno salen del tema y se leen a 4,5:1
+  set("onVio", () => pickText(T.vio, darkText, W));
+  set("vioFill", () => fillFor(T.vio, T.onVio));
+  // colores de marca de las redes (logos): cada tema los ajusta para que se lean sobre sus superficies
+  for (const [n, hue] of Object.entries(MARCAS)) set(`marca${n}`, () => ensureContrast(hue, [T.surface, T.solid, T.canvas, T.surface2, T.vioSoft]));
   // ciclos: violeta corrido hacia el magenta
   const lpHue = () => mix(T.vio, "#b040e0", 0.35);
   set("lp", () => lpHue());
@@ -212,10 +228,11 @@ const PAIRS: Array<[string, string[]]> = [
   ["warnInk", ["surface", "solid", "canvas", "warnBg"]],
   ["lpInk", ["surface", "lpBg", "lpBg2"]], ["lpInk2", ["lpBg"]], ["lpMute", ["lpBg"]],
   ["codeInk", ["codeBg"]],
+  ...Object.keys(MARCAS).map((n): [string, string[]] => [`marca${n}`, ["surface", "solid", "canvas", "surface2", "vioSoft"]]),
   ...GROUPS.map((g): [string, string[]] => [`g${g}Fg`, [`g${g}Bg`, "surface"]]),
 ];
 /** Pares donde el texto va SOBRE un color de relleno. */
-const ON_PAIRS: Array<[string, string[]]> = [["onInk", ["ink"]], ["onAcc", ["acc", "accHover"]], ["onBad", ["bad"]], ["onFg", ["vioInk", "gDbFg"]]];
+const ON_PAIRS: Array<[string, string[]]> = [["onInk", ["ink"]], ["onAcc", ["acc", "accHover"]], ["onBad", ["bad"]], ["onFg", ["vioInk", "gDbFg"]], ["onVio", ["vioFill"]]];
 export interface ContrastFailure { fg: string; bg: string; ratio: number }
 export function auditUi(T: UiTokens, min = MIN_CONTRAST): ContrastFailure[] {
   const bad: ContrastFailure[] = [];

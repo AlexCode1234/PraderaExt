@@ -148,10 +148,10 @@ export class RevisionesPublicacion {
     });
   }
   /** `origen`: quién hace salir la pieza si sale directo (persona a mano, modo automático o el modo del bot); no entra en la huella. */
-  async preparar(b: BorradorPublicacion,directo=false,origen?:OrigenEnvio): Promise<{ id: string; carga: Record<string, unknown>; redElegida?: RedVideo; resultadoAnterior?: unknown }> {
+  async preparar(b: BorradorPublicacion,directo=false,origen?:OrigenEnvio,/** 0.37.13 «Publicar de nuevo» (envío a mano confirmado en el IDE): lo YA publicado de este paso no frena; un envío en curso o incierto sí. */ o:{duplicar?:boolean}={}): Promise<{ id: string; carga: Record<string, unknown>; redElegida?: RedVideo; resultadoAnterior?: unknown }> {
     return this.exclusivo(async()=>{
       if(this.items.some(p=>p.botId===b.botId&&p.runId===b.runId&&p.stepId===b.stepId&&p.estado==="error"&&!p.sinSalida))throw new Error("Hay un envío con resultado incierto. Abre Publicaciones y comprueba en la red si se publicó antes de repetirlo.");
-      if(b.destinos&&this.items.some(p=>p.botId===b.botId&&p.runId===b.runId&&p.stepId===b.stepId&&["publicando","publicada","preparada"].includes(p.estado)))throw new Error("Esta revisión ya se procesó. Comprueba su estado en Publicaciones.");
+      if(b.destinos&&this.items.some(p=>p.botId===b.botId&&p.runId===b.runId&&p.stepId===b.stepId&&(o.duplicar?["publicando"]:["publicando","publicada","preparada"]).includes(p.estado)))throw new Error("Esta revisión ya se procesó. Comprueba su estado en Publicaciones.");
       const medios:MedioPublicacion[]=[];
       for(const m of b.medios) {
         const hash = await this.io.hash(m.archivo);
@@ -159,8 +159,8 @@ export class RevisionesPublicacion {
         medios.push({...m,hash});
       }
       if(!b.destinos){const red=(Object.keys(NOMBRES_REDES_VIDEO) as RedVideo[]).find(k=>NOMBRES_REDES_VIDEO[k]===b.red);
-        if(red&&this.marcaEliminada(b.botId,red,medios,b.cuentaId))throw new Error(`Esta pieza ya se publicó en ${b.red} (se eliminó su registro). No se vuelve a enviar sola.`);}
-      const delPaso=(p:Publicacion)=>p.botId===b.botId && p.runId===b.runId && p.stepId===b.stepId && !p.eliminada;
+        if(red&&!o.duplicar&&this.marcaEliminada(b.botId,red,medios,b.cuentaId))throw new Error(`Esta pieza ya se publicó en ${b.red} (se eliminó su registro). No se vuelve a enviar sola.`);}
+      const delPaso=(p:Publicacion)=>p.botId===b.botId && p.runId===b.runId && p.stepId===b.stepId && !p.eliminada && !(o.duplicar && p.estado==="publicada");
       // 0.37.7: una tarjeta de video que llega SIN su video (retomar tras aprobar con el contexto vacío) nunca abre una revisión huérfana: manda la revisión viva de este paso;
       // si no hay, hereda el video y el título de su corrida; si ni eso, se detiene y lo dice (antes nacía una revisión sin nada que revisar).
       const videoVacio=!medios.length&&Object.prototype.hasOwnProperty.call(b.carga,"video")&&b.carga.video==="";

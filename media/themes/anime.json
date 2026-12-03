@@ -46,6 +46,7 @@
       "onInk": "#ffffff", "onAcc": "#2b2440", "onBad": "#ffffff", "onFg": "#ffffff",
       "acc": "#ff8a3d", "accD": "#e8691a", "accHover": "#ff9d5c", "accInk": "#7a3606", "accBg": "#ffe9d6", "accSoft": "#f3b48a", "accSoftLine": "#eaa476",
       "vio": "#7a5cff", "vioInk": "#4c35c9", "vioSoft": "#efeaff", "vioSoft2": "#e2d9ff", "vioLine": "#d9cff5",
+      "onVio": "#ffffff", "vioFill": "#785afa", "marcaLinkedin": "#0a66c2", "marcaInstagram": "#c5266d", "marcaYoutube": "#d10000", "marcaFacebook": "#1464cb",
       "lp": "#8a5be0", "lpInk": "#5a26ae", "lpInk2": "#6a2fc9", "lpLine": "#cdb4f6", "lpD1": "#b48ef0", "lpD2": "#9f72ea", "lpCon": "#b896ee", "lpBg": "#f1e8ff", "lpBg2": "#f6efff", "lpMute": "#785bac",
       "lpFill0": "rgba(241,232,255,.55)", "lpFill1": "rgba(232,220,255,.6)", "lpFill2": "rgba(224,210,255,.65)",
       "ok": "#1f9d6b", "okInk": "#17724f", "okBg": "#effaf4", "okBg2": "#dcf3e8", "okLine": "#a8dcc4",

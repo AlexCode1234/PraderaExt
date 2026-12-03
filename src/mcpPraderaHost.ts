@@ -1,3 +1,4 @@
+import { destinoDeGuardado, origenDeCopia } from "./plantillaBot";
 import { catalogoTarjeta } from "./agent/contract";
 /**
  * Lado IDE del servidor de herramientas de Pradera (0.23.0): conecta `ServidorHerramientas` (src/mcpPradera.ts, sin IDE) con el almacén, el motor, las cuentas, el chat y los
@@ -14,7 +15,7 @@ import { MODULE_CATALOG, validateFlow } from "./agent/contract";
 import { explorar as explorarReal, informeComoTexto } from "./runner/navegador";
 import { taparSecretos } from "./agent/tapar";
 import { codeHash } from "./runner/codeHash";
-import { tarjetasDeCodigo } from "./agent/objetivo";
+import { flowIdOf, tarjetasDeCodigo } from "./agent/objetivo";
 import type { FlowTemplate, RunRecord } from "./types";
 import type { SesionHerramientas } from "./runner/perfilAgente";
 
@@ -36,8 +37,14 @@ export function depsHerramientasIDE(s: Services): DepsHerramientas {
   return {
     plantillas: () => store.latestTemplates.map(t => ({ id: t.id, name: t.name, version: t.version, description: t.description })),
     plantilla: (id, version) => store.template(id, version),
-    guardarPlantilla: async flow => {
+    guardarPlantilla: async (flow0, se) => {
+      // 0.37.14: un objetivo no le agrega versiones a la plantilla de OTRO bot: si el id es ajeno, se guarda como copia propia (el aviso lo da mcpPradera al ver que el id cambió)
+      const own = se.botId ? store.bot(se.botId) : undefined;
+      const { flow } = destinoDeGuardado(flow0, { uso: se.uso, bot: own ? { id: own.id, name: own.name } : undefined, propios: own ? [flowIdOf(own.id), own.template?.id, own.goal?.flujoId].filter((x): x is string => !!x) : [], existe: id => store.template(id) });
       const f: FlowTemplate = { ...flow, version: (store.template(flow.id)?.version ?? 0) + 1 };            // la versión la pone Pradera: la última + 1
+      // 0.37.11: una copia propia de un bot («<plantilla>-de-<bot>») guarda de cuál salió; así retomar y las actualizaciones por id la siguen
+      const o = !f.origen && store.template(f.id)?.origen ? store.template(f.id)!.origen : !f.origen ? origenDeCopia(f, undefined) : undefined, base = o && store.template(o.id);
+      if (base && o) f.origen = { id: base.id, version: o.version ?? base.version };
       await store.upsertTemplate(f);
       return f;
     },

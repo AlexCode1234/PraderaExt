@@ -2,12 +2,14 @@ import { configurarRedes } from "./runner/configurarRedes";
 import { actualizarLeccionesLunita, actualizarDireccionLunita, actualizarSuministroLunita, actualizarFuenteLunita } from "./leccionesLunita";
 import { destinoPorDefecto } from "./archivarPublicaciones";
 import { planMigracionCadencia, MIGRACION_CADENCIA_HECHA, MIGRACION_CADENCIA_REPARADA, MIGRACION_CADENCIA_REPARADA_V2 } from "./cadencia";
-import { reaplicarEditorialTuCanal, PLANTILLAS_DE_IDEA } from "./editorialTuCanal";
+import { reaplicarEditorialTuCanal, actualizarEditorialTuCanal, PLANTILLAS_DE_IDEA } from "./editorialTuCanal";
+import { repararCopiasIdenticas, migrarCopias } from "./copiasPlantilla";
 import { registrarBibliotecaVideo } from "./bibliotecaVideoCmd";
 import { distribuirHomura } from "./homuraRedes";
 import { actualizarTallerBruno } from "./brunoTalleres";
 import * as vscode from "vscode";
 import { otrasPraderas, textoDobleInstalacion } from "./dobleInstalacion";
+import { mostrarLoAprendido } from "./saberVista";
 import { PERSONAJES, PERSONA_IDS } from "./personajes";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -78,10 +80,15 @@ export async function activate(ctx: vscode.ExtensionContext) {
   // idempotente; se repite antes de cada corrida (deps.reaplicarPlantillas) porque otra ventana pudo reescribir el estado compartido
   // las plantillas de IDEA de fábrica (Código Arcade, TuCanalDev) reemplazan por id a las instaladas del molde de noticias; se leen del paquete de la extensión
   const deFabrica = async (): Promise<FlowTemplate[]> => { const r: FlowTemplate[] = []; for (const id of PLANTILLAS_DE_IDEA) { try { const t = JSON.parse(await fs.readFile(path.join(ctx.extensionPath, "templates", `${id}.flow.json`), "utf8")) as FlowTemplate; if (!validateFlow(t)) r.push(t); } catch { /* sin plantilla de fábrica: no se migra */ } } return r; };
-  const reaplicarPlantillas = async () => { for (const l of await reaplicarEditorialTuCanal(store, await deFabrica())) out.appendLine(`[plantillas] ${l}`); };
+  const reaplicarPlantillas = async () => { for (const l of await reaplicarEditorialTuCanal(store, await deFabrica())) out.appendLine(`[plantillas] ${l}`);
+    // las copias propias de los bots siguen a su plantilla de origen: la idéntica vuelve a la original; las demás reciben las mismas actualizaciones en lo que la persona no tocó
+    for (const l of await repararCopiasIdenticas(store)) out.appendLine(`[plantillas] ${l}`);
+    for (const l of await migrarCopias(store, [actualizarLeccionesLunita, actualizarDireccionLunita, actualizarSuministroLunita, actualizarFuenteLunita, distribuirHomura, actualizarTallerBruno, actualizarEditorialTuCanal])) out.appendLine(`[plantillas] ${l}`); };
   await reaplicarPlantillas();
   for (const c of await store.repararBots()) out.appendLine(`[bots] id repetido: «${c.nombre}» recibió el id ${c.a}`);   // dos bots con el mismo id se veían como uno solo en la escena
+  for (const c of await store.repararPosiciones()) out.appendLine(`[bots] «${c.nombre}» estaba encima de otro bot: pasó a ${c.a.map(n => n.toFixed(1)).join(", ")}`);
   await store.migrarPraderas();          // store viejo → «Pradera 1» con todo lo que ya había
+  { const ids = await store.apagarDestinosDeFabricaUnaVez(); if (ids.length) out.appendLine(`[bots] Instagram queda apagado de fábrica en ${ids.length} ${ids.length === 1 ? "bot" : "bots"} (se enciende a mano en «Destinos activos»)`); }
   const conns = new Connections(ctx);
   conns.onLog = line => out.appendLine(line);               // las líneas propias del inicio de sesión (nunca lo que escribe el programa)
   conns.onRegistro = line => out.appendLine(line);          // 0.23.0: modo de aislamiento, procesos vivos, herramientas de Pradera
@@ -175,6 +182,7 @@ export async function activate(ctx: vscode.ExtensionContext) {
     out.appendLine(`[musica] revisión de la biblioteca\n${texto}`);
     void vscode.window.showInformationMessage(texto);
   });
+  cmd("pradera.saber.ver", () => mostrarLoAprendido(s.goals?.almacenSaber()));            // 0.37.14: «Lo aprendido» (lista de solo lectura; marcar obsoleta / borrar)
   cmd("pradera.juez.activar", async () => {
     const id = await botId(); if (!id) return;
     await store.updateBot({id,publicacion:"juez"});

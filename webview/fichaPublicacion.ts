@@ -1,4 +1,4 @@
-import { esMotivoSinPunto, NOMBRES_REDES_VIDEO, type EstadoPublicacion, type PublicacionVista, type RedVideo } from "../src/publicaciones";
+import { esMotivoSinPunto, esRegistroPregunta, preguntaDeMotivo, NOMBRES_REDES_VIDEO, type EstadoPublicacion, type PublicacionVista, type RedVideo } from "../src/publicaciones";
 import { rotuloCupo, textoCupo, tituloDePieza } from "../src/publicacionesUnificada";
 
 export const estados: Record<EstadoPublicacion, string> = {
@@ -142,13 +142,14 @@ export function canalesPublicados(f: Pick<FichaPublicacion, "registros">): RedVi
 export const agotadaFicha = (f: Pick<FichaPublicacion, "registros" | "revisiones">) => f.revisiones.at(-1)?.estado === "ajustes" && [...f.registros].reverse().find(p => p.ciclo)?.ciclo?.estado === "necesita-revision";
 /** ¿Pide tu autorización? Revisión pendiente en la bandeja, pieza de la cola que espera tu aprobación o pieza que agotó sus vueltas con el juez. */
 export function pideAutorizacion(f: Pick<FichaPublicacion, "registros" | "revisiones">): boolean {
-  return agotadaFicha(f) || f.registros.some(p => p.cupo ? p.cupo.estado === "por-aprobar" : p.estado === "pendiente" || p.estado === "incompleta" && !!p.retomable);
+  // 0.37.13: una red que espera tu RESPUESTA (privacidad de TikTok, reconectar o conectar la cuenta) también te pide algo: no es un error
+  return agotadaFicha(f) || f.registros.some(p => p.cupo ? p.cupo.estado === "por-aprobar" : p.estado === "pendiente" || p.estado === "incompleta" && !!p.retomable || esRegistroPregunta(p));
 }
 /** Estado dominante de la pieza para el filtro y el orden: lo que pide tu acción manda sobre lo ya publicado. */
 export function estadoFicha(f: Pick<FichaPublicacion, "registros" | "revisiones">): EstadoFicha {
   if (agotadaFicha(f)) return "revision";
   if (f.revisiones.at(-1)?.estado === "ajustes") return "ajustes";
-  if (f.registros.some(p => p.cupo ? p.cupo.estado === "fallida" : p.estado === "error" || p.estado === "incompleta" && !p.retomable)) return "error";
+  if (f.registros.some(p => p.cupo ? p.cupo.estado === "fallida" : p.estado === "error" && !esRegistroPregunta(p) || p.estado === "incompleta" && !p.retomable)) return "error";
   if (pideAutorizacion(f)) return "revision";
   if (f.registros.some(p => p.cupo && (p.cupo.estado === "aprobada" || p.cupo.estado === "enviando"))) return "cola";
   if (f.registros.some(p => p.estado === "publicada")) return "publicadas";
@@ -256,6 +257,8 @@ export function estadoTarjeta(f: FichaPublicacion): { clase: EstadoFicha; texto:
   const extra = publicadas.length && clase !== "publicadas" ? ` · ya publicada en ${nombres(publicadas)}` : "";
   if (clase === "revision" && agotadaFicha(f)) return { clase, texto: `Necesita tu revisión · el juez agotó sus ${ciclo?.max ?? 4} vueltas${extra}` };
   if (clase === "revision" && cupo?.estado === "por-aprobar") return { clase, texto: `${NOMBRES_REDES_VIDEO[cupo.red]}: ${textoCupo(cupo)}${redesPend ? ` · espera tu aprobación en ${redesPend}` : ""}${extra}` };
+  const preguntas = estadoPorRed(f).filter(x => x.fase === "pregunta");
+  if (clase === "revision" && preguntas.length && !pendientes.some(p => !esRegistroPregunta(p))) return { clase, texto: `Necesita tu respuesta: ${preguntas.map(x => `${NOMBRES_REDES_VIDEO[x.red]} (${x.texto})`).join(", ")}${extra}` };
   if (clase === "revision") return { clase, texto: `Espera tu aprobación${redesPend ? ` en ${redesPend}` : ""}${extra}` };
   if (clase === "ajustes") return { clase, texto: `Requiere ajustes del juez${ciclo?.usadas ? ` · vuelta ${ciclo.usadas} de ${ciclo.max}` : ""}${extra}` };
   if (clase === "error") return { clase, texto: `Revisa el resultado en ${nombres(f.registros.filter(p => p.estado === "error" || p.estado === "incompleta").map(redDe)) || "la red"}${extra}` };
@@ -317,7 +320,13 @@ export function enlacePublicacion(p: PublicacionVista): string | undefined {
 
 // ---------------------------------------------------------------- estado corto por red (2026-12-01)
 /** Una ficha corta por red: lo que pasa con la pieza en ESA red, en una o dos palabras (el detalle va en la ficha y en el tooltip). */
-export interface EstadoPorRed { red: RedVideo; fase: "espera" | "cupo" | "curso" | "ok" | "error"; texto: string; detalle: string }
+export interface EstadoPorRed { red: RedVideo; /** `pregunta` (0.37.13): la red espera una respuesta tuya (privacidad, reconectar, conectar); no es un fallo. */ fase: "espera" | "cupo" | "curso" | "ok" | "error" | "pregunta"; texto: string; detalle: string }
+/** Texto corto de cada pregunta (lista, cabecera, casillas y canal). */
+export const TEXTO_PREGUNTA: Record<import("../src/publicaciones").TipoPregunta, { corto: string; largo: string }> = {
+  privacidad: { corto: "te pregunta", largo: "elige quién puede ver el video" },
+  reconectar: { corto: "reconectar", largo: "hay que reconectar la cuenta" },
+  conectar: { corto: "conectar", largo: "falta conectar la cuenta" },
+};
 export function estadoPorRed(f: Pick<FichaPublicacion, "registros">): EstadoPorRed[] {
   const orden = Object.keys(NOMBRES_REDES_VIDEO) as RedVideo[], redes = new Set<RedVideo>();
   for (const p of f.registros) { const r = redDe(p); if (r) redes.add(r); for (const d of p.destinos ?? []) redes.add(d.id); if (p.cupo) redes.add(p.cupo.red); }
@@ -328,10 +337,14 @@ export function estadoPorRed(f: Pick<FichaPublicacion, "registros">): EstadoPorR
     if (propios.some(p => p.estado === "publicada")) { hecho("ok", "publicada"); continue; }
     const vivo = propios.find(p => p.cupo?.estado === "enviando" || p.estado === "publicando" || p.estado === "aprobada");
     if (vivo) { hecho("curso", "enviando"); continue; }
-    const falla = propios.find(p => p.cupo?.estado === "fallida" || p.estado === "error" || p.estado === "incompleta" && !p.retomable);
+    // 0.37.13: lo último de la red manda: si espera una respuesta (privacidad, reconectar, conectar) es una pregunta, no un error
+    const ultimoPropio = propios.filter(p => !p.cupo).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).at(-1);
+    const preg = ultimoPropio && esRegistroPregunta(ultimoPropio) ? preguntaDeMotivo(ultimoPropio.motivo, ultimoPropio.reconectar) : undefined;
+    if (preg) { hecho("pregunta", TEXTO_PREGUNTA[preg].corto, TEXTO_PREGUNTA[preg].largo); continue; }
+    const falla = propios.find(p => p.cupo?.estado === "fallida" || p.estado === "error" && !esRegistroPregunta(p) || p.estado === "incompleta" && !p.retomable);
     if (falla) { hecho("error", "revisar", falla.cupo?.motivo ?? falla.motivo ?? "revisa el resultado"); continue; }
     const pend = propios.find(p => !p.cupo && p.estado === "pendiente");
-    if (pend?.motivo && !esMotivoSinPunto(pend.motivo)) { hecho("error", "no salió", pend.motivo); continue; }
+    if (pend?.motivo && !esMotivoSinPunto(pend.motivo) && !esRegistroPregunta(pend)) { hecho("error", "no salió", pend.motivo); continue; }
     const cupo = propios.find(p => p.cupo?.estado === "por-aprobar" || p.cupo?.estado === "aprobada")?.cupo;
     if (cupo) { hecho("cupo", cupo.estado === "aprobada" ? `en cola ${rotuloCupo(cupo)}` : `espera · ${rotuloCupo(cupo)}`, textoCupo(cupo)); continue; }
     if (pend || propios.some(p => p.estado === "incompleta")) hecho("espera", "espera tu aprobación", "espera tu aprobación");
